@@ -568,7 +568,8 @@
       "pitch_seq": true,
       "max_hard_restart": true,
       "hard_restart_frames": 3,
-      "prev_class_firstwave": true
+      "prev_class_firstwave": true,
+      "vibrato_phase": true
     },
     "Chicken_Song.sid": {
       "max_rows": 128,
@@ -858,7 +859,8 @@
       "max_hard_restart": true,
       "drum_gate_off": true,
       "hard_restart_frames": 3,
-      "vibrato_early_delay": true
+      "vibrato_early_delay": true,
+      "vibrato_phase": true
     },
     "Delta.sid": {
       "max_rows": 94,

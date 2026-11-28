@@ -4,6 +4,10 @@ Versioning: the single source of truth is `__version__` in
 `python/h2g/__init__.py`. Bump the patch on every commit with
 `python python/bump_version.py "short description"`.
 
+## 0.5.688 — 2026-11-28
+
+- Adopt vibrato_phase on Chain_Reaction and Deep_Strike (start-instrument store, row-length gate)
+
 ## 0.5.687 — 2026-11-28
 
 - Adopt I_Ball rest_park_twin (noteless-row fix) and Zoolook record $1A early_rows unroll

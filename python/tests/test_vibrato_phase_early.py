@@ -42,6 +42,7 @@ REPO_ROOT = pathlib.Path(__file__).resolve().parents[2]
 ZOOLOOK = CORPUS / "Zoolook.sid"
 ACE_II = CORPUS / "ACE_II.sid"
 COMMANDO = CORPUS / "Commando.sid"
+CHAIN_REACTION = CORPUS / "Chain_Reaction.sid"
 CALLS = 3                                  # Zoolook packs at -S3
 
 
@@ -75,6 +76,28 @@ def seam():
     return caught[0]
 
 
+@pytest.fixture(scope="module")
+def chain_seam():
+    """`(blob, sid, det)` as `seam`, for Chain_Reaction with the pass forced
+    (its preset carries no `vibrato_phase`)."""
+    doc = json.load(open(REPO_ROOT / "presets.json"))
+    opts = fidelity._preset_opts(doc, CHAIN_REACTION.name)
+    opts["vibrato_phase"] = True
+    caught = []
+    real = convert_module.phase_classic_vibrato
+
+    def spy(blob, sid, det, multiplier, log=None):
+        caught.append((bytes(blob), sid, det))
+        return real(blob, sid, det, multiplier, log)
+
+    convert_module.phase_classic_vibrato = spy
+    try:
+        convert_module.convert(str(CHAIN_REACTION), log=lambda m: None, **opts)
+    finally:
+        convert_module.phase_classic_vibrato = real
+    return caught[0]
+
+
 @needs_corpus
 def test_first_active_names_the_dialect():
     sid, det = _detected(ZOOLOOK)
@@ -84,9 +107,14 @@ def test_first_active_names_the_dialect():
     assert vp.first_active(sid, det) == vp.FIRST_ACTIVE == 4
     sid, det = _detected(COMMANDO)
     assert vp.first_active(sid, det) is None
-    # Chain_Reaction carries the dialect too and its counter model has not
-    # been read against the original (EARLY_VERIFIED): the gate stays shut
-    sid, det = _detected(CORPUS / "Chain_Reaction.sid")
+    # Chain_Reaction (the same tune) is read since its start-up was: 6118 of
+    # 6118 traced steps agree (`test_the_start_instrument_...`)
+    sid, det = _detected(CHAIN_REACTION)
+    assert vp._duration_gate(sid, det)
+    assert vp.first_active(sid, det) == vp.EARLY_FIRST_ACTIVE
+    # Thanatos carries the dialect and its counter model has not been read
+    # against the original (EARLY_VERIFIED): the gate stays shut
+    sid, det = _detected(CORPUS / "Thanatos.sid")
     assert vp._duration_gate(sid, det)
     assert vp.first_active(sid, det) is None
 
@@ -106,6 +134,69 @@ def test_the_counter_model_follows_the_originals_triangle(seam):
     offs = first["offsets"]
     steps = [sign(offs[j] - offs[j - 1]) for j in range(2, first["life"])]
     assert steps == [1, 1, -1, -1, 1, 1, -1, -1, 1]
+
+
+def _steps(note):
+    offs = note["offsets"]
+    return [sign(offs[j] - offs[j - 1]) for j in range(2, note["life"])]
+
+
+@needs_corpus
+def test_the_start_instrument_is_what_the_new_song_call_stores(chain_seam):
+    """Chain_Reaction's new-song call (`$0830 LDA #$1B / STA $0D0C,X`, the
+    store `detect._find_init_instrument` reads) puts all three voices on
+    record 27, which has no vibrato byte, so the update steps no counter on
+    call 1 -- the call that is no fetch, Chain_Reaction's first fetch being
+    call 2. The array's image (records 19, 9, 22; the first two carry a
+    vibrato byte) stepped it once too often: every note of the first 4621
+    frames sat one step ahead (5306 of 6118 traced direction signs agreed;
+    with the store read, 6118 of 6118 over the whole first 261 s).
+
+    The two notes below are the first two of voice 0 (record `$0B`, byte
+    `$11`)."""
+    blob, sid, det = chain_seam
+    assert vp._clock_cells(sid, 0)[:3] == (0, 0, 2)
+    assert vp.fetch_frames(vp._clock_cells(sid, 0), 1) == [2]
+    assert det.initial_instruments == (19, 9, 22) and det.init_instrument == 27
+    assert [vp._start_instrument(det, v) for v in range(3)] == [27, 27, 27]
+    assert [vp._record_byte(sid, det, vp._start_instrument(det, v))
+            for v in range(3)] == [0, 0, 0]
+
+
+@needs_corpus
+def test_chain_reactions_counter_model_follows_the_trace(chain_seam):
+    """The first two vibrating notes of voice 0 (record `$0B`, byte `$11`,
+    fetched on frames 2 and 34); siddump of the original (`calls=1`) reads
+    their pitch moving `++--++--+` and `--++--++-` over the frames after each
+    fetch (C:/t/chain-reaction-duration-gate-startup-call; 6118 of 6118
+    traced direction signs agree over the first 261 s)."""
+    blob, sid, det = chain_seam
+    notes = vp.note_phases(blob, sid, det)
+    assert len(notes) == 568
+    assert _steps(notes[0]) == [1, 1, -1, -1, 1, 1, -1, -1, 1]
+    assert notes[0]["frame"] == 2
+    assert _steps(notes[1]) == [-1, -1, 1, 1, -1, -1, 1, 1, -1]
+    assert notes[1]["frame"] == 34
+
+
+@needs_corpus
+def test_the_image_reading_is_a_step_ahead(chain_seam, monkeypatch):
+    """The reading the store replaced: the array's image byte, which carries
+    a vibrato byte on voices 0 and 1, steps the counter on call 1."""
+    blob, sid, det = chain_seam
+    monkeypatch.setattr(vp, "_start_instrument",
+                        lambda d, v: d.initial_instruments[v])
+    notes = vp.note_phases(blob, sid, det)
+    assert _steps(notes[0]) != [1, 1, -1, -1, 1, 1, -1, -1, 1]
+
+
+def test_without_a_store_the_image_is_the_start():
+    det = detect.Detection()
+    det.initial_instruments = (4, 5, 6)
+    det.init_instrument = None
+    assert [vp._start_instrument(det, v) for v in range(4)] == [4, 5, 6, None]
+    det.init_instrument = 9
+    assert [vp._start_instrument(det, v) for v in range(4)] == [9, 9, 9, 9]
 
 
 def _covered(blob, out):

@@ -103,7 +103,15 @@ rows there naming no note (`early_rows`); a note whose next fetch is a tie
 (`EARLY_SKIP_TIED`) keeps the record's own vibrato. Needs a gap of `m - 1 >= 2` calls between steps: -S3 and
 up.
 
-Two corrections the dialect needed, measured against siddump of Zoolook
+**The length gate** (`_min_wait`): the update writes its swing only while the
+row's stored length (`wait`, rows - 1) is at least the gate's operand (`$C253
+LDA $C4A3,X / AND #$1F / CMP #$03 / BCC` skips the multiply that fills the
+frequency cell), so a row of fewer than gate + 1 rows keeps the base pitch its
+fetch wrote and shows no swing, while the counter still steps. `note_phases`
+leaves such a row out (`rows` per note says how many it spans); Deep_Strike
+has four, Sanxion (-S1, not read) 273 of two rows.
+
+Three corrections the dialect needed, measured against siddump of Zoolook
 (`fidelity.py -t 180`, v0.5.685; historical, C:/t/listen-r2-zoolook):
 
 * **The new-song call is no update** (`note_phases` counted frame 0 of the
@@ -116,6 +124,20 @@ Two corrections the dialect needed, measured against siddump of Zoolook
   +0.0001, `wave` -0.0001; ACE_II and Trans-Atlantic are unchanged byte for
   byte, and forced on IK_plus it reads `cents` 92.5 -> 94.0%, `travel` .977
   -> .997, `aud` +0.0002, `loud` -0.0003.
+* **The voices start on the new-song call's instrument, not the array's
+  image** (`_start_instrument`; Chain_Reaction, whose first fetch is call 2).
+  The call stores one index into every voice's cell (`$0830 LDA #$1B / STA
+  $0D0C,X`, `Detection.init_instrument`) where the file image holds whatever
+  the ripper last played (records 19, 9, 22, two of them with a vibrato byte);
+  the update on call 1, the call before the first fetch, steps the counter
+  only for a record that has one. The image made every note of Chain_Reaction
+  one step ahead (5306 of 6118 traced direction signs; 6118 of 6118 read off
+  the store), and with the early gate open on it `vibrato_phase` forced reads
+  `tiefr` 81.7 -> 87.9%, `cents` 92.8 -> 94.9%, `tie` 0.865 -> 0.934, `travel`
+  .733 -> .847, `bend` .733 -> .776, `depth` .613 -> .662, `aud` -0.0004 (the
+  image's reading: `tiefr` 84.4%, `cents` 92.1%, `aud` -0.0005), `wave` -0.0009
+  (historical, `-t 180 --presets --sound`, v0.5.687, C:/t/chain-reaction-
+  duration-gate-startup-call).
 * **A class costs an instrument, and the 62 are shared** with the
   previous-class firstwave clones (`prev_class_firstwave`, second build), which
   are made most-used first up to the same limit: Zoolook's 62 are full without
@@ -217,14 +239,21 @@ EARLY_FIRST_ACTIVE = 1
 # the original on, by PSID title. 23 corpus files carry the dialect
 # (`_duration_gate`) and the pass reads the clock and counter of three of them
 # (Chain_Reaction, Thanatos, Zoolook); the model agrees with the traced
-# direction sequence on every frame of Zoolook's 568 vibrating notes (6118 of
-# 6118 steps) and NOT on Chain_Reaction's first 4621 frames (record `$0B`:
-# 2008 of 2793 steps, every note one step ahead, as Zoolook's were before the
-# new-song call stopped counting; its first fetch is call 2 where Zoolook's is
-# call 1, so its start-up runs another call that is no update). The pass is
-# keyed to what has been read; `vibrato_phase` forced on Chain_Reaction with
-# the gate open reads `aud` -0.0044, `cents` -0.74 pp, `tiefr` +2.1 pp.
-EARLY_VERIFIED = frozenset({"Zoolook"})
+# direction sequence on every step of Zoolook's and of Chain_Reaction's 568
+# vibrating notes (6118 of 6118 each, siddump `calls=1`, 261 s;
+# C:/t/chain-reaction-duration-gate-startup-call, v0.5.687; historical).
+# Chain_Reaction read 5306 of 6118 (record `$0B`: 2876 of 3661, every note one
+# step ahead) until the voices' start instrument was read off the store the
+# new-song call makes (`_start_instrument`): its first fetch is call 2, so call
+# 1 is an update, and the array's image holds records with a vibrato byte
+# where the call has put every voice on record 27, which has none. The pass is
+# keyed to what has been read: Thanatos (first fetch call 3) has not.
+# Deep_Strike (m=3) is read since the length gate (`_min_wait`) was modelled:
+# 6154 of 6154 steps of its 764 vibrating notes against siddump of the
+# original (120 s; 6154 of 6163 without it, the nine steps of four notes of
+# one or two rows, whose pitch the original holds; v0.5.687, historical,
+# C:/t/deep-strike-early-gate-counter-model-9-steps).
+EARLY_VERIFIED = frozenset({"Zoolook", "Chain Reaction", "Deep Strike"})
 # An early class is one instrument, and the 62 instruments are shared with every
 # pass that clones a record after this one (`prev_class_firstwave` is built on
 # the same limit): each class displaces the least-used of its variants. Swept
@@ -395,6 +424,14 @@ def _duration_gate(sid: SidFile, det: Detection) -> bool:
     return at >= 3 and window[at - 3] == 0xBD      # LDA abs,X
 
 
+def _min_wait(sid: SidFile, det: Detection) -> Optional[int]:
+    """The least stored row length (`wait`, rows - 1) at which a
+    duration-gated update writes its swing, or None for another dialect."""
+    if _age_gate(sid, det) or not _duration_gate(sid, det):
+        return None
+    return det.vibrato_gate.gate
+
+
 def first_active(sid: SidFile, det: Detection) -> Optional[int]:
     """The frame, counted from a note's fetch, on which the original's update
     first writes its swing: `FIRST_ACTIVE` behind an age gate,
@@ -404,6 +441,20 @@ def first_active(sid: SidFile, det: Detection) -> Optional[int]:
         return FIRST_ACTIVE
     if sid.name in EARLY_VERIFIED and _duration_gate(sid, det):
         return EARLY_FIRST_ACTIVE
+    return None
+
+
+def _start_instrument(det: Detection, voice: int) -> Optional[int]:
+    """The instrument record voice `voice` holds from the new-song call on:
+    the index that call stores into the per-voice array (`init_instrument`,
+    `detect._find_init_instrument`) where it stores one, else the array's
+    image byte. Chain_Reaction `$0830 LDA #$1B / STA $0D0C,X` clears all
+    three voices onto record 27 (no vibrato byte) before the first update, so
+    the image's records 19 and 9, which carry one, never step the counter."""
+    if det.init_instrument is not None and det.init_instrument >= 0:
+        return det.init_instrument
+    if voice < len(det.initial_instruments):
+        return det.initial_instruments[voice]
     return None
 
 
@@ -423,6 +474,10 @@ def note_phases(blob: bytes, sid: SidFile, det: Detection,
     speeds = _gw_tempo.find_song_speeds(sid, det)
     clock = _clock_cells(sid, 0)
     swing_from = first_active(sid, det)
+    # A duration-gated update (`_duration_gate`) recomputes the swing only
+    # while the row's stored length (`wait`, `rows - 1`) is at least the gate:
+    # a shorter row keeps the base pitch the fetch wrote and shows none.
+    min_wait = _min_wait(sid, det)
     if (cells_at is None or speeds is None or clock is None
             or swing_from is None or blob[HEADER_LEN] != 1
             or speeds.frames_for(0) != clock[2]):
@@ -453,8 +508,7 @@ def note_phases(blob: bytes, sid: SidFile, det: Detection,
     for v in range(3):
         lane = []
         cur, cur_byte = 0, None
-        first = (det.initial_instruments[v]
-                 if v < len(det.initial_instruments) else det.init_instrument)
+        first = _start_instrument(det, v)
         cur_byte = _record_byte(sid, det, first)
         for i, p, repeat, _trans, rows in _uv._rows(orders[v], pats, blob):
             for play in range(repeat):
@@ -500,12 +554,14 @@ def note_phases(blob: bytes, sid: SidFile, det: Detection,
             tie_next = lane[end_row][3] in _PITCH_COMMANDS
             if life < swing_from + 2:
                 continue
+            if min_wait is not None and end_row - idx - 1 < min_wait:
+                continue                # the update's length gate is shut
             bound = (byte & VIBRATO_BOUND_MASK) >> VIBRATO_BOUND_SHIFT
             offs = {j: after[f0 + j][0] - (bound >> 1) for j in range(1, life)}
             out.append(dict(place=place, record=rec, byte=byte, bound=bound,
                             shift=byte & VIBRATO_SHIFT_MASK, life=life,
                             frame=f0, offsets=offs, first=swing_from,
-                            tie_next=tie_next))
+                            tie_next=tie_next, rows=end_row - idx))
     return out
 
 
