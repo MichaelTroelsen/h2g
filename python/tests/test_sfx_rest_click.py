@@ -364,6 +364,11 @@ def test_a_preset_without_rest_envelope_silence_still_clicks(name):
     from fidelity import _preset_opts
     from h2g.convert import convert
     opts = _preset_opts(json.load(open(PRESETS)), name + ".sid")
+    if name == "I_Ball":
+        # I_Ball ships the rest options since v0.5.687; test the preset without them
+        assert opts.get("rest_envelope_silence")
+        opts.update(rest_envelope_silence=False, rest_wave_silence=False,
+                    rest_park_twin=False)
     assert opts.get("sfx_drum") and not opts.get("rest_envelope_silence")
     song = songview.parse_sng(convert(os.path.join(CORPUS, name + ".sid"),
                                       log=lambda m: None, **opts))

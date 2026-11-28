@@ -177,3 +177,77 @@ def test_the_duration_gate_is_load_bearing(seam, monkeypatch):
     monkeypatch.setattr(vp, "EARLY_MAX_CLONES", 1)
     one = vp.phase_classic_vibrato(blob, sid, det, CALLS)
     assert one != on and one != blob
+
+
+def _simulated(out, notes, changed):
+    """`(exact, wrong)` places: every note a clone names, read in gplay.c's
+    wavetable loop against the original's offsets."""
+    ia, ta, pa, _pats = _layout(out)
+    wtbl, _p, _f, stbl = _read_tables(out, ta, pa)
+    exact, wrong = [], []
+    for place, clone in changed.items():
+        note = notes[place]
+        rec = out[ia + 1 + (clone - 1) * _RECORD_LEN:
+                  ia + 1 + clone * _RECORD_LEN]
+        shift = uv._vibrato_byte(bytes(rec[9:_RECORD_LEN])) & 7
+        swing = vp.simulate(wtbl, stbl, rec[2], CALLS * note["life"] + 1, shift)
+        ok = all(swing[CALLS * j + 1] == note["offsets"][j]
+                 for j in range(1, note["life"]))
+        (exact if ok else wrong).append(place)
+    return exact, wrong
+
+
+@needs_corpus
+def test_a_record_that_regates_after_frame_one_is_unrolled(seam, monkeypatch):
+    """Zoolook's byte `$1A` record (instrument 15: wave `$11`, `$40` on call 3,
+    `$11` again on call 15) has a row after the frame the swing starts on,
+    which the emitter used to decline. The class unrolls the loop's steps up to
+    the re-gate and the rows after frame one name no note, so the swing runs on
+    through it as the original's does (siddump of Zoolook, v0.5.686: the pitch
+    continues the triangle across frame 5 on every one of the record's
+    traced notes)."""
+    blob, sid, det = seam
+    monkeypatch.setattr(vp, "EARLY_MAX_CLONES", 6)
+    notes = {n["place"]: n for n in vp.note_phases(blob, sid, det)}
+    count = blob[_layout(blob)[0]]
+
+    def regated(out):
+        changed = {p: c for p, c in _covered(blob, out).items() if c > count}
+        return {p: c for p, c in changed.items() if notes[p]["record"] == 15}
+
+    out = vp.phase_classic_vibrato(blob, sid, det, CALLS)
+    named = regated(out)
+    assert len(named) >= 50
+    exact, wrong = _simulated(out, notes, named)
+    assert not wrong and len(exact) == len(named)
+    ia, ta, pa, _pats = _layout(out)
+    wtbl, _p, _f, _s = _read_tables(out, ta, pa)
+    at = out[ia + 1 + (next(iter(named.values())) - 1) * _RECORD_LEN + 2]
+    # the re-gate is on the class's own program, on no note
+    assert (0x11, vp.GT_WAVE_NO_NOTE) in wtbl[at - 1:at - 1 + 24]
+
+    # Short-circuited -- a program with a row after frame one declined, as it
+    # was -- the record keeps its own vibrato.
+    real = vp.early_rows
+
+    def declining(kept, end_t, bound, rot, calls, first, move):
+        if any(t >= (first + 1) * calls for t in kept):
+            raise vp._Unsupported()
+        return real(kept, end_t, bound, rot, calls, first, move)
+
+    monkeypatch.setattr(vp, "early_rows", declining)
+    assert not regated(vp.phase_classic_vibrato(blob, sid, det, CALLS))
+
+    # Short-circuited -- the re-gate left re-basing the pitch on the note --
+    # the swing falls back to the note on call 15 and sits off the original.
+    def rebasing(kept, end_t, bound, rot, calls, first, move):
+        return [(left, 0) if (left, right) == (0x11, vp.GT_WAVE_NO_NOTE)
+                else (left, right)
+                for left, right in real(kept, end_t, bound, rot, calls, first,
+                                        move)]
+
+    monkeypatch.setattr(vp, "early_rows", rebasing)
+    named = regated(vp.phase_classic_vibrato(blob, sid, det, CALLS))
+    assert named
+    out = vp.phase_classic_vibrato(blob, sid, det, CALLS)
+    assert _simulated(out, notes, regated(out))[1]

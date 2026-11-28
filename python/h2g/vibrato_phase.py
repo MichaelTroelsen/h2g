@@ -98,8 +98,9 @@ into a shared EXPLICIT triangle -- `bound` ups and `bound` downs of one depth,
 a frame each and a delay row between (`early_loop`), entered at the row of the
 note's phase (`cycle_rotation`, no `vibtime`, so no free calls to find). A
 record whose program has a row after frame 1 (Zoolook's byte `$1A` record, which re-gates
-at call 15) and a note whose next fetch is a tie (`EARLY_SKIP_TIED`) keep the
-record's own vibrato. Needs a gap of `m - 1 >= 2` calls between steps: -S3 and
+at call 15) has the loop's steps unrolled in the class up to that frame, its
+rows there naming no note (`early_rows`); a note whose next fetch is a tie
+(`EARLY_SKIP_TIED`) keeps the record's own vibrato. Needs a gap of `m - 1 >= 2` calls between steps: -S3 and
 up.
 
 Two corrections the dialect needed, measured against siddump of Zoolook
@@ -128,6 +129,24 @@ classes (v0.5.685; historical): `tiefr` 85.1 -> 90.7%, `cents` 93.7 -> 96.1%,
 -> 99.35% (the displaced firstwave clones). 223 of the 568 vibrating notes are
 taken (the rest are tied, in a repeat whose plays name different classes, or
 of the records left out).
+
+**A record that re-gates after frame 1** (`early_rows`; Zoolook's byte `$1A`
+record: wave `$11`, `$40` on call 3, `$11` again on call 15, 143 notes and 42%
+of the original's pitch travel) was left out. Its class program now unrolls
+the loop's steps, one `$F1`/`$F2` of one depth a frame in the class's phase,
+up to the frame of its last row and enters the shared loop there
+(`early_after`); the rows after frame 1 keep their call and name no note, the
+step of their frame going one call after. Naming no note matters: siddump of
+the original shows the pitch running on across its re-gate (frame 5), while a
+note row re-bases `cptr->freq` on the note (gplay.c:717-726). A row moved one
+call after its own read seven gate rises a frame late (`onset_timing`).
+Measured, Zoolook `-t 180 --presets --sound` (v0.5.686; historical, C:/t/
+zoolook-early-rows-regate-record-1a), 5 classes against the shipped 3: `tiefr`
+90.7 -> 92.3%, `tie` 0.923 -> 0.940, `travel` 0.709 -> 0.775, `bend` 0.682
+-> 0.822, `depth` 0.66 -> 1.05, `cents` 96.1 -> 96.9%, `aud` +0.0005, `loud`
++0.0001, `wave` 99.35 -> 99.27% (the displaced firstwave clones), `gate` and
+`onset` unchanged. A sixth class fills the wavetable (253 of 255 rows) and
+costs `gate` 98.6 -> 98.4%, `onset` 1.00 -> 0.89.
 
 **At -S1** (`multiplier == 1`; Trans-Atlantic_Balloon_Challenge, whose clock
 `_clock_cells` reads: outer 109, inner 2, three frames a row, the outer gate
@@ -214,7 +233,14 @@ EARLY_VERIFIED = frozenset({"Zoolook"})
 # `aud` +0.0031 `loud` +0.0009 `tiefr` 85.1 -> 90.7%, 4 (the fourth is
 # `(10, 0, -1)`) `aud` +0.0001 `loud` -0.0004, 5 and 7 flat on `aud` with
 # `wave` -0.0013 / -0.0018. The cap is that sweep, not a derivation.
-EARLY_MAX_CLONES = 3
+# With the record that re-gates unrolled (`early_rows`; C:/t/zoolook-early-
+# rows-regate-record-1a, v0.5.686; historical) the classes the score ranks
+# fifth are `(15, 1, 0)` after the four of record `$0B`: 4 classes `tiefr`
+# 90.7%, `travel` .757, `aud` +0.0005; 5 `tiefr` 92.3%, `travel` .775, `bend`
+# .822, `cents` +0.9 pp, `aud` +0.0005, `wave` -0.0008, `gate` unchanged; 6
+# (adds `(15, 0, -1)`) `gate` 98.6 -> 98.4%, `onset` 1.00 -> .89 (the wavetable
+# is full at 253 of 255 rows), so the cap is 5.
+EARLY_MAX_CLONES = 5
 # A note whose next fetch is a tie (a pitch command) goes on past that fetch,
 # where the original's update stalls one frame and the shared loop does not:
 # its first segment is exact and the rest is a frame off. Left to the record's
@@ -628,12 +654,18 @@ def early_loop(bound: int, calls: int, first_row: int) -> List[tuple]:
     return rows
 
 
+def _early_last_frame(kept: Dict[int, tuple], calls: int, first: int) -> int:
+    """The frame the class program unrolls its own steps to: the frame of the
+    record's last event, and never before `first`."""
+    return max(first, max(kept) // calls) if kept else first
+
+
 def early_after(kept: Dict[int, tuple], end_t: int, bound: int, rot: int,
                 calls: int, first: int) -> int:
     """The loop phase a class enters at: its rotation `rot` advanced past the
     frames the class program unrolls itself (none while the record's program
     has no row after frame `first`)."""
-    return rot % (2 * bound)
+    return (rot + _early_last_frame(kept, calls, first) - first) % (2 * bound)
 
 
 def early_rows(kept: Dict[int, tuple], end_t: int, bound: int, rot: int,
@@ -641,22 +673,48 @@ def early_rows(kept: Dict[int, tuple], end_t: int, bound: int, rot: int,
     """An early class's program, WITHOUT the closing jump into the shared loop:
     the record's events with `move` (the swing's offset on frame `first`, a
     `$F1`/`$F2` of up to two depths) on frame `first`'s first call, an event
-    that falls on it one call after, up to the first call of frame `first + 1`
-    where the loop's step on the original's phase takes over. `_Unsupported`
-    where a record's row falls after that (merging it would move the
-    swing the loop carries)."""
+    that falls on it one call after, up to the first call of the frame after
+    the record's last event (`first + 1` while it has none) where the loop's
+    step on the original's phase takes over.
+
+    A record with a row after frame `first` (Zoolook's byte `$1A` record, which
+    re-gates at call 15) has the loop's steps unrolled in the class itself up
+    to that frame, one `$F1`/`$F2` of one depth a frame in the class's phase
+    (`rot` entered on frame `first + 1`), and its events in between. Such a
+    row names no note (`GT_WAVE_NO_NOTE`): the original's swing runs on
+    through its own re-gate (traced, C:/t/zoolook-early-rows-regate-record-1a)
+    and a row that re-bases the pitch on the note would drop it. A later
+    row keeps its call (its gate rise is a note onset: moved one call after,
+    seven of Zoolook's onsets read a frame late) and the step of its frame
+    goes one call after it; at `first` the event goes after the move.
+    `_Unsupported` where a row does not fit its frame."""
     t_a = first * calls
-    t_l = t_a + calls
-    if any(t >= t_l for t in kept):
-        raise _Unsupported()
+    last = _early_last_frame(kept, calls, first)
+    t_l = (last + 1) * calls
     tl = {t: row for t, row in kept.items() if t < t_a}
     if move is not None:
         tl[t_a] = move
-    for t, row in sorted((t, r) for t, r in kept.items() if t_a <= t < t_l):
+    # A row of the record after frame `first` keeps its call (its gate rise is
+    # a note onset); the step of its frame goes one call after it.
+    for t, row in kept.items():
+        if t >= t_a + calls:
+            tl[t] = ((row[0], GT_WAVE_NO_NOTE)
+                     if GT_WAVE_LAST_DELAY < row[0] <= _PLAIN_WAVE_LAST
+                     and row[1] == 0 else row)
+    cyc = [_SYM_UP] * bound + [_SYM_DOWN] * bound
+    for j in range(first + 1, last + 1):
+        u = j * calls
+        while u in tl:
+            u += 1
+        if u >= (j + 1) * calls:
+            raise _Unsupported()
+        tl[u] = (cyc[(rot + j - first - 1) % (2 * bound)], 1)
+    for t, row in sorted((t, r) for t, r in kept.items()
+                         if t_a <= t < t_a + calls):
         u = t
         while u in tl:
             u += 1
-        if u >= t_l:
+        if u >= t_a + calls:
             raise _Unsupported()
         tl[u] = row
     return _lay_out(tl, 0, t_l, None)
@@ -697,6 +755,9 @@ def simulate(rows: List[tuple], stbl: List[tuple], start: int, calls: int,
                 pos += move
             elif cmd == 2:
                 pos -= move
+        elif (GT_WAVE_LAST_DELAY < left <= _PLAIN_WAVE_LAST
+                and right != GT_WAVE_NO_NOTE):
+            pos = 0                     # a note row re-bases (gplay.c:717-726)
         wavetime = 0
         ptr += 1
         if rows[ptr - 1][0] == GT_WAVE_JUMP:

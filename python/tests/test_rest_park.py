@@ -256,8 +256,8 @@ def _park_rows(blob):
 def test_nineteen_every_rest_is_parked_by_pointer_under_the_option():
     """Nineteen: 42 KEYOFF rows, one of them the pattern-0 rest whose row 0 is
     the tempo's -- its park is on hold row 1 -- and the other 41 carry the
-    pointer. None is left as a bare SETWAVE, which a running table would
-    overwrite."""
+    pointer. None AFTER a note is left as a bare SETWAVE, which a running
+    table would overwrite."""
     _need_corpus()
     song, at = _park_rows(_convert("Nineteen.sid", rest_wave_silence=True))
     assert len(at) == 1
@@ -275,8 +275,16 @@ def test_nineteen_every_rest_is_parked_by_pointer_under_the_option():
                   and pat[r + 6:r + 8] == [SETWAVEPTR, park]):
                 kinds["tempo+hold"] += 1
             else:
-                kinds["other"].append((pn, r // 4))
-    assert kinds["other"] == []
+                kinds["other"].append((pn, r // 4, pat[r + 2:r + 4]))
+    # The seven rests ahead of a voice's first note (patterns 0 and 40-45, a
+    # tempo on row 0) keep a bare SETWAVE $08 on hold row 1: no table is
+    # running there to overwrite it, and a park would START one that the
+    # loop walk then reads under the last lap's note
+    # (`rest_park.noteless_rows`, tests/test_rest_park_noteless.py).
+    assert [(pn, r) for pn, r, _ in kinds["other"]] == [
+        (0, 0), (40, 0), (41, 0), (42, 0), (43, 0), (44, 0), (45, 0)]
+    for pn, r, _ in kinds["other"]:
+        assert song.patterns[pn][r * 4 + 6:r * 4 + 8] == [SETWAVE, 0x08]
     # regrid_unshare_rest (on for Nineteen since v0.5.650) pays the regrid
     # debt inside voice 0's private rest copies, so six more KEYOFF rows
     # carry a CMD_SETTEMPO ahead of the park pointer. It also unrolls a `$Dn`
@@ -285,7 +293,7 @@ def test_nineteen_every_rest_is_parked_by_pointer_under_the_option():
     # sfx_rest_click's bare key-off arm (v0.5.662, `silenced=True`) spells six
     # rests that follow an sfx drum as the drum record's click clone, the
     # player's unmasked $81 one frame into the rest, so they carry no park.
-    assert kinds["pointer"] == 35 and kinds["tempo+hold"] == 35
+    assert kinds["pointer"] == 35 and kinds["tempo+hold"] == 28
 
 
 def test_the_option_off_appends_nothing_and_writes_no_pointer():
@@ -299,7 +307,8 @@ def test_the_option_off_appends_nothing_and_writes_no_pointer():
 
 def test_the_cost_is_two_wavetable_rows_and_four_bytes(monkeypatch):
     """Shockway_Rider, option on, with and without the pass: the pass adds the
-    park program's two rows (4 bytes) and rewrites 37 rest rows in place."""
+    park program's two rows (4 bytes) and rewrites 36 rest rows in place
+    (37 before the rest ahead of a voice's first note kept its SETWAVE)."""
     _need_corpus()
     with monkeypatch.context() as m:
         m.setattr(RP, "rest_park_plan", lambda pats, tracks, entries, starts,
@@ -316,7 +325,7 @@ def test_the_cost_is_two_wavetable_rows_and_four_bytes(monkeypatch):
                   for r in range(0, len(pat) - 3, 4)
                   if pat[r] != 0xFF and pat[r + 2] == SETWAVEPTR
                   and pat[r + 3] == at_with[0])
-    assert pointed == 37
+    assert pointed == 36
 
 
 def test_a_file_outside_the_testbit_family_is_untouched_by_the_option():

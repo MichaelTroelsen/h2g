@@ -1732,9 +1732,9 @@
       "regrid": true,
       "regrid_full_debt": true,
       "regrid_phase": true,
-      "rest_envelope_silence": false,
-      "rest_park_twin": false,
-      "rest_wave_silence": false,
+      "rest_envelope_silence": true,
+      "rest_park_twin": true,
+      "rest_wave_silence": true,
       "vibrato_hold": true
     },
     "IK_plus.sid": {

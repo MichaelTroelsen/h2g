@@ -179,10 +179,14 @@ def _convert(name, **extra):
                     reason="corpus absent")
 def test_thundercats_both_options_ship_the_env_program_and_one_option_does_not():
     both = _convert("Thundercats.sid", rest_wave_silence=True)
-    assert ENV_PROGRAM_BYTES in both, \
-        "the park program that zeroes SR and AD is in the wavetable"
     assert bytes([0xF6, 0xE8, 0xF5, 0xFF]) in both, \
-        "...and the one with the AD as a third row, for the no-vibrato rests"
+        "the park program that zeroes SR and AD, with the AD as a third row " \
+        "(for the no-vibrato rests), is in the wavetable"
+    # The two-row program was taken only by rests ahead of a voice's first
+    # note, which keep their SETWAVE since `rest_park.noteless_rows`
+    # (fix-i-ball-rest-park-twin-restart-latch): no rest points at it now, so
+    # it is not appended.
+    assert ENV_PROGRAM_BYTES not in both
     alone = _convert("Thundercats.sid", rest_wave_silence=True,
                      rest_envelope_silence=False)
     assert ENV_PROGRAM_BYTES not in alone

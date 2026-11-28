@@ -2031,3 +2031,15 @@
 {"id":"decide-travel-pre-first-gate-harness","title":"Decide the harness change: travel ignores writes before a voice's first gate-on (C64ME 1.36x -> 1.11x; Action_Biker and Commando fall)","closed_by":"7d13bce","reason":"Landed v0.5.685 (7d13bce, 682edab, 3503f19; pushed): travel ignores pre-gate writes: Commodore_64_Music_Examples travel 1.36 -> 1.11, Off_the_Cuff .53 -> .92, Bangkok_Knights .45 -> 1.00."}
 {"id":"decide-human-race-longer-row-gatetimers","title":"Decide the longer-row gatetimer pass (Human_Race gate .93 -> .99, instr .73 -> 1.00, aud .926 -> .923)","closed_by":"7d13bce","reason":"Landed v0.5.685 (7d13bce, 682edab, 3503f19; pushed): longer-row gatetimers: Human_Race gate 93 -> 99%, adsrnf 97 -> 100%."}
 {"id":"decide-confuzion-bend-tail-harness","title":"Decide the _bend_tail harness correction (Confuzion bend .73x -> .88x; moves bend on 23 files)","closed_by":"7d13bce","reason":"Landed v0.5.685 (7d13bce, 682edab, 3503f19; pushed): _bend_tail takes dead-envelope frames: Confuzion bend .73 -> .88."}
+{"id":"listen-r2-knucklebusters-1","closed_by":"9e5c99f","reason":"done (runs.jsonl); listen-r2 round landed or concluded"}
+{"id":"listen-r2-ninja","closed_by":"9e5c99f","reason":"done (runs.jsonl); listen-r2 round landed or concluded"}
+{"id":"listen-r2-nineteen","closed_by":"9e5c99f","reason":"done (runs.jsonl); listen-r2 round landed or concluded"}
+{"id":"listen-r2-international-karate","closed_by":"9e5c99f","reason":"done (runs.jsonl); listen-r2 round landed or concluded"}
+{"id":"listen-r2-thrust","closed_by":"9e5c99f","reason":"done (runs.jsonl); listen-r2 round landed or concluded"}
+{"id":"listen-r2-mega-apocalypse","closed_by":"9e5c99f","reason":"done (runs.jsonl); listen-r2 round landed or concluded"}
+{"id":"listen-r2-samantha-fox-strip-poker","closed_by":"9e5c99f","reason":"done (runs.jsonl); listen-r2 round landed or concluded"}
+{"id":"listen-r2-las-vegas-video-poker","closed_by":"9e5c99f","reason":"done (runs.jsonl); listen-r2 round landed or concluded"}
+{"id":"listen-r2-warhawk","closed_by":"9e5c99f","reason":"done (runs.jsonl); listen-r2 round landed or concluded"}
+{"id":"listen-r2-i-ball","closed_by":"decision:prune-2026-11-28","reason":"partial; its residue carried into fix-i-ball-rest-park-twin-restart-latch"}
+{"id":"listen-r2-zoolook","closed_by":"decision:prune-2026-11-28","reason":"partial; its residue carried into zoolook-early-rows-regate-record-1a and chain-reaction-duration-gate-startup-call"}
+{"id":"listen-r2-kentilla","closed_by":"decision:prune-2026-11-28","reason":"partial; its residue carried into kentilla-free-running-triangle-start-phase"}

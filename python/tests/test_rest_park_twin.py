@@ -235,8 +235,10 @@ def _convert(**extra):
 @needs_corpus
 def test_i_ball_rests_step_a_silent_copy_of_instrument_3s_pitch_loop():
     import songview as S
-    off, _ = _convert()
+    # I_Ball ships rest_park_twin since v0.5.687; the off arm says so explicitly
+    off, _ = _convert(rest_park_twin=False)
     on, lines = _convert(rest_park_twin=True)
+    assert on == _convert()[0], "the shipped preset is the twin build"
     assert off != on
     assert any("silent stepping twin" in m for m in lines)
     song = S.parse_sng(on)

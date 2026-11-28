@@ -42,6 +42,12 @@ is sufficient there and is what it was before this pass; and a conversion with
 no `CMD_SETWAVE $08` row (the option off, which is every shipped preset)
 comes back unchanged, byte for byte, with no rows appended.
 
+**A rest ahead of the voice's first note is not parked** (`noteless_rows`): no
+table runs there, so the rest's `CMD_SETWAVE $08` already holds and a pointer
+would start one. It is also what the orderlist restart re-enters holding the
+last lap's note, a state `tests/test_past_table_loop_walk.py` finds no first
+pass for (I_Ball with the rest options: patterns 0 and 28-30, row offset 4).
+
 **A looping program can be stepped silently instead of stopped: the twin
 (`--rest-park-twin`).** The original's rest does NOT stop a pitch loop of the
 record (I_Ball's instrument 3: base note, base note, +24 semitones, period 3):
@@ -80,7 +86,8 @@ from __future__ import annotations
 from typing import Dict, List, Optional, Tuple
 
 from .constants import (CMD_SETAD, CMD_SETSR, CMD_SETTEMPO, CMD_SETWAVEPTR,
-                        GT_KEYOFF, GT_MAX_TABLELEN, GT_REST, GT_WAVE_JUMP,
+                        GT_FIRST_NOTE, GT_KEYOFF, GT_LAST_NOTE,
+                        GT_MAX_TABLELEN, GT_REST, GT_WAVE_JUMP,
                         GT_WAVE_NO_NOTE, WAVECMD_BASE)
 
 # gcommon.h CMD_SETWAVE; `patterns.CMD_SETWAVE`. Local, as `goatwriter` does
@@ -324,6 +331,44 @@ def _hold_sr_to_ad(copy: List[int], r: int, full: bool = False) -> None:
         copy[n1 + 2] = 0 if full else CMD_SETAD
 
 
+def noteless_rows(patterns: List[List[int]], tracks: List[List[int]]
+                  ) -> frozenset:
+    """(pattern number, row byte offset) for every row some track's FIRST lap
+    plays while its voice has not yet been given a note.
+
+    A voice that has never played a note runs no wavetable (gplay.c:62 clears
+    `ptr[WTBL]`; only a note row loads it, gplay.c:367), so a rest there has
+    nothing to park: its `CMD_SETWAVE $08` already holds, and a
+    `CMD_SETWAVEPTR` would START a table the original has not started. The
+    orderlist's restart re-enters such a pattern holding the last lap's note,
+    which is what `tests/test_past_table_loop_walk.py` names: the loop pass
+    would play the park's row under a (note, instrument) the first pass never
+    latched (I_Ball, patterns 0 and 28-30, instrument 15's twin; the plain
+    park read the same). The walk keys a row by pattern and offset, so a row
+    another voice reaches holding a note is exempt too: I_Ball's pattern 0
+    opens voice 0 and fills the end of voice 1, and voice 1's visit holds a
+    different (note, instrument) than the loop re-entering voice 0. The walk
+    is each orderlist once, `$FF` ending it, repeats and transposes skipped
+    (neither changes whether a note has been played)."""
+    idle = set()
+    for track in tracks:
+        latched = False
+        for b in track:
+            if b == 0xFF:
+                break
+            if 0xD0 <= b < 0xFF or b >= len(patterns):
+                continue
+            pat = patterns[b]
+            for r in range(0, len(pat) - 3, 4):
+                if pat[r] == 0xFF or latched:
+                    break
+                if GT_FIRST_NOTE <= pat[r] <= GT_LAST_NOTE:
+                    latched = True
+                    break
+                idle.add((b, r))
+    return frozenset(idle)
+
+
 def rest_park_pass(patterns: List[List[int]], tracks: List[List[int]],
                    programmed: frozenset, park: int, log=None,
                    only: Optional[frozenset] = None,
@@ -356,6 +401,7 @@ def rest_park_pass(patterns: List[List[int]], tracks: List[List[int]],
     if only is None and (not (park or free_park or twins) or not programmed):
         return patterns
     entry = _entry_instruments(tracks, patterns)
+    idle = noteless_rows(patterns, tracks) if only is None else frozenset()
     out: List[List[int]] = []
     placed = stopping = unknown = cleared = nfull = twinned = 0
     for number, pat in enumerate(patterns):
@@ -434,6 +480,8 @@ def rest_park_pass(patterns: List[List[int]], tracks: List[List[int]],
                                     and copy[n2 + 2] == CMD_SETAD
                                     and copy[n2 + 3] == 0):
                                 copy[n2 + 2] = 0
+                continue
+            if (number, r) in idle:
                 continue
             if cands and not (cands & programmed):
                 stopping += 1

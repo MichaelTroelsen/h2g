@@ -314,7 +314,7 @@ from .rest_two_stage import (REST_REACH, REST_TWO_STAGE_DELAY,  # noqa: F401
                              two_stage_block, two_stage_records)
 from .rest_park import (CMD_SETWAVE, REST_PARK_ENV_FULL_PROGRAM,
                         REST_SILENT_WAVE, _hold_sr_to_ad,
-                        lagged_instruments, vibrato_instruments,
+                        lagged_instruments, noteless_rows, vibrato_instruments,
                         program_instruments, programmed_instruments,
                         rest_park_pass, rest_park_plan, rest_wave_rows,
                         TwinBody, _plan_with_twins, twin_layout,
