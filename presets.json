@@ -2020,7 +2020,8 @@
         62
       ],
       "regrid": true,
-      "regrid_floored": true
+      "regrid_floored": true,
+      "vibrato_phase": true
     },
     "Lakers_vs_Celtics.sid": {
       "max_rows": 94,

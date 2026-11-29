@@ -103,6 +103,33 @@ rows there naming no note (`early_rows`); a note whose next fetch is a tie
 (`EARLY_SKIP_TIED`) keeps the record's own vibrato. Needs a gap of `m - 1 >= 2` calls between steps: -S3 and
 up.
 
+**A frame-1 row that writes keeps its call** (`early_rows`). The record's own
+row on frame 1 (call `m`: Hubbard's second waveform) and the class's swing move
+both want call `m`. A packed `-S3` note's first call is the first, second or
+last of its sample group (a fetch on call `7 r + c` of a clock of three-call
+groups: Knucklebusters' rows are seven calls), so the call after `m` is the NEXT
+group for one note in three, and the class used to put the row there: five of
+Knucklebusters' 18 notes of class `(19, 4, 1)` wrote WF `$43` (pulse + sync) a
+frame late, the sync run 4 frames for the original's 5 (packed `-a1 -m3` voice 0
+frames 4487, 4851; voice 1 frames 8690, 8850, 8869), `sync` .9750 -> .9716 and
+`ctrl` .9867 -> .9860 under forced `vibrato_phase`. A row that writes a
+different byte now keeps call `m` and the move takes the next free call, which
+is the group after for the same one note in three: the swing shows a frame late
+there instead of the row. A row that writes the byte already in force (`41, no
+note` after `41`, Zoolook's, Chain_Reaction's and Thanatos' second row, the row
+a one-call gap becomes) is invisible either way and still goes after the move.
+Measured, `-t 180 --presets --sound` (historical, C:/t/knucklebusters-phased-
+clone-sync-frame-late, v0.5.691): Knucklebusters forced `sync` .9750 -> .9750,
+`ctrl` .9867 -> .9867 (the shipped values; the unpatched force read .9716 and
+.9860), `bend` .609 -> .637 (.639 unpatched), `travel` .589 -> .610 unchanged;
+Deep_Strike `wave` .9920 -> .9932, `aud` +.0004; Thanatos `aud` +.0001, `loud`
+-.0000. Writing every row first instead moved Zoolook, Chain_Reaction and
+Dragons_Lair_Part_II as well and cost them `bend` .822 -> .814, .776 -> .765 and
+.635 -> .631, for no column in return. The swing move still cannot be right in
+all three call phases: it and the row both belong to the call every group
+shares, and only one of them can have it
+(tests/test_vibrato_phase_early_event_call.py).
+
 **The length gate** (`_min_wait`): the update writes its swing only while the
 row's stored length (`wait`, rows - 1) is at least the gate's operand (`$C253
 LDA $C4A3,X / AND #$1F / CMP #$03 / BCC` skips the multiply that fills the
@@ -917,8 +944,10 @@ def early_rows(kept: Dict[int, tuple], end_t: int, bound: int, rot: int,
                calls: int, first: int, move: Optional[tuple]) -> List[tuple]:
     """An early class's program, WITHOUT the closing jump into the shared loop:
     the record's events with `move` (the swing's offset on frame `first`, a
-    `$F1`/`$F2` of up to two depths) on frame `first`'s first call, an event
-    that falls on it one call after, up to the first call of the frame after
+    `$F1`/`$F2` of up to two depths) on frame `first`'s first call that the
+    record's own rows of that frame leave free (a row there that writes
+    something keeps its call; one that rewrites the byte already in force goes
+    one call after the move), up to the first call of the frame after
     the record's last event (`first + 1` while it has none) where the loop's
     step on the original's phase takes over.
 
@@ -931,14 +960,23 @@ def early_rows(kept: Dict[int, tuple], end_t: int, bound: int, rot: int,
     and a row that re-bases the pitch on the note would drop it. A later
     row keeps its call (its gate rise is a note onset: moved one call after,
     seven of Zoolook's onsets read a frame late) and the step of its frame
-    goes one call after it; at `first` the event goes after the move.
+    goes one call after it; at `first` a row that writes keeps its call and
+    the MOVE goes after it.
     `_Unsupported` where a row does not fit its frame."""
     t_a = first * calls
     last = _early_last_frame(kept, calls, first)
     t_l = (last + 1) * calls
     tl = {t: row for t, row in kept.items() if t < t_a}
-    if move is not None:
-        tl[t_a] = move
+    # Rows of frame `first`: one that writes something keeps its call; one
+    # that writes the byte already there (`41, no note` after `41`: the very
+    # row `_lay_out` puts on a one-call gap) has no time of its own and goes
+    # after the move.
+    frame = sorted((t, r) for t, r in kept.items() if t_a <= t < t_a + calls)
+    idle = [(t, r) for t, r in frame
+            if r == (_last_wave(kept, t), GT_WAVE_NO_NOTE)]
+    for t, row in frame:
+        if (t, row) not in idle:
+            tl[t] = row
     # A row of the record after frame `first` keeps its call (its gate rise is
     # a note onset); the step of its frame goes one call after it.
     for t, row in kept.items():
@@ -954,8 +992,20 @@ def early_rows(kept: Dict[int, tuple], end_t: int, bound: int, rot: int,
         if u >= (j + 1) * calls:
             raise _Unsupported()
         tl[u] = (cyc[(rot + j - first - 1) % (2 * bound)], 1)
-    for t, row in sorted((t, r) for t, r in kept.items()
-                         if t_a <= t < t_a + calls):
+    if move is not None:
+        # The record's rows of frame `first` that write something keep their
+        # call, and the move takes the first call of the frame they leave free:
+        # a write moved one call after the move lands in the NEXT sample frame
+        # for a note whose first call is the last of its (`-m`) group, which
+        # wrote Knucklebusters' pulse+sync `$43` a frame late
+        # (tests/test_vibrato_phase_early_event_call.py).
+        u = t_a
+        while u in tl:
+            u += 1
+        if u >= t_a + calls:
+            raise _Unsupported()
+        tl[u] = move
+    for t, row in idle:
         u = t
         while u in tl:
             u += 1

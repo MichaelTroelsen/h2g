@@ -262,12 +262,20 @@ def test_the_drop_moves_numbering_only_not_what_any_position_plays(name):
     reaching `note_bit7_rows`, Thanatos, Star_Paws and Knucklebusters turn
     restarted notes into ties here."""
     from h2g import convert as C
-    kept = _resolved(_preset_convert(name))
+    over = {}
+    if name == "Knucklebusters.sid":
+        # vibrato_phase (shipped here since v0.5.692) repoints positions at
+        # class copies after this drop and drops what it orphaned itself
+        # (`drop_unplayed_from`, its own seam test below): off in both arms.
+        doc = json.load(open(PYTHON_ROOT.parent / "presets.json"))
+        assert doc["songs"][name].get("vibrato_phase") is True
+        over = {"vibrato_phase": False}
+    kept = _resolved(_preset_convert(name, **over))
     real = C.drop_unplayed_patterns
     C.drop_unplayed_patterns = lambda tracks, patterns: (tracks, patterns, [])
     lines = []
     try:
-        undropped = _resolved(_preset_convert(name, log=lines.append))
+        undropped = _resolved(_preset_convert(name, log=lines.append, **over))
     finally:
         C.drop_unplayed_patterns = real
     # The undropped arm keeps every pattern the drop removes, so on a crowded
@@ -288,10 +296,10 @@ def test_the_drop_moves_numbering_only_not_what_any_position_plays(name):
         C.split_funk_gatetimers = (
             lambda blob, rows, t, log=None: FG._split_class(blob, rows, t, log))
         try:
-            kept = _resolved(_preset_convert(name))
+            kept = _resolved(_preset_convert(name, **over))
             C.drop_unplayed_patterns = lambda tracks, patterns: (tracks, patterns, [])
             lines = []
-            undropped = _resolved(_preset_convert(name, log=lines.append))
+            undropped = _resolved(_preset_convert(name, log=lines.append, **over))
         finally:
             C.drop_unplayed_patterns = real
             C.split_funk_gatetimers = keep_row
@@ -305,7 +313,8 @@ def test_the_drop_moves_numbering_only_not_what_any_position_plays(name):
 
 @needs_corpus
 @pytest.mark.parametrize("name", ["Thanatos.sid", "Saboteur_II.sid",
-                                  "Chain_Reaction.sid", "Zoolook.sid"])
+                                  "Chain_Reaction.sid", "Zoolook.sid",
+                                  "Knucklebusters.sid"])
 def test_the_vibrato_phase_drop_moves_numbering_only(name):
     import h2g.vibrato_phase as V
     kept = _resolved(_preset_convert(name))

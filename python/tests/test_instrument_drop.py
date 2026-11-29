@@ -49,6 +49,9 @@ def _convert(name, **extra):
     # AFTER the drop and appends clones, re-pointing rows off their source
     # records, so the off and on files no longer differ by the drop alone.
     opts["prev_class_firstwave"] = False
+    # vibrato_phase (Knucklebusters since v0.5.692) also runs after the drop
+    # and appends class copies of instruments and patterns: off in both arms.
+    opts["vibrato_phase"] = False
     opts.update(extra)
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")
@@ -165,6 +168,7 @@ def _assert_same_music(before: bytes, after: bytes):
 
 @needs_corpus
 def test_knucklebusters_carries_no_instrument_for_record_27():
+    assert _presets()["songs"][KNUCKLE].get("vibrato_phase") is True
     off = _convert(KNUCKLE)
     on = _convert(KNUCKLE, drop_unnamed_instruments=True)
     names_off = [i.name for i in parse_sng(off).instruments]

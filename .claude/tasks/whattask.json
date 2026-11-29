@@ -1,10 +1,10 @@
 {
  "generated_from": {
-  "head": "f0e7bbb",
-  "focus": "vibrato_phase follow-ups (round 6)",
+  "head": "4a3dda3",
+  "focus": "vibrato_phase follow-ups (round 7)",
   "date": "2026-11-29",
   "sources": [
-   "runs.jsonl round-5 opened"
+   "runs.jsonl round-6 opened"
   ],
   "model_policy": "5.5 tiers (user, 2026-10-08): Sonnet default, Opus only for the critical class, Haiku for mechanical work."
  },
@@ -30,22 +30,22 @@
  ],
  "tasks": [
   {
-   "id": "knucklebusters-mid-song-skip-patch",
-   "title": "Knucklebusters: model the mid-song $FE nn outer-skip patch (6 -> 4 at call 8364) in vibrato_phase's row clock",
-   "source": "runs.jsonl multi-subtune-duration-gate-dragons-lair-knucklebusters opened",
+   "id": "knucklebusters-phased-clone-sync-frame-late",
+   "title": "Knucklebusters: five phased clones write WF $43 (pulse+sync) a frame late under forced vibrato_phase",
+   "source": "runs.jsonl knucklebusters-mid-song-skip-patch opened",
    "model": "sonnet",
    "effort": "high",
    "offload": null,
    "mode": "subtask",
    "lane": "parallel",
    "touches": [
-    "rw:host:C:/t/knucklebusters-mid-song-skip-patch",
+    "rw:host:C:/t/knucklebusters-phased-clone-sync-frame-late",
     "r:host:C:/Users/mit/claude/c64server/SIDM2/SID/Hubbard_Rob",
     "r:build/fidelity.json",
     "r:.claude/tasks/closed.jsonl",
     "r:docs/LESSONS.md",
     "r:python/tools/siddump-rt/siddump.exe",
-    "r:host:C:/t/multi-subtune-duration-gate-dragons-lair-knucklebusters"
+    "r:host:C:/t/knucklebusters-mid-song-skip-patch"
    ],
    "mcp": [],
    "needs_main": false,
@@ -55,40 +55,7 @@
    "branch": null,
    "blocked_on": null,
    "decision": null,
-   "verify": "Read C:/t/multi-subtune-duration-gate-dragons-lair-knucklebusters/finding.md first. read_subtune reads Knucklebusters (1, 1); the model is exact up to call 8364, where the orderlist's $FE nn patches the outer gate's LDA #skip operand ($0468) from 6 to 4, and the one-skip clock puts every later fetch a call early (315 of 5793 counter values wrong: 36 notes of voice 1, 8 tie rows of voice 0 whose cause is not isolated). Read the skip change off the orderlist (raw_tempos) into fetch_frames, never a fitted offset; name Knucklebusters in EARLY_VERIFIED only on a full match. validate2.py in that scratch dir is the harness (ABSOLUTE workdirs). Never two fidelity --sound runs at once in one checkout. Work on a fresh worktree of HEAD (copy python/tools/siddump-rt/siddump.exe in first; sanity-check a known multispeed file). Measure with fidelity.py -t 180 --presets ../presets.json --sound under private dirs in C:/t/knucklebusters-mid-song-skip-patch. It ends in exactly one of: (a) C:/t/knucklebusters-mid-song-skip-patch/final.patch that applies to a fresh worktree of HEAD, under which the counter model agrees with the original's counter cells (siddump -w) on every step over 180 s and, with vibrato_phase forced via private presets, bend/travel rise and aud and cents do not fall beyond their floors, no printed column falls more than its noise on ANY song the patch moves, the corpus byte-hash reports converted/refused/compared/moved and names every moved file, and a new test (name the file) fails with the change short-circuited and passes restored; or (b) a measured statement in C:/t/knucklebusters-mid-song-skip-patch/finding.md of what bars it, new relative to C:/t/multi-subtune-duration-gate-dragons-lair-knucklebusters/finding.md. Nothing is adopted, committed or written to presets.json.",
-   "why_model": "a diagnosis against trace pairs and the player before a change",
-   "why_effort": "a plausible wrong mechanism is the risk, not the edit",
-   "why_offload": null,
-   "why_mode": "confined to python/h2g in a worktree; verified by corpus byte-hash plus a targeted A/B",
-   "why_lane": "each task writes only its own scratch dir; every shared path is read-only (patches merge optimistically)"
-  },
-  {
-   "id": "trans-atlantic-vibrato-phase-start-state",
-   "title": "Trans-Atlantic_Balloon_Challenge: note_phases starts voices 1-2 from the image's counter bytes where the init leaves (0,0)",
-   "source": "runs.jsonl age-gated-counter-model-pandora-nineteen-ik-plus opened",
-   "model": "sonnet",
-   "effort": "high",
-   "offload": null,
-   "mode": "subtask",
-   "lane": "parallel",
-   "touches": [
-    "rw:host:C:/t/trans-atlantic-vibrato-phase-start-state",
-    "r:host:C:/Users/mit/claude/c64server/SIDM2/SID/Hubbard_Rob",
-    "r:build/fidelity.json",
-    "r:.claude/tasks/closed.jsonl",
-    "r:docs/LESSONS.md",
-    "r:python/tools/siddump-rt/siddump.exe",
-    "r:host:C:/t/age-gated-counter-model-pandora-nineteen-ik-plus"
-   ],
-   "mcp": [],
-   "needs_main": false,
-   "needs_main_reason": null,
-   "depends_on": [],
-   "fork": null,
-   "branch": null,
-   "blocked_on": null,
-   "decision": null,
-   "verify": "Read C:/t/age-gated-counter-model-pandora-nineteen-ik-plus/finding.md first: Trans-Atlantic (ships vibrato_phase) starts voices 1 and 2 at (0,9)/(20,8), the file image's counter bytes, where the player is at (0,0) after init; with (0,0)x3 the model equals the player on 2999/2999 frames x 3 voices, and a scratch hack measured aud .9430 -> .9437, cents .9728 -> .9736, travel .7893 -> .7916, bend .9419 -> .9449, loud .9679 -> .9676. Read the start state off the init's writes (as _start_instrument reads the instrument store), not a keyed constant, unless the init cannot be read. Use that scratch dir's notes.py/diag.py (counts only j >= first_active + 1). Work on a fresh worktree of HEAD (copy python/tools/siddump-rt/siddump.exe in first; sanity-check a known multispeed file). Measure with fidelity.py -t 180 --presets ../presets.json --sound under private dirs in C:/t/trans-atlantic-vibrato-phase-start-state. It ends in exactly one of: (a) C:/t/trans-atlantic-vibrato-phase-start-state/final.patch that applies to a fresh worktree of HEAD, under which the counter model agrees with the player's counter cells on every frame of all three voices and the aud/cents/travel/bend gains hold without loud falling beyond printed precision, no printed column falls more than its noise on ANY song the patch moves, the corpus byte-hash reports converted/refused/compared/moved and names every moved file, and a new test (name the file) fails with the change short-circuited and passes restored; or (b) a measured statement in C:/t/trans-atlantic-vibrato-phase-start-state/finding.md of what bars it, new relative to C:/t/age-gated-counter-model-pandora-nineteen-ik-plus/finding.md. Nothing is adopted, committed or written to presets.json.",
+   "verify": "Read C:/t/knucklebusters-mid-song-skip-patch/finding.md first. v0.5.691 models the $FD a b clock patch (counter model 5800/5800); forced vibrato_phase on Knucklebusters drops sync .9750 -> .9716 (our_sync_frames 1406 -> 1401 of 1442) and ctrl .9867 -> .9860: in five phased notes (packed -a1 -m3 trace: voice 0 frames 4487 and 4851, voice 1 frames 8690, 8850, 8869) the clone's wave program writes WF $43 one frame late. The same fall was in that task's earlier wrong-clock run, so it is not the clock. Find where the class clone's wavetable rows put the sync step a call later than the source program, from the bytes, and fix it in the clone builder, not by a keyed offset. Census every shipped vibrato_phase file for the same lag (it may hide under printed precision elsewhere). Work on a fresh worktree of HEAD (copy python/tools/siddump-rt/siddump.exe in first; sanity-check a known multispeed file). Measure with fidelity.py -t 180 --presets ../presets.json --sound under private dirs in C:/t/knucklebusters-phased-clone-sync-frame-late. It ends in exactly one of: (a) C:/t/knucklebusters-phased-clone-sync-frame-late/final.patch that applies to a fresh worktree of HEAD, under which with vibrato_phase forced via private presets on Knucklebusters, sync and ctrl do not fall in a printed column while bend (.609 -> .639) and travel (.589 -> .610) keep their gains, no printed column falls more than its noise on ANY song the patch moves, the corpus byte-hash reports converted/refused/compared/moved and names every moved file, and a new test (name the file) fails with the change short-circuited and passes restored; or (b) a measured statement in C:/t/knucklebusters-phased-clone-sync-frame-late/finding.md of what bars it, new relative to C:/t/knucklebusters-mid-song-skip-patch/finding.md. Nothing is adopted, committed or written to presets.json.",
    "why_model": "a diagnosis against trace pairs and the player before a change",
    "why_effort": "a plausible wrong mechanism is the risk, not the edit",
    "why_offload": null,
@@ -97,6 +64,6 @@
   }
  ],
  "closed_archive": "closed.jsonl",
- "closed_count": 2056,
+ "closed_count": 2058,
  "closed": []
 }
