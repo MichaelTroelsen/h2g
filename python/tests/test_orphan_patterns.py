@@ -211,12 +211,24 @@ def test_other_prune_files_that_carried_orphans_are_clean(name):
 
 
 @needs_corpus
-def test_thanatos_ships_vibrato_phase_and_its_orphans_are_the_pass():
-    # Known defect (follow-up: vibrato-phase-leaves-unplayed-patterns): the
-    # shipped build carries patterns only `vibrato_phase` left unplayed.
+def test_thanatos_ships_vibrato_phase_and_leaves_no_unplayed_pattern():
+    # `phase_classic_vibrato` repoints positions at copies after `convert`'s
+    # drop has run; it drops its own orphans (`drop_unplayed_from`).
     doc = json.load(open(PYTHON_ROOT.parent / "presets.json"))
     assert doc["songs"]["Thanatos.sid"].get("vibrato_phase") is True
     s = songview.parse_sng(_preset_convert("Thanatos.sid"))
+    assert sorted(set(range(len(s.patterns))) - _played(s)) == []
+
+
+@needs_corpus
+def test_thanatos_orphans_return_when_the_vibrato_phase_drop_is_short_circuited():
+    import h2g.vibrato_phase as V
+    real = V.drop_unplayed_from
+    V.drop_unplayed_from = lambda blob, before=None: (blob, 0)
+    try:
+        s = songview.parse_sng(_preset_convert("Thanatos.sid"))
+    finally:
+        V.drop_unplayed_from = real
     assert sorted(set(range(len(s.patterns))) - _played(s)) == [0, 1, 4]
 
 
@@ -289,3 +301,45 @@ def test_the_drop_moves_numbering_only_not_what_any_position_plays(name):
         assert kept == undropped
     else:
         assert _filter_stop_only_diff(kept[0], undropped[0]) == declined
+
+
+@needs_corpus
+@pytest.mark.parametrize("name", ["Thanatos.sid", "Saboteur_II.sid",
+                                  "Chain_Reaction.sid", "Zoolook.sid"])
+def test_the_vibrato_phase_drop_moves_numbering_only(name):
+    import h2g.vibrato_phase as V
+    kept = _resolved(_preset_convert(name))
+    real = V.drop_unplayed_from
+    V.drop_unplayed_from = lambda blob, before=None: (blob, 0)
+    try:
+        undropped = _resolved(_preset_convert(name))
+    finally:
+        V.drop_unplayed_from = real
+    assert kept == undropped
+
+
+def test_drop_unplayed_from_only_drops_what_the_pass_orphaned():
+    import h2g.vibrato_phase as V
+    from h2g.goatwriter import HEADER_LEN
+
+    def sng(order, npat):
+        b = bytearray(b"GTS5" + bytes(HEADER_LEN - 4))
+        b += bytes([1])
+        for t in range(3):
+            o = order if t == 0 else [GT_ORDER_RESTART, 0]
+            b += bytes([len(o) - 1]) + bytes(o)
+        b += bytes([0])                       # no instruments
+        for _ in range(4):
+            b += bytes([0])                   # empty tables
+        b.append(npat)
+        for i in range(npat):
+            b += bytes([1, 10 + i, 1, 0, 0])
+        return bytes(b)
+    # 4 patterns; before the pass 1 and 3 are unplayed (the song's own)
+    before = sng([0, 2, GT_ORDER_RESTART, 0], 4)
+    # the pass repoints position 1 at copy 3 and orphans 2
+    after = sng([0, 3, GT_ORDER_RESTART, 0], 4)
+    out, n = V.drop_unplayed_from(after, before)
+    assert n == 1                       # only 2; 1 was unplayed already
+    assert out[-3 * 5 - 1] == 3         # pattern count
+    assert V.drop_unplayed_from(after)[1] == 2     # without `before`: 1 and 2

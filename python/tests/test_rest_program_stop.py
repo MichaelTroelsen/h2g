@@ -331,9 +331,16 @@ def test_ik_plus_every_rest_is_stopped_or_a_plain_keyoff():
     pointer; the park is two rows."""
     _need_corpus()
     import songview as S
-    base = S.parse_sng(_convert("IK_plus.sid", **TESTBIT_LEAD))
-    song = S.parse_sng(_convert("IK_plus.sid", rest_program_stop=True,
+    # vibrato_phase held off (IK_plus ships it since v0.5.690): its chains
+    # fill the wavetable to 253 of 255 rows, and this option is not shipped
+    # on IK_plus, so the park is pinned on the table it would have had.
+    doc = json.loads(PRESETS.read_text(encoding="utf-8"))
+    assert doc["songs"]["IK_plus.sid"].get("vibrato_phase") is True
+    assert not doc["songs"]["IK_plus.sid"].get("rest_program_stop")
+    base = S.parse_sng(_convert("IK_plus.sid", vibrato_phase=False,
                                 **TESTBIT_LEAD))
+    song = S.parse_sng(_convert("IK_plus.sid", rest_program_stop=True,
+                                vibrato_phase=False, **TESTBIT_LEAD))
     w = song.tables["WTBL"]
     at = [i + 1 for i in range(len(w) - 1)
           if w[i] == PARK[0] and w[i + 1] == PARK[1]]

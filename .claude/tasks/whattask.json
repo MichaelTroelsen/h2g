@@ -1,10 +1,10 @@
 {
  "generated_from": {
-  "head": "45daca7",
-  "focus": "duration-gate / age-gated vibrato_phase follow-ups (round 5)",
+  "head": "f0e7bbb",
+  "focus": "vibrato_phase follow-ups (round 6)",
   "date": "2026-11-29",
   "sources": [
-   "runs.jsonl round-4 opened/notes"
+   "runs.jsonl round-5 opened"
   ],
   "model_policy": "5.5 tiers (user, 2026-10-08): Sonnet default, Opus only for the critical class, Haiku for mechanical work."
  },
@@ -30,23 +30,22 @@
  ],
  "tasks": [
   {
-   "id": "multi-subtune-duration-gate-dragons-lair-knucklebusters",
-   "title": "Dragons_Lair_Part_II and Knucklebusters: duration-gate vibrato_phase refuses a multi-subtune blob",
-   "source": "runs.jsonl delta-duration-gate-start-instrument opened",
+   "id": "knucklebusters-mid-song-skip-patch",
+   "title": "Knucklebusters: model the mid-song $FE nn outer-skip patch (6 -> 4 at call 8364) in vibrato_phase's row clock",
+   "source": "runs.jsonl multi-subtune-duration-gate-dragons-lair-knucklebusters opened",
    "model": "sonnet",
    "effort": "high",
    "offload": null,
    "mode": "subtask",
    "lane": "parallel",
    "touches": [
-    "rw:host:C:/t/multi-subtune-duration-gate-dragons-lair-knucklebusters",
+    "rw:host:C:/t/knucklebusters-mid-song-skip-patch",
     "r:host:C:/Users/mit/claude/c64server/SIDM2/SID/Hubbard_Rob",
     "r:build/fidelity.json",
     "r:.claude/tasks/closed.jsonl",
     "r:docs/LESSONS.md",
     "r:python/tools/siddump-rt/siddump.exe",
-    "r:host:C:/t/delta-duration-gate-start-instrument",
-    "r:host:C:/t/chain-reaction-duration-gate-startup-call"
+    "r:host:C:/t/multi-subtune-duration-gate-dragons-lair-knucklebusters"
    ],
    "mcp": [],
    "needs_main": false,
@@ -56,7 +55,7 @@
    "branch": null,
    "blocked_on": null,
    "decision": null,
-   "verify": "Read C:/t/delta-duration-gate-start-instrument/finding.md first. Dragons_Lair_Part_II (m=3, 10 subtunes; measured subtune 0: bend .526, travel .557) and Knucklebusters (m=3, 3 subtunes; measured subtune 1: bend .609, travel .589) carry the duration dialect with counter and clock read, but note_phases returns [] on blob[HEADER_LEN] != 1. Make it read the measured subtune (its clock, the init-patched skip (Delta's finding: the init patches LDA #skip per subtune), speeds.frames_for(S), that subtune's orderlists); widen EARLY_VERIFIED per file only on a full trace match. validate_sub.py in C:/t/delta-duration-gate-start-instrument is the starting harness (ABSOLUTE workdirs). Work on a fresh worktree of HEAD (copy python/tools/siddump-rt/siddump.exe in first; sanity-check a known multispeed file). Measure with fidelity.py -t 180 --presets ../presets.json --sound under private dirs in C:/t/multi-subtune-duration-gate-dragons-lair-knucklebusters. It ends in exactly one of: (a) C:/t/multi-subtune-duration-gate-dragons-lair-knucklebusters/final.patch that applies to a fresh worktree of HEAD, under which note_phases reads the measured subtune, the counter model agrees with siddump of that subtune on every vibrating step for each file, and with vibrato_phase forced via a private presets file bend/travel rise and aud does not fall beyond its floor, no printed column falls more than its noise on ANY song the patch moves, the corpus byte-hash reports converted/refused/compared/moved and names every moved file, and a new test (name the file) fails with the change short-circuited and passes restored; or (b) a measured statement in C:/t/multi-subtune-duration-gate-dragons-lair-knucklebusters/finding.md of what bars it, new relative to C:/t/delta-duration-gate-start-instrument/finding.md. Nothing is adopted, committed or written to presets.json.",
+   "verify": "Read C:/t/multi-subtune-duration-gate-dragons-lair-knucklebusters/finding.md first. read_subtune reads Knucklebusters (1, 1); the model is exact up to call 8364, where the orderlist's $FE nn patches the outer gate's LDA #skip operand ($0468) from 6 to 4, and the one-skip clock puts every later fetch a call early (315 of 5793 counter values wrong: 36 notes of voice 1, 8 tie rows of voice 0 whose cause is not isolated). Read the skip change off the orderlist (raw_tempos) into fetch_frames, never a fitted offset; name Knucklebusters in EARLY_VERIFIED only on a full match. validate2.py in that scratch dir is the harness (ABSOLUTE workdirs). Never two fidelity --sound runs at once in one checkout. Work on a fresh worktree of HEAD (copy python/tools/siddump-rt/siddump.exe in first; sanity-check a known multispeed file). Measure with fidelity.py -t 180 --presets ../presets.json --sound under private dirs in C:/t/knucklebusters-mid-song-skip-patch. It ends in exactly one of: (a) C:/t/knucklebusters-mid-song-skip-patch/final.patch that applies to a fresh worktree of HEAD, under which the counter model agrees with the original's counter cells (siddump -w) on every step over 180 s and, with vibrato_phase forced via private presets, bend/travel rise and aud and cents do not fall beyond their floors, no printed column falls more than its noise on ANY song the patch moves, the corpus byte-hash reports converted/refused/compared/moved and names every moved file, and a new test (name the file) fails with the change short-circuited and passes restored; or (b) a measured statement in C:/t/knucklebusters-mid-song-skip-patch/finding.md of what bars it, new relative to C:/t/multi-subtune-duration-gate-dragons-lair-knucklebusters/finding.md. Nothing is adopted, committed or written to presets.json.",
    "why_model": "a diagnosis against trace pairs and the player before a change",
    "why_effort": "a plausible wrong mechanism is the risk, not the edit",
    "why_offload": null,
@@ -64,23 +63,22 @@
    "why_lane": "each task writes only its own scratch dir; every shared path is read-only (patches merge optimistically)"
   },
   {
-   "id": "age-gated-counter-model-pandora-nineteen-ik-plus",
-   "title": "Age-gated vibrato_phase counter model disagrees with the trace on Pandora (.886), Nineteen (.857), IK_plus (.618)",
-   "source": "runs.jsonl vibrato-phase-preset-leads-ik-bangkok-nineteen-pandora (near-misses, not adopted)",
+   "id": "trans-atlantic-vibrato-phase-start-state",
+   "title": "Trans-Atlantic_Balloon_Challenge: note_phases starts voices 1-2 from the image's counter bytes where the init leaves (0,0)",
+   "source": "runs.jsonl age-gated-counter-model-pandora-nineteen-ik-plus opened",
    "model": "sonnet",
    "effort": "high",
    "offload": null,
    "mode": "subtask",
    "lane": "parallel",
    "touches": [
-    "rw:host:C:/t/age-gated-counter-model-pandora-nineteen-ik-plus",
+    "rw:host:C:/t/trans-atlantic-vibrato-phase-start-state",
     "r:host:C:/Users/mit/claude/c64server/SIDM2/SID/Hubbard_Rob",
     "r:build/fidelity.json",
     "r:.claude/tasks/closed.jsonl",
     "r:docs/LESSONS.md",
     "r:python/tools/siddump-rt/siddump.exe",
-    "r:host:C:/t/vibrato-phase-preset-leads-ik-bangkok-nineteen-pandora",
-    "r:host:C:/t/chain-reaction-duration-gate-startup-call"
+    "r:host:C:/t/age-gated-counter-model-pandora-nineteen-ik-plus"
    ],
    "mcp": [],
    "needs_main": false,
@@ -90,47 +88,15 @@
    "branch": null,
    "blocked_on": null,
    "decision": null,
-   "verify": "Read C:/t/vibrato-phase-preset-leads-ik-bangkok-nineteen-pandora/finding.md first. Forced vibrato_phase gains on Pandora (cents .857 -> .886, tie .656 -> .713, travel .882 -> .927) and Nineteen, but loud falls .0004/.0008 and the model's sign agreement is .886/.857/.618, so the phases are partly wrong. Find off the player and trace where the age-gated (CMP #4/BCC) model's steps diverge (per record, per note: first diverging frame), never a fitted offset. Use C:/t/chain-reaction-duration-gate-startup-call/validate_any.py (ABSOLUTE workdirs). Never run two fidelity --sound runs at once in one checkout (build/audio race). Work on a fresh worktree of HEAD (copy python/tools/siddump-rt/siddump.exe in first; sanity-check a known multispeed file). Measure with fidelity.py -t 180 --presets ../presets.json --sound under private dirs in C:/t/age-gated-counter-model-pandora-nineteen-ik-plus. It ends in exactly one of: (a) C:/t/age-gated-counter-model-pandora-nineteen-ik-plus/final.patch that applies to a fresh worktree of HEAD, under which the counter model's direction signs agree with siddump on every vibrating step of at least Pandora and Nineteen, and with vibrato_phase forced via private presets their cents/tie/travel rise without loud falling beyond its retake noise, no printed column falls more than its noise on ANY song the patch moves, the corpus byte-hash reports converted/refused/compared/moved and names every moved file, and a new test (name the file) fails with the change short-circuited and passes restored; or (b) a measured statement in C:/t/age-gated-counter-model-pandora-nineteen-ik-plus/finding.md of what bars it, new relative to C:/t/vibrato-phase-preset-leads-ik-bangkok-nineteen-pandora/finding.md. Nothing is adopted, committed or written to presets.json.",
+   "verify": "Read C:/t/age-gated-counter-model-pandora-nineteen-ik-plus/finding.md first: Trans-Atlantic (ships vibrato_phase) starts voices 1 and 2 at (0,9)/(20,8), the file image's counter bytes, where the player is at (0,0) after init; with (0,0)x3 the model equals the player on 2999/2999 frames x 3 voices, and a scratch hack measured aud .9430 -> .9437, cents .9728 -> .9736, travel .7893 -> .7916, bend .9419 -> .9449, loud .9679 -> .9676. Read the start state off the init's writes (as _start_instrument reads the instrument store), not a keyed constant, unless the init cannot be read. Use that scratch dir's notes.py/diag.py (counts only j >= first_active + 1). Work on a fresh worktree of HEAD (copy python/tools/siddump-rt/siddump.exe in first; sanity-check a known multispeed file). Measure with fidelity.py -t 180 --presets ../presets.json --sound under private dirs in C:/t/trans-atlantic-vibrato-phase-start-state. It ends in exactly one of: (a) C:/t/trans-atlantic-vibrato-phase-start-state/final.patch that applies to a fresh worktree of HEAD, under which the counter model agrees with the player's counter cells on every frame of all three voices and the aud/cents/travel/bend gains hold without loud falling beyond printed precision, no printed column falls more than its noise on ANY song the patch moves, the corpus byte-hash reports converted/refused/compared/moved and names every moved file, and a new test (name the file) fails with the change short-circuited and passes restored; or (b) a measured statement in C:/t/trans-atlantic-vibrato-phase-start-state/finding.md of what bars it, new relative to C:/t/age-gated-counter-model-pandora-nineteen-ik-plus/finding.md. Nothing is adopted, committed or written to presets.json.",
    "why_model": "a diagnosis against trace pairs and the player before a change",
    "why_effort": "a plausible wrong mechanism is the risk, not the edit",
-   "why_offload": null,
-   "why_mode": "confined to python/h2g in a worktree; verified by corpus byte-hash plus a targeted A/B",
-   "why_lane": "each task writes only its own scratch dir; every shared path is read-only (patches merge optimistically)"
-  },
-  {
-   "id": "vibrato-phase-leaves-unplayed-patterns",
-   "title": "vibrato_phase leaves unplayed patterns (clones after drop_unplayed_patterns): Thanatos 3, Zoolook 5, Chain_Reaction 4, Deep_Strike 10, Saboteur_II 4, ACE_II 18",
-   "source": "land-b13 suite: test_orphan_patterns Thanatos arm (re-pinned v0.5.689)",
-   "model": "sonnet",
-   "effort": "medium",
-   "offload": null,
-   "mode": "subtask",
-   "lane": "parallel",
-   "touches": [
-    "rw:host:C:/t/vibrato-phase-leaves-unplayed-patterns",
-    "r:host:C:/Users/mit/claude/c64server/SIDM2/SID/Hubbard_Rob",
-    "r:build/fidelity.json",
-    "r:.claude/tasks/closed.jsonl",
-    "r:docs/LESSONS.md",
-    "r:python/tools/siddump-rt/siddump.exe"
-   ],
-   "mcp": [],
-   "needs_main": false,
-   "needs_main_reason": null,
-   "depends_on": [],
-   "fork": null,
-   "branch": null,
-   "blocked_on": null,
-   "decision": null,
-   "verify": "phase_classic_vibrato runs after drop_unplayed_patterns (python/h2g/convert.py) and leaves patterns no orderlist plays on every file shipping vibrato_phase (measured at v0.5.689: Thanatos [0,1,4], Zoolook 5, Chain_Reaction 4, Deep_Strike 10, Saboteur_II 4, ACE_II 18; tests/test_orphan_patterns.py pins Thanatos's [0,1,4]). Make the unplayed patterns go (re-run the drop after the pass, or have the pass not leave them) without changing what any orderlist position plays. Work on a fresh worktree of HEAD (copy siddump.exe in). Ends in exactly one of: (a) C:/t/vibrato-phase-leaves-unplayed-patterns/final.patch that applies to a fresh worktree of HEAD, under which no shipped file carries an unplayed pattern, the position-resolved playback (test_orphan_patterns._resolved) is identical before/after on every moved file, fidelity.py -t 180 --presets ../presets.json --sound shows no printed column moving on any moved file, the corpus byte-hash names every moved file, and the Thanatos pin in test_orphan_patterns becomes the empty list with a test that fails short-circuited; or (b) C:/t/vibrato-phase-leaves-unplayed-patterns/finding.md saying what bars it. Nothing adopted, committed or written to presets.json.",
-   "why_model": "bounded converter plumbing with a seam test",
-   "why_effort": "the mechanism is known; the risk is renumbering",
    "why_offload": null,
    "why_mode": "confined to python/h2g in a worktree; verified by corpus byte-hash plus a targeted A/B",
    "why_lane": "each task writes only its own scratch dir; every shared path is read-only (patches merge optimistically)"
   }
  ],
  "closed_archive": "closed.jsonl",
- "closed_count": 2053,
+ "closed_count": 2056,
  "closed": []
 }

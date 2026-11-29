@@ -1171,7 +1171,8 @@
         61,
         62
       ],
-      "initial_instrument": false
+      "initial_instrument": false,
+      "vibrato_phase": true
     },
     "Flash_Gordon.sid": {
       "max_rows": 94,
@@ -1821,7 +1822,8 @@
       "regrid_full_debt": true,
       "regrid_phase": true,
       "sfx_drum_bandpass": true,
-      "sfx_drum_stage": true
+      "sfx_drum_stage": true,
+      "vibrato_phase": true
     },
     "International_Karate.sid": {
       "max_rows": 94,
@@ -2793,7 +2795,8 @@
       "regrid_per_play": true,
       "regrid_unshare_rest": true,
       "rest_envelope_silence": true,
-      "sfx_drum_bandpass": true
+      "sfx_drum_bandpass": true,
+      "vibrato_phase": true
     },
     "Ninja.sid": {
       "max_rows": 128,
@@ -3017,7 +3020,8 @@
       "regrid_full_debt": true,
       "regrid_phase": true,
       "rest_program_stop": true,
-      "row_hard_restart": true
+      "row_hard_restart": true,
+      "vibrato_phase": true
     },
     "Phantoms_of_the_Asteroid.sid": {
       "max_rows": 94,

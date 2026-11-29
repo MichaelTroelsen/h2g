@@ -217,7 +217,8 @@ from .goatwriter.constants import (CMD_SETWAVEPTR, CMD_TONEPORTA, CMD_VIBRATO,
                                    VIBRATO_CMP_BIAS, WAVECMD_PORTADOWN,
                                    WAVECMD_PORTAUP)
 from .instrument_drop import _RECORD_LEN, _layout
-from .patterns import MAX_PATTERNS
+from .patterns import (GT_COMMAND_FLOOR, GT_ORDER_RESTART, MAX_PATTERNS,
+                       pattern_references)
 from .sidfile import SidFile
 from .vibrato_hold import (_NAME_AT, _PLAIN_WAVE_LAST, _STBL_AT, _VIBDELAY_AT,
                            _WAVE_AT, _WAVECMD_VIBRATO, _Unsupported,
@@ -261,8 +262,18 @@ EARLY_FIRST_ACTIVE = 1
 # original (120 s; 6154 of 6163 without it, the nine steps of four notes of
 # one or two rows, whose pitch the original holds; v0.5.687, historical,
 # C:/t/deep-strike-early-gate-counter-model-9-steps).
+# Dragons_Lair_Part_II (m=3, a blob of 10 subtunes) is read at the song its
+# PSID start plays (`read_subtune`, `START_SONG`: PSID 0 is song 9): the
+# original's counter cells WATCHED (siddump `-w`, `calls=1`, the first lap's
+# 264 vibrating notes, 3895 of 3895 counter values over 180 s and again over
+# 400 s, v0.5.689 + this change, historical; C:/t/multi-subtune-duration-gate-
+# dragons-lair-knucklebusters). Knucklebusters (m=3, 3 of 11 subtunes, start 1)
+# is read too but is NOT named: its skip cell is patched mid-song by a `$FE nn`
+# (6 -> 4 at call 8364, 167 s into the first lap), the clock model carries one
+# skip, and from there 315 of 5793 counter values (36 notes of voice 1, whose
+# fetches land a call early; 8 tie rows of voice 0, cause not isolated) are off.
 EARLY_VERIFIED = frozenset({"Zoolook", "Chain Reaction", "Deep Strike",
-                            "Thanatos"})
+                            "Thanatos", "Dragon's Lair Part II"})
 # An early class is one instrument, and the 62 instruments are shared with every
 # pass that clones a record after this one (`prev_class_firstwave` is built on
 # the same limit): each class displaces the least-used of its variants. Swept
@@ -340,7 +351,16 @@ def _clock_cells(sid: SidFile, subtune: int):
         frames = read(speed[0] | speed[1] << 8) + 1
     except LookupError:
         return None
-    return o0, i0, frames, m.group(2)[0]
+    # The reload is an immediate, `LDA #skip`, and an init may patch that
+    # operand per subtune (Delta's `$BE3E`, Dragons_Lair_Part_II's and
+    # Knucklebusters' too): the value the clock reloads from is the byte the
+    # init run leaves there, not the file image's.
+    skip = m.group(2)[0]
+    try:
+        skip = read(sid.to_address(m.start(2)))
+    except LookupError:
+        pass
+    return o0, i0, frames, skip
 
 
 def fetch_frames(cells, count: int, new_song_calls: int = 1) -> List[int]:
@@ -467,13 +487,46 @@ def _start_instrument(det: Detection, voice: int) -> Optional[int]:
     return None
 
 
+# The song a PSID start subtune plays, where the init renumbers it: Dragons_
+# Lair_Part_II's init `$AF00` maps PSID 0 to song 9 (`fidelity.SUBTUNE_REMAP`,
+# `SUBTUNE_COUNTERPART`: s0 -> o9, 95% melody), so the blob's subtune that is
+# the tune the start plays is 9, while the init (the clock's cells) and the
+# trace are run at 0.
+START_SONG = {"Dragon's Lair Part II": (0, 9)}
+
+
+def read_subtune(blob: bytes, sid: SidFile) -> Optional[Tuple[int, int]]:
+    """`(init subtune, blob subtune)` that `note_phases` reads, or None.
+
+    A one-subtune blob is `(0, 0)`, as it always was. A blob of several is read
+    at the subtune the PSID header starts (`start_song`, 1-based): the one
+    `fidelity.py` measures and the one the pass phases. The init subtune is the
+    PSID number (the init is run with it: `_clock_cells`); the blob's own
+    number is the same only while the blob's subtunes are the header's first
+    ones and the init does not renumber (`START_SONG`), so a blob with more
+    subtunes than the header names, or none at the start, is not read.
+    Dragons_Lair_Part_II holds 10 of 10 and starts PSID 0 = song 9;
+    Knucklebusters holds 3 of the header's 11 and starts subtune 1."""
+    n = blob[HEADER_LEN]
+    if n == 1:
+        return 0, 0
+    start = max(0, sid.start_song - 1)
+    song = start
+    mapped = START_SONG.get(sid.name)
+    if mapped is not None and mapped[0] == start:
+        song = mapped[1]
+    return (start, song) if song < n <= sid.subtunes else None
+
+
 def note_phases(blob: bytes, sid: SidFile, det: Detection,
                 slides: bool = False) -> list:
     """Every vibrating note of the first lap, with the original's triangle:
     `{place, record, byte, bound, shift, life, frame, offsets}` where `place`
     is `(track, orderlist index, play, row)` and `offsets[j]` (j = 1 .. life
     - 1) the swing, in depths about the note, on frame `j` after the fetch.
-    Empty where the clock, the counter or the age gate is not read.
+    `track` is the blob's own orderlist number, `3 * subtune + voice`
+    (`read_subtune`). Empty where the clock, the counter or the age gate is not
+    read.
 
     `slides` leaves out a note any of whose rows, up to the next fetch, carries
     a pitch command: a wavetable command row takes the whole play call, so at
@@ -481,15 +534,17 @@ def note_phases(blob: bytes, sid: SidFile, det: Detection,
     voice 0's `$0879` notes slide on their rest rows)."""
     cells_at = _uv.counter_cells(sid, det)
     speeds = _gw_tempo.find_song_speeds(sid, det)
-    clock = _clock_cells(sid, 0)
+    read = read_subtune(blob, sid)
+    init_sub, sub = read if read is not None else (0, None)
+    clock = _clock_cells(sid, init_sub)
     swing_from = first_active(sid, det)
     # A duration-gated update (`_duration_gate`) recomputes the swing only
     # while the row's stored length (`wait`, `rows - 1`) is at least the gate:
     # a shorter row keeps the base pitch the fetch wrote and shows none.
     min_wait = _min_wait(sid, det)
     if (cells_at is None or speeds is None or clock is None
-            or swing_from is None or blob[HEADER_LEN] != 1
-            or speeds.frames_for(0) != clock[2]):
+            or swing_from is None or sub is None
+            or speeds.frames_for(sub) != clock[2]):
         return []
     try:
         instr_at, _tables_at, _patt_at, pats = _layout(blob)
@@ -509,9 +564,10 @@ def note_phases(blob: bytes, sid: SidFile, det: Detection,
         return []
     pos = HEADER_LEN + 1
     orders = []
-    for _ in range(3):
+    for q in range(3 * (sub + 1)):
         n = blob[pos]
-        orders.append(bytes(blob[pos + 1:pos + n + 2]))
+        if q >= 3 * sub:
+            orders.append(bytes(blob[pos + 1:pos + n + 2]))
         pos += n + 2
     out: list = []
     for v in range(3):
@@ -525,7 +581,8 @@ def note_phases(blob: bytes, sid: SidFile, det: Detection,
                     if k:
                         cur, cur_byte = k, vbyte.get(k)
                     fetch = GT_FIRST_NOTE <= n <= GT_LAST_NOTE or n == GT_KEYOFF
-                    lane.append((fetch, cur, cur_byte, c, (v, i, play, r), n))
+                    lane.append((fetch, cur, cur_byte, c,
+                                 (3 * sub + v, i, play, r), n))
         if not lane:
             continue
         frames = row_frames(clock, len(lane))
@@ -902,6 +959,62 @@ def _entry(stbl: List[tuple], entry: tuple) -> int:
     if entry not in stbl:
         stbl.append(entry)
     return stbl.index(entry) + 1
+
+
+def _tracks_of(blob: bytes):
+    pos = HEADER_LEN
+    subtunes = blob[pos]
+    pos += 1
+    spans = []
+    for _ in range(subtunes * 3):
+        spans.append((pos + 1, pos + blob[pos] + 2))
+        pos += blob[pos] + 2
+    return spans, [list(blob[a:b]) for a, b in spans]
+
+
+def drop_unplayed_from(blob: bytes, before: Optional[bytes] = None
+                       ) -> Tuple[bytes, int]:
+    """`(blob, dropped)`: the finished `.sng` without the patterns no orderlist
+    names, the rest renumbered in order. With `before` (the bytes the pass was
+    handed) only the patterns the pass itself left unplayed go: one already
+    unplayed there is the song's own, kept where `prune` is off. `convert`'s own drop
+    (`patterns.drop_unplayed_patterns`) runs BEFORE this module's pass, which
+    repoints every position it phases at a copy and so leaves the source
+    unplayed (Thanatos [0,1,4], Zoolook 5, ...); this asks the question again
+    of the bytes. Nothing is dropped if an orderlist names an index the table
+    does not hold. Orderlist and pattern lengths are unchanged per entry, so
+    only the pattern bytes and the count move."""
+    instr_at, _tables_at, patt_at, pats = _layout(blob)
+    spans, tracks = _tracks_of(blob)
+    refs = set(pattern_references(tracks))
+    n = len(pats)
+    if not refs or max(refs) >= n:
+        return blob, 0
+    if before is not None:
+        old_pats = _layout(before)[3]
+        old_refs = set(pattern_references(_tracks_of(before)[1]))
+        # The pass appends copies and never renumbers: indices below the old
+        # count are the old patterns.
+        refs |= {i for i in range(len(old_pats)) if i not in old_refs}
+    if len(refs) == n:
+        return blob, 0
+    remap = {i: j for j, i in enumerate(sorted(refs))}
+    out = bytearray(blob)
+    for (a, _b), track in zip(spans, tracks):
+        expect = False
+        for k, v in enumerate(track):
+            if expect:
+                expect = False
+            elif v == GT_ORDER_RESTART:
+                expect = True
+            elif v < GT_COMMAND_FLOOR:
+                out[a + k] = remap[v]
+    res = bytearray(out[:patt_at])
+    res.append(len(refs))
+    for i in sorted(refs):
+        start, rows = pats[i]
+        res += out[start - 1:start + rows * 4]
+    return bytes(res), n - len(refs)
 
 
 def phase_classic_vibrato(blob: bytes, sid: SidFile, det: Detection,
@@ -1379,4 +1492,8 @@ def phase_classic_vibrato(blob: bytes, sid: SidFile, det: Detection,
             + ", ".join(f"{k} {v}" for k, v in lost.items()) + "), "
             f"{len(new_patterns)} pattern(s) copied, wavetable "
             f"{len(wtbl)}/{GT_MAX_TABLELEN} rows")
-    return bytes(res)
+    final, gone = drop_unplayed_from(bytes(res), blob)
+    if gone and log:
+        log(f"Phased vibrato..........: {gone} more pattern(s) its copies "
+            "left unplayed dropped")
+    return final

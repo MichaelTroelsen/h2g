@@ -2051,3 +2051,6 @@
 {"id":"delta-duration-gate-start-instrument","closed_by":"45daca7","reason":"done (runs.jsonl)"}
 {"id":"thanatos-duration-gate-first-fetch-call-3","closed_by":"45daca7","reason":"done (runs.jsonl)"}
 {"id":"vibrato-phase-preset-leads-ik-bangkok-nineteen-pandora","closed_by":"45daca7","reason":"done (runs.jsonl)"}
+{"id":"multi-subtune-duration-gate-dragons-lair-knucklebusters","closed_by":"f0e7bbb","reason":"done/partial with follow-up (runs.jsonl)"}
+{"id":"age-gated-counter-model-pandora-nineteen-ik-plus","closed_by":"f0e7bbb","reason":"done/partial with follow-up (runs.jsonl)"}
+{"id":"vibrato-phase-leaves-unplayed-patterns","closed_by":"f0e7bbb","reason":"done/partial with follow-up (runs.jsonl)"}

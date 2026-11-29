@@ -34,7 +34,11 @@ def _firstwaves(sfx_drum: bool, shipped: bool = False) -> list:
     doc = json.loads((REPO_ROOT / "presets.json").read_text(encoding="utf-8"))
     opts = fidelity._preset_opts(doc, name)
     if not shipped:
-        opts.update(pitch_seq=False, two_stage=False, sfx_drum_bandpass=False)
+        # ... and vibrato_phase (shipped since v0.5.690), whose class clones
+        # add instruments the off arm would not have.
+        assert opts.get("vibrato_phase") is True
+        opts.update(pitch_seq=False, two_stage=False, sfx_drum_bandpass=False,
+                    vibrato_phase=False)
     opts["sfx_drum"] = sfx_drum
     sng = convert(str(CORPUS / name), log=lambda m: None, **opts)
     return [i.firstwave for i in songview.parse_sng(sng).instruments]

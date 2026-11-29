@@ -61,7 +61,11 @@ def _convert(name, legato=True):
     G.note_passes.free_note_skips_two_stage = lambda sid, det: False
     try:
         lines = []
-        sng = convert(str(CORPUS / name), log=lines.append, **_preset_opts(name))
+        # ... and vibrato_phase off (Pandora ships it since v0.5.690): its
+        # class clones carry their record's name and are appended after
+        # these too.
+        opts = dict(_preset_opts(name), vibrato_phase=False)
+        sng = convert(str(CORPUS / name), log=lines.append, **opts)
     finally:
         G.note_passes.legato_tie_family = real
         G.note_passes.free_note_skips_two_stage = real_free

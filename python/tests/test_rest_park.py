@@ -259,7 +259,12 @@ def test_nineteen_every_rest_is_parked_by_pointer_under_the_option():
     pointer. None AFTER a note is left as a bare SETWAVE, which a running
     table would overwrite."""
     _need_corpus()
-    song, at = _park_rows(_convert("Nineteen.sid", rest_wave_silence=True))
+    # vibrato_phase held off (Nineteen ships it since v0.5.690): its class
+    # copies renumber the patterns the rows below are named by.
+    assert json.loads(PRESETS.read_text(encoding="utf-8"))["songs"][
+        "Nineteen.sid"].get("vibrato_phase") is True
+    song, at = _park_rows(_convert("Nineteen.sid", rest_wave_silence=True,
+                                   vibrato_phase=False))
     assert len(at) == 1
     park = at[0]
     kinds = {"pointer": 0, "tempo+hold": 0, "other": []}
