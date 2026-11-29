@@ -4,6 +4,10 @@ Versioning: the single source of truth is `__version__` in
 `python/h2g/__init__.py`. Bump the patch on every commit with
 `python python/bump_version.py "short description"`.
 
+## 0.5.691 — 2026-11-29
+
+- vibrato_phase: Trans-Atlantic start state from power-on RAM, Knucklebusters $FD clock patches
+
 ## 0.5.690 — 2026-11-29
 
 - Adopt vibrato_phase on Dragons_Lair_Part_II, Pandora, Nineteen and IK_plus; drop the patterns the phase pass orphans

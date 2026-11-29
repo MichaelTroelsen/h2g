@@ -199,6 +199,7 @@ Two things follow from the call being the program's:
 Not recovered: a tied note's slide and vibrato cannot both run on one call at
 -S1, so the original's vibrato under a slide stays unsounded.
 """
+import re
 from fractions import Fraction
 from typing import Callable, Dict, List, Optional, Tuple
 
@@ -219,7 +220,7 @@ from .goatwriter.constants import (CMD_SETWAVEPTR, CMD_TONEPORTA, CMD_VIBRATO,
 from .instrument_drop import _RECORD_LEN, _layout
 from .patterns import (GT_COMMAND_FLOOR, GT_ORDER_RESTART, MAX_PATTERNS,
                        pattern_references)
-from .sidfile import SidFile
+from .sidfile import HLEN, SidFile
 from .vibrato_hold import (_NAME_AT, _PLAIN_WAVE_LAST, _STBL_AT, _VIBDELAY_AT,
                            _WAVE_AT, _WAVECMD_VIBRATO, _Unsupported,
                            _held_rows, _program, _read_tables,
@@ -268,12 +269,17 @@ EARLY_FIRST_ACTIVE = 1
 # 264 vibrating notes, 3895 of 3895 counter values over 180 s and again over
 # 400 s, v0.5.689 + this change, historical; C:/t/multi-subtune-duration-gate-
 # dragons-lair-knucklebusters). Knucklebusters (m=3, 3 of 11 subtunes, start 1)
-# is read too but is NOT named: its skip cell is patched mid-song by a `$FE nn`
-# (6 -> 4 at call 8364, 167 s into the first lap), the clock model carries one
-# skip, and from there 315 of 5793 counter values (36 notes of voice 1, whose
-# fetches land a call early; 8 tie rows of voice 0, cause not isolated) are off.
+# patches the clock mid-song: an orderlist `$FD a b` rewrites the outer gate's
+# `LDA #skip` and both gates' counters (6 -> 4 at call 8364, 167 s into the
+# first lap), and a model that carries one skip fetches every row after it a
+# call early (5478 of 5793 counter values; 36 notes of voice 1 and 8 tie rows
+# of voice 0, all one cause). `fd_clock_patches` reads the commands off the
+# orderlists into `fetch_frames`, and the counter is then the original's on
+# 5800 of 5800 values over 180 s and 6580 of 6580 over 400 s (v0.5.690 + this
+# change, historical; C:/t/knucklebusters-mid-song-skip-patch).
 EARLY_VERIFIED = frozenset({"Zoolook", "Chain Reaction", "Deep Strike",
-                            "Thanatos", "Dragon's Lair Part II"})
+                            "Thanatos", "Dragon's Lair Part II",
+                            "Knucklebusters"})
 # An early class is one instrument, and the 62 instruments are shared with every
 # pass that clones a record after this one (`prev_class_firstwave` is built on
 # the same limit): each class displaces the least-used of its variants. Swept
@@ -363,10 +369,20 @@ def _clock_cells(sid: SidFile, subtune: int):
     return o0, i0, frames, skip
 
 
-def fetch_frames(cells, count: int, new_song_calls: int = 1) -> List[int]:
+def fetch_frames(cells, count: int, new_song_calls: int = 1,
+                 patches: Optional[Dict[int, Tuple[int, int]]] = None
+                 ) -> List[int]:
     """The call (= frame) of each of the first `count` row fetches. The first
     `new_song_calls` calls run none of the clock (ACE_II's `BIT $E574 / BVC`:
-    the init leaves bit 6 set and the first call clears the voices)."""
+    the init leaves bit 6 set and the first call clears the voices).
+
+    `patches` is `{fetch index: (a, b)}`: the orderlist's `$FD a b`, which
+    the call that fetches that row runs (`fd_clock_patches`) after the gates'
+    own step. It writes `a` into the speed gate's reload AND its counter and
+    `b` into the outer gate's `LDA #skip` operand AND its counter
+    (`_fd_handler`), so the next row is `a + 1` working calls on, and every
+    skip after it is `b` -- a change of the clock's own constants, which the
+    one-skip model of the opening lap does not carry."""
     outer, inner, frames, skip = cells
     out: List[int] = []
     call = new_song_calls
@@ -379,15 +395,85 @@ def fetch_frames(cells, count: int, new_song_calls: int = 1) -> List[int]:
             if inner < 0:
                 inner = frames - 1
         if outer != 0 and inner == frames - 1:
+            if patches and len(out) in patches:
+                a, b = patches[len(out)]
+                inner, frames, outer, skip = a, a + 1, b, b
             out.append(call)
         call += 1
     return out
 
 
-def row_frames(cells, rows: int) -> List[int]:
+def row_frames(cells, rows: int,
+               patches: Optional[Dict[int, Tuple[int, int]]] = None
+               ) -> List[int]:
     """`F[r]`: the frame row `r` starts on, for r in 0 .. rows (the last is
     the frame after the lap), a row being one fetch."""
-    return fetch_frames(cells, rows + 1)
+    return fetch_frames(cells, rows + 1, patches=patches)
+
+
+def _fd_handler(sid: SidFile) -> bool:
+    """Whether the orderlist's `$FD a b` rewrites the clock the model carries:
+
+        STA speed_reload / STA inner / INY / LDA (zp),Y / STA skip_operand / STA outer
+
+    (Knucklebusters `$04B7`: `8D 80 09 8D 67 09 C8 B1 F9 8D 68 04 8D 81 09`).
+    The inner gate's counter and reload, the outer gate's counter and the
+    `LDA #skip` operand it reloads from, all four in `_clock_cells`' own
+    terms; a handler that stores anywhere else is not this."""
+    data = sid.data
+    m = OUTER_GATE.search(data)
+    if m is None:
+        return False
+    g = SPEED_GATE.match(data, m.end())
+    if g is None:
+        return False
+    skip_at = sid.to_address(m.start(2))
+    shape = (b"\x8d" + re.escape(g.group(2)) + b"\x8d"
+             + re.escape(g.group(1)) + b"\xc8\xb1.\x8d"
+             + re.escape(bytes([skip_at & 0xFF, skip_at >> 8]))
+             + b"\x8d" + re.escape(m.group(1)))
+    return re.search(shape, data, re.DOTALL) is not None
+
+
+def fd_clock_patches(sid: SidFile, det: Detection, tracks: List[List[int]],
+                     track_index, patterns: List[List[int]],
+                     reloads: List[dict], floor: int) -> Optional[dict]:
+    """Where the orderlists' `$FD a b` rewrite the row clock, in rows from the
+    start of the subtune: `{"groups": subtunes, "patches": {track: {row: (a,
+    b)}}}`, or None where no track carries one the player's handler applies
+    to the clock (`_fd_handler`).
+
+    `tracks`, `track_index` and `patterns` are `reindex_tracks`' inputs and
+    `reloads` is what `convert_tracks` read (`{position: (a, b)}` per track,
+    the position being the entry the command precedes). A command is a change
+    the fetch of the NEXT pattern's first row runs, so its row is the rows of
+    every pattern before it -- the walk `wave_eor.gate_restart_rows` makes for
+    Rasputin's `$FE nn`. Every voice of a subtune is on the same rows at the
+    same time, so a track's patch is the subtune's."""
+    if det.track_fd_tempo < 0 or not _fd_handler(sid):
+        return None
+    patches: Dict[int, Dict[int, Tuple[int, int]]] = {}
+    for ti, track in enumerate(tracks):
+        mine = reloads[ti] if ti < len(reloads) else {}
+        if not any(isinstance(v, tuple) for v in mine.values()):
+            continue
+        row = 0
+        for at, b in enumerate(track):
+            if isinstance(mine.get(at), tuple):
+                a, skip = mine[at]
+                if 0 <= a < 0x80 and 0 < skip < 0x80:
+                    patches.setdefault(ti, {})[row] = (a, skip)
+            if b == 0xFF:
+                break
+            if b >= floor or b >= len(track_index):
+                continue
+            for p in track_index[b]:
+                pat = patterns[p]
+                row += next((k for k in range(len(pat) // 4)
+                             if pat[4 * k] == 0xFF), len(pat) // 4)
+    if not patches:
+        return None
+    return {"groups": len(tracks) // 3, "patches": patches}
 
 
 # --- the original's triangle, note by note ----------------------------------
@@ -518,6 +604,36 @@ def read_subtune(blob: bytes, sid: SidFile) -> Optional[Tuple[int, int]]:
     return (start, song) if song < n <= sid.subtunes else None
 
 
+def start_state(sid: SidFile, cells_at: Tuple[int, int], init_sub: int
+                ) -> List[Tuple[int, int]]:
+    """Each voice's `(counter, direction)` as the player finds them on its
+    first call: the init's own write where it runs (`_arp._init_cells`), else
+    the image's byte, else 0 -- an address below the load address or past the
+    image's end is RAM the file does not hold, which a player finds cleared
+    (`to_offset` of such an address lands in the PSID header, or off the end,
+    and its bytes are no cell). Trans-Atlantic_Balloon_Challenge loads at
+    `$0809` and keeps its cells at `$0800..`: voices 1 and 2 read `(0, 9)` /
+    `(20, 8)` off the header, the player starts all three at `(0, 0)`, and the
+    model fell out of phase on 83 of its 164 notes."""
+    d = sid.data
+    ran = _arp._init_cells(sid, init_sub)
+    writes = ran[0] if ran is not None else {}
+    out = []
+    for v in range(3):
+        pair = []
+        for base in cells_at:
+            addr = base + v
+            off = sid.to_offset(addr)
+            if addr in writes:
+                pair.append(writes[addr])
+            elif HLEN - 1 <= off < len(d):
+                pair.append(d[off])
+            else:
+                pair.append(0)
+        out.append((pair[0], pair[1]))
+    return out
+
+
 def note_phases(blob: bytes, sid: SidFile, det: Detection,
                 slides: bool = False) -> list:
     """Every vibrating note of the first lap, with the original's triangle:
@@ -558,10 +674,17 @@ def note_phases(blob: bytes, sid: SidFile, det: Detection,
         vbyte[k] = _uv._vibrato_byte(bytes(blob[at + _NAME_AT:at + _RECORD_LEN]))
     d = sid.data
     try:
-        start = [(d[sid.to_offset(cells_at[0] + v)],
-                  d[sid.to_offset(cells_at[1] + v)]) for v in range(3)]
+        start = start_state(sid, cells_at, init_sub)
     except Exception:                       # noqa: BLE001 -- unreadable cells
         return []
+    # The orderlists' `$FD a b` (`fd_clock_patches`), read in the numbering
+    # they were found in: only where the blob still holds that many subtunes.
+    patched = None
+    cp = getattr(det, "clock_patches", None)
+    if cp and cp["groups"] == blob[HEADER_LEN]:
+        patched = {}
+        for v in range(3):
+            patched.update(cp["patches"].get(3 * sub + v, {}))
     pos = HEADER_LEN + 1
     orders = []
     for q in range(3 * (sub + 1)):
@@ -585,7 +708,7 @@ def note_phases(blob: bytes, sid: SidFile, det: Detection,
                                  (3 * sub + v, i, play, r), n))
         if not lane:
             continue
-        frames = row_frames(clock, len(lane))
+        frames = row_frames(clock, len(lane), patched)
         state = start[v]
         after: Dict[int, tuple] = {}
         f_first = frames[0]

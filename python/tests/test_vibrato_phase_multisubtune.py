@@ -16,7 +16,9 @@ again over 400 s; Knucklebusters reads 5478 of 5793 over 180 s and every step
 before call 8364, where a `$FE nn` patches the outer gate's `LDA #skip` from 6
 to 4 and the model, which carries one skip, falls a call behind on every fetch
 that follows (v0.5.689 + this change, historical;
-C:/t/multi-subtune-duration-gate-dragons-lair-knucklebusters).
+C:/t/multi-subtune-duration-gate-dragons-lair-knucklebusters). The command is
+read off the orderlists since v0.5.690 + this change (`test_vibrato_phase_fd_clock`), which
+makes it 5800 of 5800; the test below switches that reading off.
 """
 import json
 import pathlib
@@ -198,16 +200,14 @@ def test_the_pass_phases_dragons_lair_and_only_through_read_subtune(
 
 @needs_corpus
 @needs_siddump
-def test_knucklebusters_is_exact_until_the_skip_is_patched(knuckle,
-                                                           monkeypatch):
-    """Not named in `EARLY_VERIFIED`: a `$FE nn` patches the outer gate's
-    `LDA #skip` from 6 to 4 at call 8364, and the model's one skip is a call
-    off on every fetch after it."""
+def test_knucklebusters_is_exact_until_the_skip_is_patched(knuckle):
+    """Without the orderlist's `$FD a b` the model is exact until call 8364,
+    where the outer gate's `LDA #skip` goes 6 -> 4 and its one skip is a call
+    off on every fetch after it (`test_vibrato_phase_fd_clock` reads the
+    command; here it is switched off, as the pass saw it before)."""
     blob, sid, det, m = knuckle
-    assert "Knucklebusters" not in vp.EARLY_VERIFIED
-    assert vp.note_phases(blob, sid, det) == []
-    monkeypatch.setattr(vp, "EARLY_VERIFIED",
-                        vp.EARLY_VERIFIED | {"Knucklebusters"})
+    assert "Knucklebusters" in vp.EARLY_VERIFIED
+    det.clock_patches = None
     assert vp._clock_cells(sid, 1) == (3, 0, 2, 6)
     notes = vp.note_phases(blob, sid, det)
     assert len(notes) == 329 and {n["place"][0] // 3 for n in notes} == {1}
@@ -219,8 +219,7 @@ def test_knucklebusters_is_exact_until_the_skip_is_patched(knuckle,
     assert bad > 0 and first >= TEMPO_CALL
     skip_at = sid.to_address(OUTER_GATE.search(sid.data).start(2))
     rows = _watch(KNUCKLE, 1, 180, [skip_at])
-    assert (skip_at, rows[TEMPO_CALL - 1], rows[TEMPO_CALL]) \
-        == (0x468, [6], [4])
+    assert (skip_at, rows[TEMPO_CALL - 1], rows[TEMPO_CALL])         == (0x468, [6], [4])
 
 
 @needs_corpus

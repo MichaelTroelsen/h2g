@@ -59,7 +59,7 @@ from .funk_gatetimers import split_funk_gatetimers
 from .pitch_lead import lead_ties
 from .unison_vibrato import chorus_doubled_notes
 from .vibrato_hold import hold_classic_vibrato, keyed_records
-from .vibrato_phase import phase_classic_vibrato
+from .vibrato_phase import fd_clock_patches, phase_classic_vibrato
 from .prev_class_firstwave import prev_class_firstwave as _prev_class_firstwave
 from .rest_late_keyoff import rest_late_keyoff as _rest_late_keyoff
 from .goatwriter.release_row import (
@@ -1355,6 +1355,11 @@ def convert(sid_path: str, log: Logger = print,
     if det.wave_eor is not None and step_clocks:
         det.gate_restarts = _gw_wave_eor.gate_restart_rows(
             tracks, track_index, new_patterns, step_clocks, floor)
+    # The same walk for the orderlist's `$FD a b`, which rewrites the row
+    # clock's own constants (Knucklebusters: skip 6 -> 4 at call 8364): the
+    # counter model of `vibrato_phase` follows it (`fd_clock_patches`).
+    det.clock_patches = fd_clock_patches(sid, det, tracks, track_index,
+                                         new_patterns, raw_tempos, floor)
     # Two spellings (`detect.MASTER_FADE_SHAPE*`): the every-frame write reads
     # the version-0 orderlist, the row-fetch one the version-5 orderlist
     # (pattern bytes only, so a position is the flat index) through the walk
