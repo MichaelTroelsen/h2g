@@ -2043,3 +2043,11 @@
 {"id":"listen-r2-i-ball","closed_by":"decision:prune-2026-11-28","reason":"partial; its residue carried into fix-i-ball-rest-park-twin-restart-latch"}
 {"id":"listen-r2-zoolook","closed_by":"decision:prune-2026-11-28","reason":"partial; its residue carried into zoolook-early-rows-regate-record-1a and chain-reaction-duration-gate-startup-call"}
 {"id":"listen-r2-kentilla","closed_by":"decision:prune-2026-11-28","reason":"partial; its residue carried into kentilla-free-running-triangle-start-phase"}
+{"id":"fix-i-ball-rest-park-twin-restart-latch","closed_by":"97468bd","reason":"done (runs.jsonl)"}
+{"id":"zoolook-early-rows-regate-record-1a","closed_by":"97468bd","reason":"done (runs.jsonl)"}
+{"id":"kentilla-free-running-triangle-start-phase","closed_by":"4654b22","reason":"done (runs.jsonl)"}
+{"id":"chain-reaction-duration-gate-startup-call","closed_by":"aabd343","reason":"done (runs.jsonl)"}
+{"id":"deep-strike-early-gate-counter-model-9-steps","closed_by":"aabd343","reason":"done (runs.jsonl)"}
+{"id":"delta-duration-gate-start-instrument","closed_by":"45daca7","reason":"done (runs.jsonl)"}
+{"id":"thanatos-duration-gate-first-fetch-call-3","closed_by":"45daca7","reason":"done (runs.jsonl)"}
+{"id":"vibrato-phase-preset-leads-ik-bangkok-nineteen-pandora","closed_by":"45daca7","reason":"done (runs.jsonl)"}

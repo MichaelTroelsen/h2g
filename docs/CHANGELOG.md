@@ -4,6 +4,10 @@ Versioning: the single source of truth is `__version__` in
 `python/h2g/__init__.py`. Bump the patch on every commit with
 `python python/bump_version.py "short description"`.
 
+## 0.5.689 — 2026-11-29
+
+- Adopt vibrato_phase on Thanatos (duration-gate counter model trace-verified)
+
 ## 0.5.688 — 2026-11-28
 
 - Adopt vibrato_phase on Chain_Reaction and Deep_Strike (start-instrument store, row-length gate)

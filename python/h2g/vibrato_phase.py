@@ -241,19 +241,28 @@ EARLY_FIRST_ACTIVE = 1
 # (Chain_Reaction, Thanatos, Zoolook); the model agrees with the traced
 # direction sequence on every step of Zoolook's and of Chain_Reaction's 568
 # vibrating notes (6118 of 6118 each, siddump `calls=1`, 261 s;
-# C:/t/chain-reaction-duration-gate-startup-call, v0.5.687; historical).
+# C:/t/chain-reaction-duration-gate-startup-call, v0.5.687; historical) and
+# of Thanatos' 253 (4714 of 4714, siddump `calls=1`, 60, 120 and 180 s alike:
+# the first lap is 4714 steps; v0.5.688, historical, C:/t/thanatos-duration-
+# gate-first-fetch-call-3). Thanatos' first fetch is call 3, so calls 1 and 2
+# are updates; the new-song call stores record 4 into all three voices
+# (`_start_instrument`), which has no vibrato byte, where the array's image
+# names records 0, 2 and 3 (vibrato bytes $12, none, $2B) and stepped the
+# counters of voices 0 and 2 twice too often: 1551 of 4714 signs agreed on the
+# image, 4714 on the store.
 # Chain_Reaction read 5306 of 6118 (record `$0B`: 2876 of 3661, every note one
 # step ahead) until the voices' start instrument was read off the store the
 # new-song call makes (`_start_instrument`): its first fetch is call 2, so call
 # 1 is an update, and the array's image holds records with a vibrato byte
 # where the call has put every voice on record 27, which has none. The pass is
-# keyed to what has been read: Thanatos (first fetch call 3) has not.
+# keyed to what has been read.
 # Deep_Strike (m=3) is read since the length gate (`_min_wait`) was modelled:
 # 6154 of 6154 steps of its 764 vibrating notes against siddump of the
 # original (120 s; 6154 of 6163 without it, the nine steps of four notes of
 # one or two rows, whose pitch the original holds; v0.5.687, historical,
 # C:/t/deep-strike-early-gate-counter-model-9-steps).
-EARLY_VERIFIED = frozenset({"Zoolook", "Chain Reaction", "Deep Strike"})
+EARLY_VERIFIED = frozenset({"Zoolook", "Chain Reaction", "Deep Strike",
+                            "Thanatos"})
 # An early class is one instrument, and the 62 instruments are shared with every
 # pass that clones a record after this one (`prev_class_firstwave` is built on
 # the same limit): each class displaces the least-used of its variants. Swept

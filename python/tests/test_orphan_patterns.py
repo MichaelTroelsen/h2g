@@ -203,8 +203,21 @@ def test_c64me_without_prune_still_carries_them():
 @pytest.mark.parametrize("name", ["Thanatos.sid", "Delta_Mix-E-Load_loader.sid",
                                   "Star_Paws.sid"])
 def test_other_prune_files_that_carried_orphans_are_clean(name):
-    s = songview.parse_sng(_preset_convert(name))
+    # The drop's own claim, with `vibrato_phase` off: Thanatos ships it since
+    # v0.5.689, and that pass clones patterns after the drop has run (the
+    # orphans it leaves are pinned below, not forgiven here).
+    s = songview.parse_sng(_preset_convert(name, vibrato_phase=False))
     assert set(range(len(s.patterns))) <= _played(s)
+
+
+@needs_corpus
+def test_thanatos_ships_vibrato_phase_and_its_orphans_are_the_pass():
+    # Known defect (follow-up: vibrato-phase-leaves-unplayed-patterns): the
+    # shipped build carries patterns only `vibrato_phase` left unplayed.
+    doc = json.load(open(PYTHON_ROOT.parent / "presets.json"))
+    assert doc["songs"]["Thanatos.sid"].get("vibrato_phase") is True
+    s = songview.parse_sng(_preset_convert("Thanatos.sid"))
+    assert sorted(set(range(len(s.patterns))) - _played(s)) == [0, 1, 4]
 
 
 def _resolved(sng):

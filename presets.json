@@ -3763,7 +3763,8 @@
       "two_stage": true,
       "max_hard_restart": true,
       "hard_restart_frames": 4,
-      "vibrato_hold": true
+      "vibrato_hold": true,
+      "vibrato_phase": true
     },
     "Thing_on_a_Spring.sid": {
       "max_rows": 94,

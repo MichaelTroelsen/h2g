@@ -112,9 +112,13 @@ def test_first_active_names_the_dialect():
     sid, det = _detected(CHAIN_REACTION)
     assert vp._duration_gate(sid, det)
     assert vp.first_active(sid, det) == vp.EARLY_FIRST_ACTIVE
-    # Thanatos carries the dialect and its counter model has not been read
-    # against the original (EARLY_VERIFIED): the gate stays shut
+    # Thanatos is read since its first fetch (call 3) was: 4714 of 4714
+    # (`test_vibrato_phase_thanatos.py`). A carrier of the dialect nobody has
+    # traced stays shut: Delta, the same shape at -S2
     sid, det = _detected(CORPUS / "Thanatos.sid")
+    assert vp._duration_gate(sid, det)
+    assert vp.first_active(sid, det) == vp.EARLY_FIRST_ACTIVE
+    sid, det = _detected(CORPUS / "Delta.sid")
     assert vp._duration_gate(sid, det)
     assert vp.first_active(sid, det) is None
 
