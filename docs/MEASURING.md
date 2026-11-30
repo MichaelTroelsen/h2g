@@ -106,6 +106,20 @@ prefix rows: every one reads `cov` 1.00 with its `output_sha` unchanged
 original ends inside `-t`, or never ends, are unchanged, so the paragraph
 below still describes them.
 
+**`--loop-window` (opt-in, v0.5.694) extends the floor to tunes that never
+end.** The length probe's trace is read for one pass of the loop -- the time
+every voice takes to play its orderlist once (`fidelity.loop_extent`) -- and
+the window widens to it, capped at 540 s (`window_looped_to`,
+`loop_extent_seconds`, `loop_window_capped`; `loop_unread` where no pass can
+be read). It is OFF by default, so `FIDELITY.md` stays at `-t` and stays
+comparable (user, 2026-11-30). Measured at v0.5.693 over the never-ending
+rows: 56 of 80 widen (183-540 s, six capped), 54 of those lose at least half
+a point in some column once their late material counts, `aud` falls on 17
+and rises on none, and summed `measure_seconds` goes 994 -> ~4381. Use it to
+measure late material for one tune (Bangkok_Knights' 78 vibrating notes sit
+at 271-314 s), not for a refresh: `--baseline` refuses a widened row against
+an unwidened one.
+
 `-t 180` is the window every generated artefact uses since v0.5.459, and it
 is **still not long enough to contain the music** -- the census below is the
 60 s one that made the case for widening, and widening did not remove the

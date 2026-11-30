@@ -1,4 +1,22 @@
 {
- "generated_from": {"head": "09f5ee5", "plan_head": "09f5ee5"},
- "blockers": []
+ "generated_from": {"head": "cdba74a", "plan_head": "cdba74a"},
+ "blockers": [
+  {
+   "id": "fidelity-window-never-ending-tunes-up-to-540s",
+   "kind": "decision",
+   "title_at_research": "fidelity: measure never-ending tunes (length_never_ends) past 180 s, up to 540 s, so late material counts (Bangkok_Knights' 78 vibrating notes at 271-314 s score nothing at -t 180)",
+   "blocked_on_at_research": "user: adopt the loop window (56 never-ending tunes measured over one loop pass, 183-540 s; 54 lose >=0.5% in some column, aud falls on 17 and rises on none; summed measure_seconds 994 -> ~4381) or keep -t 180 for them",
+   "current_behaviour": "fidelity.py at cdba74a measures every row over -t 180; wip.patch adds loop_window (default ON, --no-loop-window to disable). Finish run C:/t/land-b18: 56 rows widen, aud falls on 17 / rises on 0, cost 4.4x summed measure_seconds.",
+   "sources": ["C:/t/fidelity-window-never-ending-tunes-up-to-540s/wip.patch", "C:/t/fidelity-window-never-ending-tunes-up-to-540s/ab_widened_v0.5.693.txt", "runs.jsonl fidelity-window-never-ending-tunes-up-to-540s @ cdba74a"],
+   "options": [
+    {"label": "land it opt-in", "consequence": "code and tests land with the loop window OFF by default (a --loop-window flag); FIDELITY numbers stay comparable and cost unchanged; Bangkok-type late-material work runs it on demand"},
+    {"label": "adopt as default", "consequence": "every refresh measures 56 tunes over their loop (4.4x cost), falls on 54 become the new baseline and new work; numbers not comparable across the change"},
+    {"label": "keep 180, shelve", "consequence": "nothing lands; patch stays in the scratch dir; late material stays unmeasured"}
+   ],
+   "recommendation": "land it opt-in",
+   "why": "it keeps the measured tool without breaking comparability or quadrupling refresh cost, and late-material defects can still be measured per task",
+   "question": "The longer window is measured: 56 tunes widen, 54 lose some score, aud falls on 17 and rises on none, cost 4.4x. What should happen to it?",
+   "unblocked_by_research": false
+  }
+ ]
 }

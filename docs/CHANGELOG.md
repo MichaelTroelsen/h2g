@@ -4,6 +4,10 @@ Versioning: the single source of truth is `__version__` in
 `python/h2g/__init__.py`. Bump the patch on every commit with
 `python python/bump_version.py "short description"`.
 
+## 0.5.694 — 2026-11-30
+
+- fidelity: --loop-window (opt-in) measures a never-ending tune over one pass of its loop, capped at 540 s
+
 ## 0.5.693 — 2026-11-30
 
 - fidelity: split an instrument key several originals claim by each note's partner (key_split)

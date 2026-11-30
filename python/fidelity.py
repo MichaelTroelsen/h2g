@@ -8817,6 +8817,109 @@ def window_floor(orig_long, long_seconds: int, seconds: int) -> int | None:
     return widened
 
 
+# The longest window a never-ending tune is widened to, in seconds (user,
+# 2026-11-29: "a longer window, max 9 minutes"). A cap, not a target: the
+# window is the tune's own loop extent (`loop_window`) and this only bounds it.
+LOOP_WINDOW_CAP = 540
+# A loop's image may land one frame either side of where the first pass put
+# it (Bangkok_Knights' period is 19177.5 frames: 19177 and 19178 alternate),
+# so a repeat is matched to +-1 frame. Nothing larger: a wider band would let
+# a different note's neighbour stand in for the repeat.
+_LOOP_JITTER = 1
+# Shorter than this is a trill or a held-note retrigger, not a pass of the tune.
+_LOOP_MIN_PERIOD = 50
+
+
+def _voice_loop(pairs: list[tuple[int, str]], horizon: int) -> tuple[int, int] | None:
+    """`(start, period)` in frames of one voice's attack list, or None.
+
+    `pairs` is `(frame, note)` for each attack, read off the ORIGINAL's long
+    probe trace. A voice loops when, from `start` on, every attack's note
+    recurs `period` frames later (within `_LOOP_JITTER`). The candidate
+    periods are the gaps from a few early attacks to a later attack of the
+    same note; the smallest that holds is taken. Nothing is fitted: a period
+    is accepted only if EVERY attack from `start` to the end of the trace
+    (less the last 100 frames and the period itself) has its image, so one
+    stray note refuses it, and the repeated stretch must span at least two
+    periods and cover the second half of the trace. A tune whose period is
+    over half the probe (so no repeat is visible) or that is not exactly
+    periodic returns None -- an unread extent, never a guess.
+    """
+    n = len(pairs)
+    if n < 8:
+        return None
+    ordered = sorted(pairs)
+    seen = set(ordered)
+    cands: set[int] = set()
+    for ai in (0, n // 8, n // 4, n // 2):
+        f0, n0 = ordered[ai]
+        # A repeat lands within the jitter of its period, so the gap between
+        # two same-note attacks is the period only to within it: try each.
+        cands |= {f - f0 + d for f, nt in ordered if nt == n0
+                  for d in range(-_LOOP_JITTER, _LOOP_JITTER + 1)
+                  if f - f0 + d >= _LOOP_MIN_PERIOD}
+    for period in sorted(cands):
+        limit = horizon - period - 100
+        start = 0
+        for f, nt in reversed([e for e in ordered if e[0] <= limit]):
+            if not any((f + period + d, nt) in seen
+                       for d in range(-_LOOP_JITTER, _LOOP_JITTER + 1)):
+                start = f + 1
+                break
+        if start > horizon // 2 or start + 2 * period > horizon - 100:
+            continue
+        return start, period
+    return None
+
+
+def loop_extent(orig_long, long_seconds: int) -> dict | None:
+    """How long ONE PASS of a never-ending original is, read off its trace.
+
+    `orig_long` is the original traced over the probe's `long_seconds`. Each
+    sounding voice's loop is read by `_voice_loop`; the tune's pass is the
+    longest `start + period` over the voices, i.e. the time every voice has
+    taken to play its whole orderlist once (the voice that takes longest
+    decides). None when ANY sounding voice's loop cannot be read, so a file
+    is either measured by its own extent or left at `-t` -- never by a
+    constant. Returns `{"frames", "voices"}`, `voices` the per-voice
+    `(start, period)` pairs.
+    """
+    horizon = long_seconds * 50
+    voices = []
+    for vc in orig_long:
+        pairs = list(zip(vc.attack_frames, vc.attacks))
+        if not pairs:
+            continue
+        got = _voice_loop(pairs, horizon)
+        if got is None:
+            return None
+        voices.append(got)
+    if not voices:
+        return None
+    return {"frames": max(s + p for s, p in voices), "voices": voices}
+
+
+def loop_window(orig_long, long_seconds: int, seconds: int,
+                cap: int = LOOP_WINDOW_CAP) -> dict | None:
+    """The window a never-ending original is traced over: its own pass, past
+    `-t` and no further than `cap`.
+
+    Same +2 s margin as `original_ended` (so the last note's release is
+    inside), `-t` stays a floor, and `cap` bounds it. Returns None when the
+    extent cannot be read; otherwise `{"extent": seconds of one pass,
+    "window": the window to trace (never below `seconds`), "capped": the cap
+    bound it}`.
+    """
+    got = loop_extent(orig_long, long_seconds)
+    if got is None:
+        return None
+    extent = got["frames"] / 50
+    want = got["frames"] // 50 + 2
+    window = max(seconds, min(cap, want))
+    return {"extent": round(extent, 1), "window": window,
+            "capped": want > cap}
+
+
 def traced_window(row: dict) -> int | None:
     """The window this row's register columns were traced over, in seconds.
 
@@ -9298,6 +9401,30 @@ def _measure(sid: Path, workdir: Path, opts: dict, args,
                 # and `compare_runs` selects probed rows by its presence, so
                 # setting it here would put rows with no delta into that set.
                 row["length_never_ends_seconds"] = long_seconds
+                # **`-t` IS A FLOOR HERE TOO.** A tune that loops still has a
+                # first pass, and at `-t 180` a pass of 384 s (Bangkok_Knights:
+                # 78 vibrating notes at 271-314 s) is scored on its first 47%
+                # with everything late in it counting for nothing. The pass is
+                # read off the trace the probe already took -- the time every
+                # voice needs to play its orderlist once (`loop_extent`) --
+                # and the window widens to it, capped at `LOOP_WINDOW_CAP`. A
+                # loop that cannot be read leaves the window at `-t`
+                # (`loop_unread`). OPT-IN (user, 2026-11-30): only under
+                # `--loop-window`, so a default run keeps every row at `-t`
+                # and FIDELITY.md stays comparable across this change.
+                if getattr(args, "loop_window", False):
+                    lw = loop_window(a_long, long_seconds, seconds)
+                    if lw is None:
+                        row["loop_unread"] = True
+                    else:
+                        row["loop_extent_seconds"] = lw["extent"]
+                        if lw["capped"]:
+                            row["loop_window_capped"] = True
+                        if lw["window"] > seconds:
+                            row["window_looped_to"] = lw["window"]
+                            seconds = lw["window"]
+                            a = run_siddump(local_orig, seconds, sub,
+                                            args.siddump, cal)
             else:
                 row.update(length_compare(
                     a_long,
@@ -9370,6 +9497,11 @@ def _measure(sid: Path, workdir: Path, opts: dict, args,
     asked = row.get("seconds") or seconds
     if row.get("original_ends") is not None or row.get("window_widened_to"):
         row["window_coverage"] = 1.0
+    elif row.get("loop_extent_seconds"):
+        # The pass was read off the trace, so the window's share of the tune
+        # is exact (1.0 when it holds the whole pass) rather than the upper
+        # bound below. Capped rows are < 1.0 and say so.
+        row["window_coverage"] = min(1.0, seconds / row["loop_extent_seconds"])
     elif row.get("length_never_ends"):
         probe = row.get("length_never_ends_seconds")
         if probe:
@@ -10208,10 +10340,28 @@ def widened_rows(rows: list[dict]) -> list[dict]:
                   key=lambda r: r["file"].lower())
 
 
+def looped_rows(rows: list[dict]) -> list[dict]:
+    """The never-ending rows `loop_window` traced past `-t`, by file name."""
+    return sorted((r for r in rows if r.get("window_looped_to")),
+                  key=lambda r: r["file"].lower())
+
+
 def _window_note(rows: list[dict], args) -> str:
     """The header's account of the per-file window, appended to the `-t`
     figure so the two cannot be read apart: `-t` is a floor, and this says
     how many rows sit above it and how far."""
+    looped = looped_rows(rows)
+    if looped:
+        top = max(r["window_looped_to"] for r in looped)
+        return (f" `-t` is a floor: {len(looped)} file(s) whose original "
+                f"never ends are traced over one pass of their own loop "
+                f"(`loop_extent`) instead, up to {top} s (cap "
+                f"{LOOP_WINDOW_CAP} s; `window_looped_to` in `--json`)."
+                + _window_note_ended(rows))
+    return _window_note_ended(rows)
+
+
+def _window_note_ended(rows: list[dict]) -> str:
     widened = widened_rows(rows)
     if not widened:
         return ""
@@ -13340,6 +13490,18 @@ def main(argv=None) -> int:
                         "changes for a file that ends inside -t or never "
                         "ends. --baseline refuses across the difference, as "
                         "it does across -t")
+    p.add_argument("--loop-window", action="store_true",
+                   help="make -t a floor for never-ending originals too "
+                        "(off by default, so a default run traces them over "
+                        "exactly -t or its window-floor): the probe's trace "
+                        "is read for the time "
+                        "every voice takes to play its orderlist once "
+                        f"(`loop_extent`) and the window widens to it, up to "
+                        f"{LOOP_WINDOW_CAP} s, recorded as `window_looped_to` "
+                        "(`loop_extent_seconds` is the pass, "
+                        "`loop_window_capped` marks the cap binding, "
+                        "`loop_unread` a loop that could not be read). "
+                        "--baseline drops the rows it moved, as for -t")
     p.add_argument("--census", metavar="PATH",
                    help="classify every onset disagreement by kind "
                         "and write the work list here")

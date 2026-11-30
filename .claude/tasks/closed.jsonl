@@ -2059,3 +2059,4 @@
 {"id":"knucklebusters-phased-clone-sync-frame-late","closed_by":"bae2117","reason":"done/partial with follow-up (runs.jsonl)"}
 {"id":"bangkok-knights-vibrato-phase-counter-model","closed_by":"measured:2026-11-29","reason":"done (b), no patch; recorded in runs.jsonl"}
 {"id":"ninja-envelope-cut-onset-hold-recovery","closed_by":"measured:2026-11-29","reason":"done (b), no patch; recorded in runs.jsonl"}
+{"id":"scorer-onset-key-collision-per-note-pairing","closed_by":"f1b860d","reason":"landed v0.5.693 (f1b860d d47b94f cdba74a), pushed; runs.jsonl done"}
