@@ -1993,7 +1993,7 @@ def gate_compare(orig: list[Voice], ours: list[Voice],
 
 
 def fetch_frames(orig: list[Voice], ours: list[Voice],
-                 nframes: int) -> list[set[int]]:
+                 nframes: int, lag: int | None = None) -> list[set[int]]:
     """Per OUR voice, the frames a `fetch`-kind note loses to the next-note fetch.
 
     Goattracker fetches the next note `gatetimer & $3f` play calls early
@@ -2006,10 +2006,12 @@ def fetch_frames(orig: list[Voice], ours: list[Voice],
     not short that way is left out, as is every note of any other kind --
     `slot`, `short`, `long` ... are real differences and keep their charge.
     """
-    a = sound_note_runs(orig, nframes)
-    b = sound_note_runs(ours, nframes)
-    recs = hold_census(orig, ours, nframes)
-    fetch_keys = {uk for (_, uk), r in zip(paired_keys(a, b), recs)
+    recs = hold_census(orig, ours, nframes, lag=lag)
+    # `hold_populations` is what `hold_census` is built over, one record per
+    # population and in its order -- and it, not `paired_keys`, knows the
+    # pairs `key_split` adds.
+    fetch_keys = {uk for (_, uk, _, _), r
+                  in zip(hold_populations(orig, ours, nframes, lag), recs)
                   if r["kind"] == "fetch"}
     out: list[set[int]] = []
     for v in ours:
@@ -2050,7 +2052,7 @@ def gate_nofetch_compare(orig: list[Voice], ours: list[Voice],
     on a file with none.
     """
     r = gate_compare(orig, ours, nframes, lag=lag,
-                     forgive=fetch_frames(orig, ours, nframes))
+                     forgive=fetch_frames(orig, ours, nframes, lag))
     return {"gate_nofetch": r["gate"],
             "gate_fetch_forgiven": r["gate_forgiven"]}
 
@@ -2815,6 +2817,138 @@ def paired_keys(a: dict, b: dict) -> list[tuple[int, int]]:
             continue
         pairs.append((ka, kb))
     return pairs
+
+
+@dataclass
+class KeySplit:
+    """How to read OUR notes where one of our keys stands for several of theirs.
+
+    `ours` maps `(voice, attack frame)` of one of our notes to the key to read
+    it under: the key of the original note it pairs with, or None where it
+    pairs with no original note of the family and is left out. `raw` maps an
+    original key to the key our notes carry for it (the modal one), for the
+    reports that name our key. See `key_split`.
+    """
+    ours: dict
+    raw: dict
+
+
+def _attack_keys(voices: list[Voice], nframes: int) -> list[list]:
+    """Per voice, `[(attack, key)]` for every attack, keyed as `onset_shapes`
+    and `_sound_notes` key a note: the ADSR latched one frame after it."""
+    out = []
+    for v in voices:
+        adsr = register_timeline(v.adsr_events, nframes)
+        out.append(sorted((a, adsr[min(a + 1, nframes - 1)])
+                          for a in v.attack_frames if 0 <= a < nframes))
+    return out
+
+
+def _note_partners(theirs: list[list], ours: list[list],
+                   lag: int | None = None) -> list[dict]:
+    """Per voice, `{index of our note: index of their note}`, one to one.
+
+    `onset_timing_compare`'s pairing: every original attack is paired to an
+    attack of ours within `ONSET_TIMING_WINDOW` of `attack + lag`, the closest
+    pair claiming first, same voice only. `lag` is the caller's
+    `startup_lag` less `pitch_anchor_shift`, exactly as that column takes it.
+
+    **Without a lag the offset is estimated, and badly on dense notes**: the
+    median distance to the nearest attack of ours within `SPLIT_PAIR_REACH`.
+    Ninja's notes are 9 frames apart, so the nearest attack is the right one
+    (+6) for some notes and the previous one (-2) for others, and the median
+    can land on either. It is the fallback for a caller that has no lag
+    (`presets.py`), not the reading to prefer.
+    """
+    if lag is None:
+        offsets = []
+        for ta, ob in zip(theirs, ours):
+            xs = [x for x, _ in ob]
+            for at, _ in ta:
+                j = bisect.bisect_left(xs, at)
+                near = [xs[i] - at for i in (j - 1, j) if 0 <= i < len(xs)]
+                if near:
+                    d = min(near, key=lambda d: (abs(d), d))
+                    if abs(d) <= SPLIT_PAIR_REACH:
+                        offsets.append(d)
+        if not offsets:
+            return [{} for _ in theirs]
+        offsets.sort()
+        off = offsets[len(offsets) // 2]
+    else:
+        off = lag
+    out = []
+    for ta, ob in zip(theirs, ours):
+        cands = []
+        for i, (at, _) in enumerate(ta):
+            lo = bisect.bisect_left(ob, (at + off - ONSET_TIMING_WINDOW,))
+            for j in range(lo, len(ob)):
+                d = ob[j][0] - (at + off)
+                if d > ONSET_TIMING_WINDOW:
+                    break
+                cands.append((abs(d), i, j))
+        cands.sort()
+        got: dict = {}
+        used: set = set()
+        for _d, i, j in cands:
+            if i in used or j in got:
+                continue
+            used.add(i)
+            got[j] = i
+        out.append(got)
+    return out
+
+
+def key_split(orig: list[Voice], ours: list[Voice],
+              nframes: int, lag: int | None = None) -> KeySplit | None:
+    """Split an OUR key that stands for more than one original key.
+
+    **The collision.** `--cut-release` zeroes the release nibble on our side
+    only, so two original instruments that differ ONLY in it (Ninja `$3800`
+    and `$380A`, Last_V8 `$0FF0` and `$0FF8`) are one key of ours. `paired_keys`
+    joins exact keys first, so `$3800` meets our `$3800` -- whose notes are
+    both records' -- and `$380A` is left with no partner at all: `onset`
+    compared the modal shape of 954 notes of ours with the 86 of one record,
+    and read 10/11 although every one of the 954 notes opens as its original
+    does (a per-note probe: 0 mismatches over ~1500 paired notes).
+
+    **The fix is to pair note by note where the key is ambiguous.** For every
+    instrument-key family (`instrument_key`) in which an original key is left
+    unpaired by `paired_keys` while ours has notes, each note of ours is read
+    under the key of the original note it pairs with (`_note_partners`), and a
+    note that pairs with no original note of the family is left out of the
+    family's comparison. A family `paired_keys` already resolves is never
+    touched, so a file without the collision reads exactly as before.
+
+    `lag` is `startup_lag`'s, as `onset_timing_compare` takes it (None: the
+    offset is estimated, see `_note_partners`).
+
+    Returns None when no family collides.
+    """
+    ta, ob = _attack_keys(orig, nframes), _attack_keys(ours, nframes)
+    a = Counter(k for vs in ta for _, k in vs)
+    b = Counter(k for vs in ob for _, k in vs)
+    matched = {ka for ka, _ in paired_keys(a, b)}
+    fam_b = {instrument_key(k) for k in b}
+    colliding = {instrument_key(k) for k in a
+                 if k not in matched and instrument_key(k) in fam_b}
+    if not colliding:
+        return None
+    rel: dict = {}
+    raw: dict = {}
+    if lag is not None:
+        lag -= pitch_anchor_shift(ours)
+    for vi, got in enumerate(_note_partners(ta, ob, lag)):
+        for j, (at, kb) in enumerate(ob[vi]):
+            if instrument_key(kb) not in colliding:
+                continue
+            ka = ta[vi][got[j]][1] if j in got else None
+            if ka is not None and instrument_key(ka) != instrument_key(kb):
+                ka = None
+            rel[(vi, at)] = ka
+            if ka is not None:
+                raw.setdefault(ka, Counter())[kb] += 1
+    return KeySplit(rel, {ka: c.most_common(1)[0][0] for ka, c in raw.items()})
 
 
 def _skip_span(skip_radius) -> tuple[int, int]:
@@ -4195,7 +4329,8 @@ def _wave_class(wf: int) -> int:
     return wf & 0xF0
 
 
-def onset_shapes(voices: list[Voice], nframes: int) -> dict:
+def onset_shapes(voices: list[Voice], nframes: int,
+                 relabel: dict | None = None) -> dict:
     """The waveform classes a note opens on, keyed by the instrument playing it.
 
     **The gap this fills.** `wave` averages per-frame waveform agreement over
@@ -4228,18 +4363,26 @@ def onset_shapes(voices: list[Voice], nframes: int) -> dict:
     reads off our own attacks and manufacture the phase error it is meant to
     detect.
 
+    `relabel` is `KeySplit.ours`: where one of our keys stands for several of
+    the original's (`key_split`), a note is read under the key of the original
+    note it pairs with, or left out.
+
     Returns `{adsr: Counter({(class, ...): count})}`.
     """
     out: dict = {}
-    for v in voices:
+    for vi, v in enumerate(voices):
         wf = register_timeline(v.wf_events, nframes)
         adsr = register_timeline(v.adsr_events, nframes)
         for a in v.attack_frames:
             if a < 0 or a + ONSET_FRAMES > nframes:
                 continue                      # cut by the window
             shape = tuple(_wave_class(wf[a + k]) for k in range(ONSET_FRAMES))
-            out.setdefault(adsr[min(a + 1, nframes - 1)],
-                           Counter())[shape] += 1
+            key = adsr[min(a + 1, nframes - 1)]
+            if relabel is not None and (vi, a) in relabel:
+                key = relabel[(vi, a)]
+                if key is None:
+                    continue
+            out.setdefault(key, Counter())[shape] += 1
     return out
 
 
@@ -4278,7 +4421,7 @@ def onset_shift(orig: tuple, ours: tuple) -> str | None:
 
 
 def onset_agreement(orig: list[Voice], ours: list[Voice],
-                    nframes: int) -> dict:
+                    nframes: int, lag: int | None = None) -> dict:
     """Instruments whose notes open on the original's waveform sequence.
 
     Per instrument and only where both sides have onsets to compare, the same
@@ -4291,9 +4434,13 @@ def onset_agreement(orig: list[Voice], ours: list[Voice],
     two answer different questions -- "does the note start on the right
     waveform" and "does the whole opening line up" -- and a fix that corrects
     the first frame while leaving the rest shifted would move only the former.
+
+    `lag` is read only to pair notes where one of our keys stands for several
+    of the original's (`key_split`); the shapes are still each side's own.
     """
+    split = key_split(orig, ours, nframes, lag)
     a = onset_shapes(orig, nframes)
-    b = onset_shapes(ours, nframes)
+    b = onset_shapes(ours, nframes, split.ours if split else None)
     shared = paired_keys(a, b)
     modal = {ka: (a[ka].most_common(1)[0][0], b[kb].most_common(1)[0][0])
              for ka, kb in shared}
@@ -4500,7 +4647,8 @@ def instrument_stamps(sng: bytes) -> dict:
 
 
 def onset_census(orig: list[Voice], ours: list[Voice], nframes: int,
-                 stamps: dict | None = None) -> list[dict]:
+                 stamps: dict | None = None,
+                 lag: int | None = None) -> list[dict]:
     """Every instrument `onset` compared, with the kind of its disagreement.
 
     Same population and same modal reduction as `onset_agreement` -- the
@@ -4508,8 +4656,9 @@ def onset_census(orig: list[Voice], ours: list[Voice], nframes: int,
     denominator and its `match` count is that column's numerator. It is a
     classification of the same comparison, not a second measurement of it.
     """
+    split = key_split(orig, ours, nframes, lag)
     a = onset_shapes(orig, nframes)
-    b = onset_shapes(ours, nframes)
+    b = onset_shapes(ours, nframes, split.ours if split else None)
     out = []
     for adsr, ours_key in paired_keys(a, b):
         o = a[adsr].most_common(1)[0][0]
@@ -4892,7 +5041,8 @@ def census_report(rows: list[dict]) -> str:
     return "\n".join(out)
 
 
-def sound_note_runs(voices: list[Voice], nframes: int) -> dict:
+def sound_note_runs(voices: list[Voice], nframes: int,
+                    relabel: dict | None = None) -> dict:
     """`{adsr: [(held, slot), ...]}` -- per note, what `sound_runs` reduces.
 
     NAMING NOTE: `sound_note_runs` / `sound_runs` / `sound_run_agreement` /
@@ -4927,7 +5077,7 @@ def sound_note_runs(voices: list[Voice], nframes: int) -> dict:
     reduction, not about the conversion, and `classify_hold` calls it `gap`.
     """
     out: dict = {}
-    for _, _, key, note in _sound_notes(voices, nframes):
+    for _, _, key, note in _sound_notes(voices, nframes, relabel):
         out.setdefault(key, []).append(note)
     return out
 
@@ -4946,11 +5096,15 @@ def _selects_waveform(w: int) -> bool:
     return bool(w & 0xF0) and not (w & 0x08 and not w & 0x01)
 
 
-def _sound_notes(voices: list[Voice], nframes: int):
+def _sound_notes(voices: list[Voice], nframes: int,
+                 relabel: dict | None = None):
     """`(voice, attack, adsr key, (held, slot, total))` for every whole note.
 
     The enumeration `sound_note_runs` groups by key, split out so
     `hold_populations` can read the same notes by attack frame instead.
+
+    `relabel` is `KeySplit.ours` (`key_split`): a note it names is read under
+    the key it gives, or left out where that is None.
     """
     for vi, v in enumerate(voices):
         wf = register_timeline(v.wf_events, nframes)
@@ -4965,8 +5119,12 @@ def _sound_notes(voices: list[Voice], nframes: int):
                 held += 1
             total = sum(1 for k in range(stop - a)
                         if _selects_waveform(wf[a + k]))
-            yield (vi, a, adsr[min(a + 1, nframes - 1)],
-                   (held, stop - a, total))
+            key = adsr[min(a + 1, nframes - 1)]
+            if relabel is not None and (vi, a) in relabel:
+                key = relabel[(vi, a)]
+                if key is None:
+                    continue
+            yield (vi, a, key, (held, stop - a, total))
 
 
 # How far apart, in frames, an original attack and ours may be and still be
@@ -4976,6 +5134,7 @@ SPLIT_PAIR_REACH = 12
 
 
 def hold_populations(orig: list[Voice], ours: list[Voice], nframes: int,
+                     lag: int | None = None,
                      ) -> list[tuple[int, int, list, list]]:
     """`(their key, our key, their notes, our notes)` for every `hold` pair.
 
@@ -5008,11 +5167,22 @@ def hold_populations(orig: list[Voice], ours: list[Voice], nframes: int,
     subset it keeps is no better a population than the one it replaced.
     A masked-fallback pair (Las Vegas `$0A0C`) is left as `paired_keys` has
     it: its verdict did not move under either reading.
+
+    **The opposite split is `key_split`'s**: two original keys that our
+    `--cut-release` makes one (Ninja `$3800`/`$380A`). Our notes are then read
+    each under the key of the original note they pair with, `lag` placing the
+    pairing, and the sibling re-read above does not run on those keys.
     """
+    split = key_split(orig, ours, nframes, lag)
     a = sound_note_runs(orig, nframes)
-    b = sound_note_runs(ours, nframes)
+    b = sound_note_runs(ours, nframes, split.ours if split else None)
     pairs = paired_keys(a, b)
-    out = [[ka, kb, a[ka], b[kb]] for ka, kb in pairs]
+    # A key `key_split` read note by note is already the population of the
+    # original's notes, so the sibling re-read below must not run on it, and
+    # the reports name the key our notes really carry.
+    split_keys = set(split.raw) if split else set()
+    out = [[ka, split.raw.get(ka, kb) if ka in split_keys else kb,
+            a[ka], b[kb]] for ka, kb in pairs]
     if not out:
         return [tuple(r) for r in out]
 
@@ -5027,6 +5197,8 @@ def hold_populations(orig: list[Voice], ours: list[Voice], nframes: int,
 
     for rec in out:
         ka, kb = rec[0], rec[1]
+        if ka in split_keys:
+            continue
         fam = instrument_key(ka)
         used: set = set()
         got: list = []                  # (our key, note), in attack order
@@ -5147,7 +5319,7 @@ def sound_runs(voices: list[Voice], nframes: int) -> dict:
 
 
 def sound_run_agreement(orig: list[Voice], ours: list[Voice],
-                        nframes: int) -> dict:
+                        nframes: int, lag: int | None = None) -> dict:
     """Instruments whose notes sound for as long as the original's.
 
     Same footing as `noise_run_agreement`: instruments both sides play, modal
@@ -5161,7 +5333,7 @@ def sound_run_agreement(orig: list[Voice], ours: list[Voice],
     waveform into `firstwave` instead of `$09`, takes Commando from 0 of 6
     instruments matching to 6 of 6 and the delta to 0.
     """
-    shared = hold_populations(orig, ours, nframes)
+    shared = hold_populations(orig, ours, nframes, lag)
     pairs = [(Counter(h for h, *_ in on).most_common(1)[0][0],
               Counter(h for h, *_ in un).most_common(1)[0][0])
              for _, _, on, un in shared]
@@ -5236,7 +5408,8 @@ def classify_hold(delta: int, slot_delta: int,
 
 
 def hold_census(orig: list[Voice], ours: list[Voice], nframes: int,
-                stamps: dict | None = None, lag: int = 0) -> list[dict]:
+                stamps: dict | None = None,
+                lag: int | None = None) -> list[dict]:
     """Every instrument `hold` compared, with the kind of its disagreement.
 
     Same population and same modal reduction as `sound_run_agreement` -- the
@@ -5261,7 +5434,7 @@ def hold_census(orig: list[Voice], ours: list[Voice], nframes: int,
 
     counts = hold_note_counts(orig, ours, nframes, lag)
     out = []
-    for adsr, ours_key, on, un in hold_populations(orig, ours, nframes):
+    for adsr, ours_key, on, un in hold_populations(orig, ours, nframes, lag):
         oh, os_, ot = modal(on)
         uh, us, ut = modal(un)
         rec = {"adsr": adsr, "orig_held": oh, "our_held": uh,
@@ -5282,7 +5455,8 @@ def hold_census(orig: list[Voice], ours: list[Voice], nframes: int,
 
 
 def sound_run_agreement_nofetch(orig: list[Voice], ours: list[Voice],
-                                nframes: int) -> dict:
+                                nframes: int,
+                                lag: int | None = None) -> dict:
     """`hold` with the next-note fetch frame forgiven -- the `holdnf` column.
 
     Same population and same modal reduction as `sound_run_agreement`, taken
@@ -5297,7 +5471,7 @@ def sound_run_agreement_nofetch(orig: list[Voice], ours: list[Voice],
     is **blind to a one-frame fetch difference by construction**, so it cannot
     be used to judge `--no-test-restart`; `hold` is the column for that.
     """
-    recs = hold_census(orig, ours, nframes)
+    recs = hold_census(orig, ours, nframes, lag=lag)
     if not recs:
         return {"sound_run_agreement_nofetch": None, "sound_run_fetch": 0}
     fetch = sum(1 for r in recs if r["kind"] == "fetch")
@@ -5316,14 +5490,16 @@ HOLDN_LOW, HOLDN_HIGH = -2, 1
 
 
 def hold_note_counts(orig: list[Voice], ours: list[Voice],
-                     nframes: int, lag: int = 0) -> dict:
+                     nframes: int, lag: int | None = None) -> dict:
     """`{original ADSR key: (notes within tolerance, notes)}` -- see
     `hold_note_agreement`, which is the column and carries the reasoning."""
+    split = key_split(orig, ours, nframes, lag)
     a = sound_note_runs(orig, nframes)
-    b = sound_note_runs(ours, nframes)
+    b = sound_note_runs(ours, nframes, split.ours if split else None)
     keys = {ka for ka, _ in paired_keys(a, b)}
     if not keys:
         return {}
+    lag = lag or 0
     # `lag` is `startup_lag`'s, read with our first note anchored on its
     # PITCH frame; the pairing here is on gate rises (`onset_timing_compare`).
     lag -= pitch_anchor_shift(ours)
@@ -5376,7 +5552,7 @@ def hold_note_counts(orig: list[Voice], ours: list[Voice],
 
 
 def hold_note_agreement(orig: list[Voice], ours: list[Voice],
-                        nframes: int, lag: int = 0) -> dict:
+                        nframes: int, lag: int | None = None) -> dict:
     """The `holdn` column: `hold` read note by note instead of by mode.
 
     `hold` reduces each instrument to the MODE of its notes' held length and
@@ -9352,21 +9528,21 @@ def _measure(sid: Path, workdir: Path, opts: dict, args,
             row.update(adsr_audible_compare(
                 a, best_dump, nframes, lag=lag,
                 mask_release=bool(opts.get("cut_release")),
-                forgive=fetch_frames(a, best_dump, nframes)))
+                forgive=fetch_frames(a, best_dump, nframes, lag)))
             row.update(gate_compare(a, best_dump, nframes, lag=lag))
             row.update(gate_nofetch_compare(a, best_dump, nframes, lag=lag))
             row.update(tie_compare(a, best_dump, nframes, lag=lag))
             row.update(tie_audibility(a, best_dump, nframes))
             row.update(pulse_compare(a, best_dump, nframes))
             row.update(noise_run_agreement(a, best_dump, nframes))
-            row.update(sound_run_agreement(a, best_dump, nframes))
-            row.update(sound_run_agreement_nofetch(a, best_dump, nframes))
+            row.update(sound_run_agreement(a, best_dump, nframes, lag))
+            row.update(sound_run_agreement_nofetch(a, best_dump, nframes, lag))
             row.update(hold_note_agreement(a, best_dump, nframes, lag=lag))
             row.update(release_tail_agreement(a, best_dump, nframes))
             # No `lag`: each side is read at its *own* attack frames, so the
             # startup latency cancels rather than needing correcting. See
             # onset_shapes.
-            row.update(onset_agreement(a, best_dump, nframes))
+            row.update(onset_agreement(a, best_dump, nframes, lag))
             # Unlike the line above this one DOES take the lag: it is the column
             # for a constant offset, which the own-attack reading cancels.
             row.update(onset_timing_compare(a, best_dump, nframes, lag=lag))
@@ -9417,7 +9593,7 @@ def _measure(sid: Path, workdir: Path, opts: dict, args,
                 # different subtune and then disagreeing with the report for a
                 # reason that has nothing to do with the conversion.
                 row["onset_census"] = onset_census(
-                    a, best_dump, nframes, instrument_stamps(sng))
+                    a, best_dump, nframes, instrument_stamps(sng), lag=lag)
             if getattr(args, "vib_census", None):
                 # Same two traces and the same reduction the column used.
                 row["vib_census"] = vib_census(a, best_dump, nframes,

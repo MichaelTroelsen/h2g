@@ -1,10 +1,15 @@
 {
  "generated_from": {
-  "head": "4a3dda3",
-  "focus": "vibrato_phase follow-ups (round 7)",
+  "head": "09f5ee5",
+  "focus": "round 9: user-requested harness changes (scorer key collision, longer window)",
   "date": "2026-11-29",
   "sources": [
-   "runs.jsonl round-6 opened"
+   "user requests 2026-11-29 (scorer fix, longer window, restage)",
+   "runs.jsonl (whole file, last line per id)",
+   "decisions.jsonl",
+   "docs/QUEUE.md",
+   "build/listen/index.html worst-column cells (each already diagnosed by a listen-sub99-* run)",
+   "todo.md"
   ],
   "model_policy": "5.5 tiers (user, 2026-10-08): Sonnet default, Opus only for the critical class, Haiku for mechanical work."
  },
@@ -30,22 +35,23 @@
  ],
  "tasks": [
   {
-   "id": "knucklebusters-phased-clone-sync-frame-late",
-   "title": "Knucklebusters: five phased clones write WF $43 (pulse+sync) a frame late under forced vibrato_phase",
-   "source": "runs.jsonl knucklebusters-mid-song-skip-patch opened",
+   "id": "scorer-onset-key-collision-per-note-pairing",
+   "title": "fidelity: pair notes one by one where one of our instrument keys is claimed by several originals (Ninja onset/hold/holdnf 91 -> 100%, Last_V8 onset 92 -> 100%)",
+   "source": "user (2026-11-29): plan the scorer fix; runs.jsonl ninja-envelope-cut-onset-hold-recovery",
    "model": "sonnet",
    "effort": "high",
    "offload": null,
    "mode": "subtask",
    "lane": "parallel",
    "touches": [
-    "rw:host:C:/t/knucklebusters-phased-clone-sync-frame-late",
+    "rw:host:C:/t/scorer-onset-key-collision-per-note-pairing",
     "r:host:C:/Users/mit/claude/c64server/SIDM2/SID/Hubbard_Rob",
     "r:build/fidelity.json",
+    "r:build/audio",
     "r:.claude/tasks/closed.jsonl",
     "r:docs/LESSONS.md",
     "r:python/tools/siddump-rt/siddump.exe",
-    "r:host:C:/t/knucklebusters-mid-song-skip-patch"
+    "r:host:C:/t/ninja-envelope-cut-onset-hold-recovery"
    ],
    "mcp": [],
    "needs_main": false,
@@ -55,15 +61,87 @@
    "branch": null,
    "blocked_on": null,
    "decision": null,
-   "verify": "Read C:/t/knucklebusters-mid-song-skip-patch/finding.md first. v0.5.691 models the $FD a b clock patch (counter model 5800/5800); forced vibrato_phase on Knucklebusters drops sync .9750 -> .9716 (our_sync_frames 1406 -> 1401 of 1442) and ctrl .9867 -> .9860: in five phased notes (packed -a1 -m3 trace: voice 0 frames 4487 and 4851, voice 1 frames 8690, 8850, 8869) the clone's wave program writes WF $43 one frame late. The same fall was in that task's earlier wrong-clock run, so it is not the clock. Find where the class clone's wavetable rows put the sync step a call later than the source program, from the bytes, and fix it in the clone builder, not by a keyed offset. Census every shipped vibrato_phase file for the same lag (it may hide under printed precision elsewhere). Work on a fresh worktree of HEAD (copy python/tools/siddump-rt/siddump.exe in first; sanity-check a known multispeed file). Measure with fidelity.py -t 180 --presets ../presets.json --sound under private dirs in C:/t/knucklebusters-phased-clone-sync-frame-late. It ends in exactly one of: (a) C:/t/knucklebusters-phased-clone-sync-frame-late/final.patch that applies to a fresh worktree of HEAD, under which with vibrato_phase forced via private presets on Knucklebusters, sync and ctrl do not fall in a printed column while bend (.609 -> .639) and travel (.589 -> .610) keep their gains, no printed column falls more than its noise on ANY song the patch moves, the corpus byte-hash reports converted/refused/compared/moved and names every moved file, and a new test (name the file) fails with the change short-circuited and passes restored; or (b) a measured statement in C:/t/knucklebusters-phased-clone-sync-frame-late/finding.md of what bars it, new relative to C:/t/knucklebusters-mid-song-skip-patch/finding.md. Nothing is adopted, committed or written to presets.json.",
-   "why_model": "a diagnosis against trace pairs and the player before a change",
-   "why_effort": "a plausible wrong mechanism is the risk, not the edit",
+   "verify": "Read C:/t/ninja-envelope-cut-onset-hold-recovery/finding.md first. Ninja's envelope cut zeroes the release nibble that alone separates rec 3 (AD38 SR00, pulse onset) and rec 9 (AD38 SR0A, tri onset), so ours writes 3800 for both; fidelity.paired_keys pairs exact keys first, so orig 3800 meets ours 3800 (modal shape tri, 868 of 954) and orig 380a is left unpaired: onset 10/11 although probe_notes.py finds 0 per-note onset mismatches. Change the pairing so an our-side key claimed by more than one original key is split by each note's per-note partner (the original attack it pairs with within the existing attack-alignment tolerance), and every column built on paired_keys reads the split consistently -- enumerate every paired_keys call site and say for each whether it uses the split. Done when Ninja's onset, hold and holdnf and Last_V8's onset rise to what a per-note comparison says, and on every other file each moved column is shown to be this mechanism (the agent's census.py in that scratch dir lists the 9 files where distinct raw AD/SR merge to one cut key); a file where the merged key was a genuine single instrument must not lose a score. Work on a fresh worktree of HEAD (copy python/tools/siddump-rt/siddump.exe in first; sanity-check a known multispeed file); never write build/fidelity.json or build/audio -- use --workdir/--json/-o under C:/t/scorer-onset-key-collision-per-note-pairing. It ends in exactly one of: (a) C:/t/scorer-onset-key-collision-per-note-pairing/final.patch (python/fidelity.py plus a test file you name) that applies to a fresh worktree of HEAD, under which the corpus byte-hash of the CONVERTER output moves 0 files (the change is harness-only), a whole-corpus fidelity.py -t 180 --presets ../presets.json --sound --baseline <the HEAD run under C:/t/scorer-onset-key-collision-per-note-pairing> A/B names every row and column that moves and every move is explained by the mechanism, and the new test fails with the change short-circuited and passes restored; or (b) a measured statement in C:/t/scorer-onset-key-collision-per-note-pairing/finding.md of what bars it. Nothing is adopted, committed, or written to presets.json, FIDELITY.md or QUEUE.md.",
+   "why_model": "a shared scorer whose ~12 callers must stay consistent: understanding before changing",
+   "why_effort": "a split that quietly re-attributes notes on other files is the plausible wrong answer",
    "why_offload": null,
-   "why_mode": "confined to python/h2g in a worktree; verified by corpus byte-hash plus a targeted A/B",
-   "why_lane": "each task writes only its own scratch dir; every shared path is read-only (patches merge optimistically)"
+   "why_mode": "confined to python/fidelity.py and its tests in a worktree; the converter is untouched (byte-hash moved 0) and the change is judged by a whole-corpus A/B",
+   "why_lane": "each task writes only its own scratch dir; source edits merge optimistically on main (both touch fidelity.py: rebase and re-verify on conflict)"
+  },
+  {
+   "id": "fidelity-window-never-ending-tunes-up-to-540s",
+   "title": "fidelity: measure never-ending tunes (length_never_ends) past 180 s, up to 540 s, so late material counts (Bangkok_Knights' 78 vibrating notes at 271-314 s score nothing at -t 180)",
+   "source": "user (2026-11-29): a longer window, max 9 minutes; runs.jsonl bangkok-knights-vibrato-phase-counter-model",
+   "model": "sonnet",
+   "effort": "high",
+   "offload": null,
+   "mode": "subtask",
+   "lane": "parallel",
+   "touches": [
+    "rw:host:C:/t/fidelity-window-never-ending-tunes-up-to-540s",
+    "r:host:C:/Users/mit/claude/c64server/SIDM2/SID/Hubbard_Rob",
+    "r:build/fidelity.json",
+    "r:build/audio",
+    "r:.claude/tasks/closed.jsonl",
+    "r:docs/LESSONS.md",
+    "r:python/tools/siddump-rt/siddump.exe",
+    "r:host:C:/t/bangkok-knights-vibrato-phase-counter-model"
+   ],
+   "mcp": [],
+   "needs_main": false,
+   "needs_main_reason": null,
+   "depends_on": [],
+   "fork": null,
+   "branch": null,
+   "blocked_on": null,
+   "decision": null,
+   "verify": "Read C:/t/bangkok-knights-vibrato-phase-counter-model/finding.md and fidelity.py's length probe (the code that sets row['length_never_ends']) first. -t stays a floor; only rows the probe marks length_never_ends get a longer window, its extent read from the tune (for example the time the orderlists take to play every position once, on the voice that takes longest), never a fitted constant, and capped at 540 s. Tunes that end keep their window exactly (their rows must be byte-identical in the A/B JSON apart from measure_seconds). Report per file the window chosen and why, and the cost: summed measure_seconds and peak per-song memory at -t 180 vs the new run, and the estimated whole-refresh time at --jobs 4 (CLAUDE.md: size --jobs to memory; this machine has had under 10 GB free). Name the docs a landing must update (CLAUDE.md measurement discipline says numbers across a window change are not comparable) -- write no doc yourself. Done when Bangkok_Knights' bend/travel read its 78 notes and each never-ending file's moved columns are listed with the window that moved them. Work on a fresh worktree of HEAD (copy python/tools/siddump-rt/siddump.exe in first; sanity-check a known multispeed file); never write build/fidelity.json or build/audio -- use --workdir/--json/-o under C:/t/fidelity-window-never-ending-tunes-up-to-540s. It ends in exactly one of: (a) C:/t/fidelity-window-never-ending-tunes-up-to-540s/final.patch (python/fidelity.py plus a test file you name) that applies to a fresh worktree of HEAD, under which the corpus byte-hash of the CONVERTER output moves 0 files (the change is harness-only), a whole-corpus fidelity.py -t 180 --presets ../presets.json --sound --baseline <the HEAD run under C:/t/fidelity-window-never-ending-tunes-up-to-540s> A/B names every row and column that moves and every move is explained by the mechanism, and the new test fails with the change short-circuited and passes restored; or (b) a measured statement in C:/t/fidelity-window-never-ending-tunes-up-to-540s/finding.md of what bars it. Nothing is adopted, committed, or written to presets.json, FIDELITY.md or QUEUE.md.",
+   "why_model": "a measurement-policy change to the harness every number depends on",
+   "why_effort": "which files get a longer window and how long is the plausible wrong answer, and its cost must be measured",
+   "why_offload": null,
+   "why_mode": "confined to python/fidelity.py and its tests in a worktree; the converter is untouched (byte-hash moved 0) and the change is judged by a whole-corpus A/B",
+   "why_lane": "each task writes only its own scratch dir; source edits merge optimistically on main (both touch fidelity.py: rebase and re-verify on conflict)"
+  },
+  {
+   "id": "restage-listening-page-after-window-and-scorer",
+   "title": "Restage build/listen (listen.py --all -t 180, abpage, heard.py): 20 of 93 staged tunes' audio is behind today's conversion (staged at v0.5.685)",
+   "source": "user (2026-11-29): add the restage task; abpage.audio_provenance at 09f5ee5",
+   "model": "session",
+   "effort": "low",
+   "offload": null,
+   "mode": "main",
+   "lane": "parallel",
+   "touches": [
+    "rw:build/listen",
+    "rw:build/heard",
+    "rw:build/heard_census.md",
+    "rw:build/heard.json",
+    "r:build/fidelity.json",
+    "r:presets.json",
+    "r:host:C:/Users/mit/claude/c64server/SIDM2/SID/Hubbard_Rob",
+    "r:python/tools/siddump-rt/siddump.exe",
+    "r:python/tools/magplay-rt/bin"
+   ],
+   "mcp": [],
+   "needs_main": true,
+   "needs_main_reason": "regenerates build/listen and build/heard (generated artefacts, main-session only); a whole-corpus stage outlives a delegated agent",
+   "depends_on": [
+    "scorer-onset-key-collision-per-note-pairing",
+    "fidelity-window-never-ending-tunes-up-to-540s"
+   ],
+   "fork": null,
+   "branch": null,
+   "blocked_on": null,
+   "decision": "Stage after both fidelity changes have LANDED on master and the FIDELITY refresh has rewritten build/fidelity.json, so the page reads the new scores.",
+   "verify": "From python/ on master after both fidelity changes have landed: python listen.py ..\\..\\c64server\\SIDM2\\SID\\Hubbard_Rob --all -t 180 --from-json ../build/fidelity.json, then python abpage.py, then python heard.py ..\\..\\c64server\\SIDM2\\SID\\Hubbard_Rob --json ../build/heard.json (size --jobs to free memory). Done when abpage.audio_provenance reads 'current' for every staged tune that has a conversion sha (0 'behind', computed with abpage.conversion_shas() at that HEAD), index.html's header names the staged version, and heard_census.md carries the same HEAD. Nothing is committed: build/ is gitignored.",
+   "why_model": "main-mode: runs in the invoking session, not a model this command chooses",
+   "why_effort": "a mechanical regeneration with a mechanical check",
+   "why_offload": null,
+   "why_mode": "regenerates gitignored artefacts the main session owns",
+   "why_lane": "no other task writes build/listen or build/heard; its readers of build/fidelity.json are ordered by depends_on"
   }
  ],
  "closed_archive": "closed.jsonl",
- "closed_count": 2058,
+ "closed_count": 2061,
  "closed": []
 }
