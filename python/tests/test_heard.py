@@ -308,3 +308,18 @@ def test_cached_trace_is_keyed_on_the_magplay_build(tmp_path, monkeypatch):
     assert calls == [exe1]
     H._cached_trace(sid, 6, 1, runs, exe2)   # other build: miss
     assert calls == [exe1, exe2]
+
+
+def test_census_is_stamped_with_version_and_head():
+    import subprocess
+    from h2g import __version__
+    root = Path(__file__).resolve().parents[2]
+    rev = subprocess.run(["git", "-C", str(root), "rev-parse", "--short", "HEAD"],
+                         capture_output=True, text=True, check=True).stdout.strip()
+    st = H.stamp()
+    assert st["h2g"] == __version__
+    assert st["head"].startswith(rev)
+    assert f"h2g {__version__}, {st['head']}" in H.report([], st)
+    rows = H._stamped([{"name": "x", "notes": 0}], st)
+    assert rows[0]["h2g"] == __version__ and rows[0]["head"] == st["head"]
+    assert rows[0]["name"] == "x"

@@ -1,13 +1,16 @@
 {
  "generated_from": {
-  "head": "cdba74a",
-  "focus": "round 10: after the scorer landing (v0.5.693) and the window finish run",
-  "date": "2026-11-30",
+  "head": "d5ef2c8",
+  "focus": "round 12: after the Bangkok loop-window measurement and the heard stamp (landing v0.5.695 in progress)",
+  "date": "2026-12-01",
   "sources": [
    "runs.jsonl (whole file, last line per id)",
    "decisions.jsonl",
-   "previous plan (round 9)",
-   "todo.md (no new item since round 9)"
+   "previous plan (round 11)",
+   "docs/QUEUE.md at v0.5.694 (no new subject)",
+   "todo.md (unchanged since v0.5.669)",
+   "whats-next.md (spent)",
+   "gh: no open issues or PRs"
   ],
   "model_policy": "5.5 tiers (user, 2026-10-08): Sonnet default, Opus only for the critical class, Haiku for mechanical work."
  },
@@ -33,82 +36,43 @@
  ],
  "tasks": [
   {
-   "id": "fidelity-window-never-ending-tunes-up-to-540s",
-   "title": "fidelity: measure never-ending tunes (length_never_ends) past 180 s, up to 540 s, so late material counts (Bangkok_Knights' 78 vibrating notes at 271-314 s score nothing at -t 180)",
-   "source": "user (2026-11-29): a longer window, max 9 minutes; runs.jsonl bangkok-knights-vibrato-phase-counter-model",
-   "model": "session",
-   "effort": "low",
+   "id": "bangkok-knights-voice-0-base-pitch-from-279s",
+   "title": "Bangkok_Knights voice 0 plays ~900 cents below the original's base pitch from 279 s (original 0x3e08, ours 0x24e2 at frames 15131-15230); under --loop-window voice-0 pitch_cents .8285 -> .7840 once vibrato_phase makes the frames countable",
+   "source": "runs.jsonl bangkok-knights-vibrato-phase-under-loop-window @ d5ef2c8 (opened; admitted by policy admit_re by hand, see prose)",
+   "model": "sonnet",
+   "effort": "high",
    "offload": null,
-   "mode": "main",
+   "mode": "subtask",
    "lane": "parallel",
    "touches": [
-    "rw:host:C:/t/fidelity-window-never-ending-tunes-up-to-540s",
-    "rw:host:C:/t/land-b18",
-    "r:build/fidelity.json",
-    "r:presets.json",
+    "rw:host:C:/t/bangkok-knights-voice-0-base-pitch-from-279s",
+    "r:host:C:/t/bangkok-knights-vibrato-phase-under-loop-window",
     "r:host:C:/Users/mit/claude/c64server/SIDM2/SID/Hubbard_Rob",
+    "r:build/fidelity.json",
+    "r:build/audio",
+    "r:presets.json",
     "r:python/tools/siddump-rt/siddump.exe",
-    "rw:python/fidelity.py",
-    "rw:python/tests/test_loop_window.py",
-    "rw:docs/MEASURING.md"
+    "r:docs/LESSONS.md",
+    "rw:python/h2g",
+    "rw:python/tests"
    ],
    "mcp": [],
-   "needs_main": true,
-   "needs_main_reason": "the adopt/keep choice is the user's; an adopt is a landing (commit, FIDELITY refresh, docs) the main session owns",
+   "needs_main": false,
+   "needs_main_reason": null,
    "depends_on": [],
-   "fork": [
-    "adopt",
-    "keep-180"
-   ],
-   "branch": null,
-   "blocked_on": null,
-   "decision": "Land the loop window OFF by default: invert wip.patch's switch so loop_window runs only under a new --loop-window flag (default -t behaviour unchanged for every row), keep test_loop_window and add one test that the default run leaves a never-ending row's window at -t. Land through land.py; FIDELITY numbers must not move.",
-   "verify": "From C:/t/fidelity-window-never-ending-tunes-up-to-540s/wip.patch on a fresh worktree of HEAD: make loop_window opt-in (--loop-window); document the flag in docs/MEASURING.md. Done when: tests/test_loop_window.py passes and fails with loop_window short-circuited; a new test shows the default run keeps a length_never_ends row's window at -t; a default-flag fidelity.py -t 180 --presets ../presets.json --sound --baseline build/fidelity.json A/B over at least Bangkok_Knights, International_Karate and three tunes that end shows no row moves beyond render noise (no window_looped_to key present); the converter corpus byte-hash moves 0 files; land.py lands and pushes; runs.jsonl records chose 'adopt'.",
-   "why_model": "main-mode: runs in the invoking session, not a model this command chooses",
-   "why_effort": "a small switch inversion plus a mechanical landing",
-   "why_offload": null,
-   "why_mode": "the remaining step is the user's adopt/keep decision",
-   "why_lane": "writes only its scratch dirs; no other open task writes a path it reads"
-  },
-  {
-   "id": "restage-listening-page-after-window-and-scorer",
-   "title": "Restage build/listen (listen.py --all -t 180, abpage, heard.py) after the window decision: 20 of 93 staged tunes' audio is behind today's conversion (staged at v0.5.685)",
-   "source": "user (2026-11-29): add the restage task; abpage.audio_provenance at 09f5ee5",
-   "model": "session",
-   "effort": "low",
-   "offload": null,
-   "mode": "main",
-   "lane": "parallel",
-   "touches": [
-    "rw:build/listen",
-    "rw:build/heard",
-    "rw:build/heard_census.md",
-    "rw:build/heard.json",
-    "r:build/fidelity.json",
-    "r:presets.json",
-    "r:host:C:/Users/mit/claude/c64server/SIDM2/SID/Hubbard_Rob",
-    "r:python/tools/siddump-rt/siddump.exe",
-    "r:python/tools/magplay-rt/bin"
-   ],
-   "mcp": [],
-   "needs_main": true,
-   "needs_main_reason": "regenerates build/listen and build/heard (generated artefacts, main-session only); a whole-corpus stage outlives a delegated agent",
-   "depends_on": [
-    "fidelity-window-never-ending-tunes-up-to-540s"
-   ],
    "fork": null,
    "branch": null,
    "blocked_on": null,
-   "decision": "Stage after the window decision: on adopt, after it has landed and the FIDELITY refresh has rewritten build/fidelity.json; on keep-180, now (the scorer fix landed at f1b860d and cdba74a refreshed build/fidelity.json).",
-   "verify": "From python/ on master after both fidelity changes have landed: python listen.py ..\\..\\c64server\\SIDM2\\SID\\Hubbard_Rob --all -t 180 --from-json ../build/fidelity.json, then python abpage.py, then python heard.py ..\\..\\c64server\\SIDM2\\SID\\Hubbard_Rob --json ../build/heard.json (size --jobs to free memory). Done when abpage.audio_provenance reads 'current' for every staged tune that has a conversion sha (0 'behind', computed with abpage.conversion_shas() at that HEAD), index.html's header names the staged version, and heard_census.md carries the same HEAD. Nothing is committed: build/ is gitignored.",
-   "why_model": "main-mode: runs in the invoking session, not a model this command chooses",
-   "why_effort": "a mechanical regeneration with a mechanical check",
+   "decision": null,
+   "verify": "Read C:/t/bangkok-knights-vibrato-phase-under-loop-window/finding.md first (its cents.py/runs.py/look.py locate the frames). On a fresh worktree of HEAD (copy python/tools/siddump-rt/siddump.exe in first; never write build/, presets.json or the main tree; run fidelity.py --sound jobs serially, two in one checkout collide on build/audio's render cache): name, from the original's player and our .sng, why voice 0's note pitch from ~279 s is wrong in the shipped build (which note, pattern, transpose or table read differs), with siddump traces of both sides around the first wrong frame. It ends in exactly one of: (a) C:/t/bangkok-knights-voice-0-base-pitch-from-279s/final.patch (python/h2g plus a test file you name under python/tests/) that applies to a fresh worktree of HEAD, under which Bangkok_Knights' voice-0 pitch_cents under fidelity.py -t 180 --loop-window --presets rises, the corpus byte-hash names every moved file and each move is this mechanism, a default-flag -t 180 --presets ../presets.json --sound --baseline build/fidelity.json A/B over the moved files shows no printed column falling, and the new test fails with the change short-circuited and passes restored; or (b) C:/t/bangkok-knights-voice-0-base-pitch-from-279s/finding.md naming the cause with the traces and what bars a fix. Nothing is adopted or committed.",
+   "why_model": "a converter diagnosis against traces of an unfamiliar late section: Sonnet's job",
+   "why_effort": "a plausible wrong cause (vibrato, transpose, or a harness pairing artefact) is the expected failure",
    "why_offload": null,
-   "why_mode": "regenerates gitignored artefacts the main session owns",
-   "why_lane": "no other task writes build/listen or build/heard; its readers of build/fidelity.json are ordered by depends_on"
+   "why_mode": "one file's diagnosis and a patch in a worktree, judged by a byte-hash and A/B; landing stays with the main session",
+   "why_lane": "the only open task"
   }
  ],
  "closed_archive": "closed.jsonl",
- "closed_count": 2062,
+ "closed_count": 2066,
  "closed": []
 }

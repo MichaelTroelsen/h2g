@@ -4,6 +4,10 @@ Versioning: the single source of truth is `__version__` in
 `python/h2g/__init__.py`. Bump the patch on every commit with
 `python python/bump_version.py "short description"`.
 
+## 0.5.695 — 2026-12-01
+
+- heard.py: stamp the h2g version and HEAD into heard_census.md and heard.json
+
 ## 0.5.694 — 2026-11-30
 
 - fidelity: --loop-window (opt-in) measures a never-ending tune over one pass of its loop, capped at 540 s

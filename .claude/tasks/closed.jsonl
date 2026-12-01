@@ -2060,3 +2060,7 @@
 {"id":"bangkok-knights-vibrato-phase-counter-model","closed_by":"measured:2026-11-29","reason":"done (b), no patch; recorded in runs.jsonl"}
 {"id":"ninja-envelope-cut-onset-hold-recovery","closed_by":"measured:2026-11-29","reason":"done (b), no patch; recorded in runs.jsonl"}
 {"id":"scorer-onset-key-collision-per-note-pairing","closed_by":"f1b860d","reason":"landed v0.5.693 (f1b860d d47b94f cdba74a), pushed; runs.jsonl done"}
+{"id":"fidelity-window-never-ending-tunes-up-to-540s","closed_by":"bb03191","reason":"landed v0.5.694 opt-in (bb03191 3b559e9 d5ef2c8), pushed; runs.jsonl done, chose adopt"}
+{"id":"restage-listening-page-after-window-and-scorer","closed_by":"measured:2026-11-30","reason":"build/listen restaged at d5ef2c8 (gitignored): 93 of 93 staged tunes audio_provenance current, index header v0.5.694; heard_census.md carries no HEAD stamp at all, opened as heard-census-stamps-version-and-head"}
+{"id":"bangkok-knights-vibrato-phase-under-loop-window","closed_by":"measured:2026-12-01","reason":"(b) no patch: under --loop-window vibrato_phase lifts bend .137 -> 1.108 but pitch_cents .897 -> .877, tie_audible .992 -> .968; bars on a voice-0 base-pitch defect from ~279 s, opened as bangkok-knights-voice-0-base-pitch-from-279s"}
+{"id":"heard-census-stamps-version-and-head","closed_by":"uncommitted:2026-12-01","reason":"final.patch re-verified (23 pass, 1 fails with stamp() removed) and applied on master; land.py is landing it as v0.5.695 (C:/t/land-b19/land.log)"}
