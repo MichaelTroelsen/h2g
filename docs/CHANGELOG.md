@@ -4,6 +4,10 @@ Versioning: the single source of truth is `__version__` in
 `python/h2g/__init__.py`. Bump the patch on every commit with
 `python python/bump_version.py "short description"`.
 
+## 0.5.696 — 2026-12-02
+
+- patterns: never emit a lone-ENDPATT (or empty) tail slice; the packed player plays a zero-row pattern as instrument 0
+
 ## 0.5.695 — 2026-12-01
 
 - heard.py: stamp the h2g version and HEAD into heard_census.md and heard.json

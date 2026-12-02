@@ -3041,9 +3041,10 @@ def _slice_pattern(events: List[int], max_len: int = GT_MAX_PATTERN_LEN,
                    terminate: bool = False) -> List[List[int]]:
     """Chunk a flat event stream into <=max_len pieces.
 
-    A trailing (possibly empty) slice is always emitted, matching the VB
-    original: when len(events) is an exact multiple of max_len, an extra
-    zero-length pattern is produced and referenced by the track.
+    The VB original emitted a trailing empty slice when len(events) is an
+    exact multiple of max_len, an extra zero-length pattern referenced by the
+    track. It is NOT emitted here (see the comment at the tail): the packed
+    player cannot play a pattern with no row.
 
     Only the *final* slice inherits the stream's ENDPATT row; non-final slices
     are max_len bytes of pure data. Goattracker does not trust the stored
@@ -3082,7 +3083,23 @@ def _slice_pattern(events: List[int], max_len: int = GT_MAX_PATTERN_LEN,
     while n - pos >= max_len:
         slices.append(events[pos:pos + max_len])
         pos += max_len
-    slices.append(events[pos:n])
+    # A stream of exactly `max_len` rows plus its ENDPATT row leaves the ENDPATT
+    # ALONE as the tail: a pattern of no musical row. The VB original wrote it
+    # and referenced it from the track, and gplay.c skips it in no time, but
+    # the PACKED player has no zero-row pattern: it reads the END byte ($00) as
+    # an instrument change to instrument 0 (player.s `mt_getnewnote` tests
+    # `FX` before it ever tests END, which it only peeks for AFTER a row) and
+    # plays the bytes that follow as rows. Bangkok_Knights voice 0, pattern
+    # $16 from 278.9 s: instrument 0 loads `mt_inswaveptr-1`, the byte before
+    # the table, as its wavetable pointer and the voice plays drum-table
+    # garbage to the end of the tune. The full slice before it ends where the
+    # loader's own pre-filled ENDPATT is (the same rule every non-final slice
+    # already rests on), so the lone tail adds nothing but the fault.
+    tail = events[pos:n]
+    if slices and tail == GT_END_ROW:
+        tail = []
+    if tail or not slices:
+        slices.append(tail)
     if terminate:
         # A row is 4 bytes; s[-4] is the last row's note column. ENDPATT only
         # ever occurs as the stream's final row, so a non-final slice never

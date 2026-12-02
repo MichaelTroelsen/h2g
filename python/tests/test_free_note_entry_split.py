@@ -193,7 +193,10 @@ def test_flash_gordon_settles_pattern_64(monkeypatch):
     # $64/$8F before v0.5.514's presets regeneration turned `prune` on for
     # Flash_Gordon: drop_unplayed_patterns removes 3 and 4 unplayed patterns
     # numbered below them, and the same two sources are now $61/$8B.
-    assert sorted(set(copies.values())) == [0x61, 0x8B]
+    # $8A since `_slice_pattern` stopped emitting the row-less tail pattern
+    # (tests/test_slice_no_lone_end_tail.py): Flash_Gordon had one at $89, so
+    # the second source moves down by one -- found by running it, not derived.
+    assert sorted(set(copies.values())) == [0x61, 0x8A]
 
 
 @needs_corpus
