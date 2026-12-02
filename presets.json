@@ -1,5 +1,5 @@
 {
-  "generator": "h2g 0.5.695 presets.py",
+  "generator": "h2g 0.5.696 presets.py",
   "corpus": "..\\..\\c64server\\SIDM2\\SID\\Hubbard_Rob",
   "always": {
     "format": "gts5",
@@ -308,11 +308,11 @@
       "rest_wave_silence": true
     },
     "Bangkok_Knights.sid": {
-      "max_rows": 128,
+      "max_rows": 94,
       "pack": true,
       "prune": true,
-      "dedup": true,
-      "bytes": 17591,
+      "dedup": false,
+      "bytes": 17017,
       "subtunes": 1,
       "rows": 19334,
       "multiplier": 1,
@@ -1179,7 +1179,7 @@
       "pack": true,
       "prune": true,
       "dedup": true,
-      "bytes": 48748,
+      "bytes": 48746,
       "subtunes": 9,
       "rows": 31095,
       "multiplier": 4,

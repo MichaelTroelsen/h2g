@@ -1,6 +1,6 @@
 # H2G conversion survey — Rob Hubbard SID corpus
 
-- Converter: `h2g` **0.5.695**
+- Converter: `h2g` **0.5.696**
 - Corpus: `..\..\c64server\SIDM2\SID\Hubbard_Rob`
 - Files tested: **95**
 - Pattern slicing: **94 rows** (original VB6 behaviour)
@@ -70,7 +70,7 @@ Regenerate with: `python survey.py "..\..\c64server\SIDM2\SID\Hubbard_Rob" -o ..
 | `5_Title_Tunes.sid` | 5 Title Tunes | PSID v2 | Rob_Hubbard | Battle of Britain | 5 | 1 (hdr 5) | 17 | 38 | - | 8932 | y |  |
 | `ACE_II.sid` | ACE II | PSID v2 | Rob_Hubbard | ACE 2 | 4 | 1 | 13 | 58 | - | 16014 | y |  |
 | `Action_Biker.sid` | Action Biker | PSID v2 | Rob_Hubbard | Warhawk | 0 | 3 | 13 | 73 | - | 18270 | y |  |
-| `After_8.sid` | After 8 | RSID v2 | Rob_Hubbard, (Rob_Hubbard_Digi) | Auf Wiedersehen Monty | 2 | 1 | 18 | 182 | - | 61666 | y | digi channel dropped |
+| `After_8.sid` | After 8 | RSID v2 | Rob_Hubbard, (Rob_Hubbard_Digi) | Auf Wiedersehen Monty | 2 | 1 | 18 | 181 | - | 61665 | y | digi channel dropped |
 | `Arcade_Classics.sid` | Arcade Classics | RSID v2 | Rob_Hubbard, (Rob_Hubbard_Digi) | IK+ | 7 | 1 | 12 | 110 | - | 32889 | y |  |
 | `Auf_Wiedersehen_Monty.sid` | Auf Wiedersehen Monty | PSID v2 | Rob_Hubbard | Auf Wiedersehen Monty | 2 | 13 | 17 | 169 | - | 42861 | y |  |
 | `Bangkok_Knights.sid` | Bangkok Knights | PSID v2 | Rob_Hubbard | IK+ | 7 | 1 | 30 | 53 | - | 14329 | y |  |
@@ -87,15 +87,15 @@ Regenerate with: `python survey.py "..\..\c64server\SIDM2\SID\Hubbard_Rob" -o ..
 | `Deep_Strike.sid` | Deep Strike | PSID v2 | Rob_Hubbard | IK+ | 7 | 1 | 13 | 56 | - | 13342 | y |  |
 | `Delta_Mix-E-Load_loader.sid` | Delta Mix-E-Load (loader) | PSID v2 | Rob_Hubbard | Warhawk | 0 | 1 (hdr 16) | 30 | 40 | - | 11220 | y |  |
 | `Devils_Galop.sid` | Devils Galop | PSID v2 | Rob_Hubbard | Battle of Britain | 5 | 1 | 17 | 83 | - | 24085 | y |  |
-| `Flash_Gordon.sid` | Flash Gordon | PSID v2 | Rob_Hubbard | Warhawk | 0 | 9 | 19 | 147 | - | 46397 | y |  |
+| `Flash_Gordon.sid` | Flash Gordon | PSID v2 | Rob_Hubbard | Warhawk | 0 | 9 | 19 | 146 | - | 46395 | y |  |
 | `Food_Feud.sid` | Food Feud | PSID v2 | Rob_Hubbard | Warhawk | 0 | 1 | 15 | 57 | - | 15453 | y |  |
 | `Formula_1_Simulator.sid` | Formula 1 Simulator | PSID v2 | Rob_Hubbard | Warhawk | 0 | 1 (hdr 2) | 16 | 37 | - | 10750 | y |  |
 | `Game_Killer.sid` | Game Killer | PSID v2 | Rob_Hubbard | Last V8 | 1 | 1 | 12 | 38 | - | 9400 | y |  |
-| `Geoff_Capes_Strongman_Challenge.sid` | Geoff Capes Strongman Challenge | PSID v2 | Rob_Hubbard | Warhawk | 0 | 8 (hdr 24) | 22 | 55 | - | 10760 | y |  |
+| `Geoff_Capes_Strongman_Challenge.sid` | Geoff Capes Strongman Challenge | PSID v2 | Rob_Hubbard | Warhawk | 0 | 8 (hdr 24) | 22 | 54 | - | 10758 | y |  |
 | `Gerry_the_Germ.sid` | Gerry the Germ | PSID v2 | Rob_Hubbard | Warhawk | 0 | 7 (hdr 23) | 28 | 171 | - | 42153 | y |  |
 | `Go_Go_Dash.sid` | Go Go Dash | PSID v2 | Jason_Page/RobTracker | Warhawk | 0 | 1 | 19 | 69 | **1** (sub0 1) | 18861 | y |  |
 | `Gremlins.sid` | Gremlins | PSID v2 | Rob_Hubbard | Battle of Britain | 5 | 7 (hdr 26) | 33 | 196 | - | 51685 | y |  |
-| `Hollywood_or_Bust.sid` | Hollywood or Bust | PSID v2 | Rob_Hubbard | Chicken Song | 11 | 3 (hdr 10) | 21 | 136 | - | 38966 | y |  |
+| `Hollywood_or_Bust.sid` | Hollywood or Bust | PSID v2 | Rob_Hubbard | Chicken Song | 11 | 3 (hdr 10) | 21 | 135 | - | 38959 | y |  |
 | `Human_Race.sid` | The Human Race | PSID v2 | Rob_Hubbard | Last V8 | 1 | 5 | 25 | 102 | - | 23230 | y |  |
 | `Hunter_Patrol.sid` | Hunter Patrol | PSID v2 | Rob_Hubbard | Battle of Britain | 5 | 1 | 33 | 78 | - | 21844 | y |  |
 | `I_Ball.sid` | I, Ball | RSID v2 | Rob_Hubbard | IK+ | 7 | 1 (hdr 4) | 19 | 51 | - | 12957 | y |  |
@@ -104,7 +104,7 @@ Regenerate with: `python survey.py "..\..\c64server\SIDM2\SID\Hubbard_Rob" -o ..
 | `Kentilla.sid` | Kentilla | PSID v2 | Rob_Hubbard | Warhawk | 0 | 1 | 28 | 161 | - | 38271 | y |  |
 | `Kings_of_the_Beach_ingame.sid` | Kings of the Beach (ingame) | PSID v2 | Rob_Hubbard | Auf Wiedersehen Monty | 2 | 7 | 6 | 106 | - | 35541 | y |  |
 | `Kings_of_the_Beach_intro.sid` | Kings of the Beach (intro) | RSID v2 | Rob_Hubbard, (Rob_Hubbard_Digi) | IK+ | 7 | 1 | 15 | 47 | - | 12338 | y | digi channel dropped |
-| `Knucklebusters.sid` | Knucklebusters | PSID v2 | Rob_Hubbard | Warhawk | 0 | 3 (hdr 11) | 30 | 189 | - | 55100 | y | 1 subtune(s) too long |
+| `Knucklebusters.sid` | Knucklebusters | PSID v2 | Rob_Hubbard | Warhawk | 0 | 3 (hdr 11) | 30 | 187 | - | 54726 | y | 1 subtune(s) too long |
 | `Lakers_vs_Celtics.sid` | Lakers vs Celtics | PSID v2 | Jason_Page/RobTracker | Warhawk | 0 | 1 | 18 | 60 | **6** (sub0 6) | 16488 | y |  |
 | `Las_Vegas_Video_Poker.sid` | Las Vegas Video Poker | PSID v2 | Rob_Hubbard | Warhawk | 0 | 16 | 26 | 81 | - | 12483 | y |  |
 | `Last_V8.sid` | The Last V8 | RSID v2 | Rob_Hubbard, Voicemaster_Covox | Last V8 | 1 | 3 (hdr 17) | 34 | 66 | - | 20877 | y |  |
@@ -130,7 +130,7 @@ Regenerate with: `python survey.py "..\..\c64server\SIDM2\SID\Hubbard_Rob" -o ..
 | `Pygmies_Revenge.sid` | Pygmies Revenge | PSID v2 | Rob_Hubbard | Auf Wiedersehen Monty | 2 | 1 | 18 | 114 | - | 35289 | y | digi channel dropped |
 | `Radio_ACE.sid` | Radio ACE | PSID v2 | Jason_Page/RobTracker | Warhawk | 0 | 1 | 18 | 118 | **1** (sub0 1) | 28199 | y |  |
 | `Rasputin.sid` | Rasputin | PSID v2 | Rob_Hubbard | Warhawk | 0 | 2 (hdr 18) | 15 | 65 | - | 15752 | y |  |
-| `Ricochet.sid` | Ricochet | RSID v2 | Rob_Hubbard, (Rob_Hubbard_Digi) | IK+ | 7 | 1 | 17 | 138 | - | 45642 | y |  |
+| `Ricochet.sid` | Ricochet | RSID v2 | Rob_Hubbard, (Rob_Hubbard_Digi) | IK+ | 7 | 1 | 17 | 137 | - | 45641 | y |  |
 | `Rikky.sid` | Rikky | RSID v2 | Rob_Hubbard, (Rob_Hubbard_Digi) | Auf Wiedersehen Monty | 2 | 1 | 18 | 130 | - | 43269 | y | digi channel dropped |
 | `Rock_Tells_the_Tale.sid` | The Rock Tells the Tale | RSID v2 | Rob_Hubbard, (Rob_Hubbard_Digi) | Auf Wiedersehen Monty | 2 | 1 | 18 | 89 | - | 25163 | y | digi channel dropped |
 | `Saboteur_II.sid` | Saboteur II | PSID v2 | Rob_Hubbard | Auf Wiedersehen Monty | 2 | 1 | 18 | 54 | - | 13927 | y |  |
