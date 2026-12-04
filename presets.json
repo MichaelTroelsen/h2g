@@ -387,7 +387,8 @@
       "regrid": true,
       "regrid_phase": true,
       "regrid_prepay": 1,
-      "tie_late_pitch": true
+      "tie_late_pitch": true,
+      "vibrato_phase": true
     },
     "Battle_of_Britain.sid": {
       "max_rows": 94,
