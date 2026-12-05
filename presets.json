@@ -553,7 +553,9 @@
         60,
         61,
         62
-      ]
+      ],
+      "max_hard_restart": true,
+      "hard_restart_frames": 3
     },
     "Chain_Reaction.sid": {
       "max_rows": 128,
@@ -610,7 +612,9 @@
       "multiplier": 1,
       "drum_gate_off": true,
       "pulse_phase": true,
-      "release_held_stored_wave": true
+      "release_held_stored_wave": true,
+      "max_hard_restart": true,
+      "hard_restart_frames": 3
     },
     "Commodore_64_Music_Examples.sid": {
       "max_rows": 94,
@@ -1850,6 +1854,7 @@
       "rows": 36388,
       "multiplier": 10,
       "max_hard_restart": true,
+      "hard_restart_frames": 3,
       "pre_note_wave": true
     },
     "Kings_of_the_Beach_ingame.sid": {
@@ -1954,6 +1959,7 @@
       "multiplier": 3,
       "two_stage": true,
       "max_hard_restart": true,
+      "row_hard_restart": true,
       "drum_gate_off": true,
       "first_rows": true,
       "gate_off_firstwave_instruments": [

@@ -4,6 +4,10 @@ Versioning: the single source of truth is `__version__` in
 `python/h2g/__init__.py`. Bump the patch on every commit with
 `python python/bump_version.py "short description"`.
 
+## 0.5.698 — 2026-12-05
+
+- Adopt hard restart on Kentilla, Bump_Set_Spike, Commando and Knucklebusters
+
 ## 0.5.697 — 2026-12-04
 
 - Adopt vibrato_phase on Bangkok_Knights
