@@ -1,5 +1,5 @@
 {
-  "generator": "h2g 0.5.697 presets.py",
+  "generator": "h2g 0.5.698 presets.py",
   "corpus": "..\\..\\c64server\\SIDM2\\SID\\Hubbard_Rob",
   "always": {
     "format": "gts5",
@@ -488,6 +488,7 @@
       "subtunes": 2,
       "rows": 18341,
       "multiplier": 3,
+      "max_hard_restart": true,
       "drum_held": true,
       "drum_split_tick": true,
       "gate_off_firstwave_instruments": [
@@ -554,7 +555,6 @@
         61,
         62
       ],
-      "max_hard_restart": true,
       "hard_restart_frames": 3
     },
     "Chain_Reaction.sid": {
@@ -610,11 +610,11 @@
       "subtunes": 3,
       "rows": 14044,
       "multiplier": 1,
-      "drum_gate_off": true,
-      "pulse_phase": true,
-      "release_held_stored_wave": true,
       "max_hard_restart": true,
-      "hard_restart_frames": 3
+      "drum_gate_off": true,
+      "hard_restart_frames": 3,
+      "pulse_phase": true,
+      "release_held_stored_wave": true
     },
     "Commodore_64_Music_Examples.sid": {
       "max_rows": 94,
@@ -1959,7 +1959,6 @@
       "multiplier": 3,
       "two_stage": true,
       "max_hard_restart": true,
-      "row_hard_restart": true,
       "drum_gate_off": true,
       "first_rows": true,
       "gate_off_firstwave_instruments": [
@@ -2028,6 +2027,7 @@
       ],
       "regrid": true,
       "regrid_floored": true,
+      "row_hard_restart": true,
       "vibrato_phase": true
     },
     "Lakers_vs_Celtics.sid": {
