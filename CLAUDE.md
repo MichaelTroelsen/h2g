@@ -190,7 +190,9 @@ note by note on their first 6 frames: gate, wave, pitch, AD and sustain
 (`build/heard_census.md`, `docs/MEASURING.md` § heard). It is only as fresh as
 `build/listen`, so restage (`--all -t 180`) after the FIDELITY refresh, then
 re-run it. It needs `python/tools/magplay-rt` built; that exe is GPL and never
-committed.
+committed. Neither of the two writes the A/B pages or `build/listen/index.html`:
+finish a restage with `python abpage.py`, or the index keeps the old version
+and numbers (v0.5.698 restage: listen + heard left it at v0.5.694).
 
 ## Hard invariants
 

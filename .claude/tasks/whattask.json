@@ -1,15 +1,15 @@
 {
  "generated_from": {
-  "head": "bcadc71",
-  "focus": "round 14: after the gate/adsr/aud/vibrato measurement round",
-  "date": "2026-12-04",
+  "head": "b171e45",
+  "focus": "round 15: after v0.5.698 (hard restart on four songs) and the Dragons tempo diagnosis",
+  "date": "2026-12-05",
   "sources": [
    "runs.jsonl (whole file, last line per id)",
    "decisions.jsonl",
-   "previous plan (round 13)",
-   "workflow wf_0c962488-2cd results (opened items the run records left out)",
-   "docs/QUEUE.md at v0.5.696 (no new subject)",
+   "previous plan (round 14 follow-up)",
+   "docs/QUEUE.md at v0.5.698 (no new subject; 3 outliers closed by v0.5.698)",
    "todo.md (unchanged since v0.5.669)",
+   "docs/BACKLOG.md (unchanged)",
    "gh: no open issues or PRs"
   ],
   "model_policy": "5.5 tiers (user, 2026-10-08): Sonnet default, Opus only for the critical class, Haiku for mechanical work."
@@ -34,45 +34,8 @@
  "external_locks": [
   ".claude/tasks/serial.lock.d"
  ],
- "tasks": [
-  {
-   "id": "dragons-lair-tempo-6-subtunes-run-8-frames-per-9",
-   "title": "Dragons_Lair_Part_II: our tempo-6 subtunes o2 (orig s5) and o8 (orig s9) play 8 frames per original 9 (drift_per_1000 about -110): find why the converted tempo is 2.0 frames a row against the original's ~2.25, and fix it so the hard-restart preset adopts cleanly",
-   "source": "runs.jsonl dragons-lair-hard-restart-subtune-8-overshoot @ 1649c2e (opened)",
-   "model": "sonnet",
-   "effort": "high",
-   "offload": null,
-   "mode": "subtask",
-   "lane": "parallel",
-   "touches": [
-    "rw:host:C:/t/dragons-lair-tempo-6-subtunes-run-8-frames-per-9",
-    "r:host:C:/t/dragons-lair-hard-restart-subtune-8-overshoot",
-    "r:host:C:/Users/mit/claude/c64server/SIDM2/SID/Hubbard_Rob",
-    "r:build/fidelity.json",
-    "r:presets.json",
-    "r:python/fidelity.py",
-    "rw:python/h2g/patterns.py",
-    "rw:python/h2g/goatwriter/tempo.py",
-    "rw:python/tests/test_dragons_lair_tempo.py",
-    "r:python/tools/siddump-rt/siddump.exe"
-   ],
-   "mcp": [],
-   "needs_main": false,
-   "needs_main_reason": null,
-   "depends_on": [],
-   "fork": null,
-   "branch": null,
-   "blocked_on": null,
-   "decision": null,
-   "why_offload": null,
-   "verify": "Read C:/t/dragons-lair-hard-restart-subtune-8-overshoot/finding.md first. On a fresh worktree of HEAD (copy siddump.exe in; never write build/, presets.json or the main tree): read the original's tempo for s5 and s9 off the player (the counter and its reload, frame by frame), and say why ours emits 2.0 frames a row. Ends in exactly one of: (a) C:/t/dragons-lair-tempo-6-subtunes-run-8-frames-per-9/final.patch (the converter change plus python/tests/test_dragons_lair_tempo.py, new) where fidelity.py -t 180 --all-subtunes --presets ../presets.json shows o2/o8 drift_per_1000 near 0, no printed column falling on any Dragons subtune, the corpus byte-hash names every moved file, and the test fails with the change short-circuited and passes restored; or (b) C:/t/dragons-lair-tempo-6-subtunes-run-8-frames-per-9/finding.md naming the tempo mechanism with frame numbers and what bars a fix. Nothing adopted or committed.",
-   "why_model": "a player-tempo diagnosis against traces: Sonnet's job",
-   "why_effort": "a fitted tempo constant is the tempting wrong fix; the reload must be read off the player",
-   "why_mode": "worktree diagnosis ending in a patch or finding",
-   "why_lane": "the only open task"
-  }
- ],
+ "tasks": [],
  "closed_archive": "closed.jsonl",
- "closed_count": 2073,
+ "closed_count": 2074,
  "closed": []
 }
