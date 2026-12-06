@@ -3605,7 +3605,8 @@
       "regrid_full_debt": true,
       "regrid_park": true,
       "regrid_park_shift": 16,
-      "regrid_per_play": true
+      "regrid_per_play": true,
+      "first_rows": true
     },
     "Sun_Never_Shines.sid": {
       "max_rows": 94,
