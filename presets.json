@@ -1,5 +1,5 @@
 {
-  "generator": "h2g 0.5.699 presets.py",
+  "generator": "h2g 0.5.700 presets.py",
   "corpus": "..\\..\\c64server\\SIDM2\\SID\\Hubbard_Rob",
   "always": {
     "format": "gts5",
@@ -3537,6 +3537,7 @@
       "sfx_drum": true,
       "wave_program": true,
       "pitch_seq": true,
+      "first_rows": true,
       "gate_off_firstwave_instruments": [
         1,
         2,
@@ -3605,8 +3606,7 @@
       "regrid_full_debt": true,
       "regrid_park": true,
       "regrid_park_shift": 16,
-      "regrid_per_play": true,
-      "first_rows": true
+      "regrid_per_play": true
     },
     "Sun_Never_Shines.sid": {
       "max_rows": 94,
