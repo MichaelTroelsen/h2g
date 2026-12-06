@@ -1,5 +1,5 @@
 {
-  "generator": "h2g 0.5.698 presets.py",
+  "generator": "h2g 0.5.699 presets.py",
   "corpus": "..\\..\\c64server\\SIDM2\\SID\\Hubbard_Rob",
   "always": {
     "format": "gts5",
@@ -1106,7 +1106,7 @@
       "pack": true,
       "prune": true,
       "dedup": true,
-      "bytes": 22735,
+      "bytes": 23685,
       "subtunes": 10,
       "rows": 28732,
       "multiplier": 3,
@@ -1299,8 +1299,8 @@
       "multiplier": 9,
       "max_hard_restart": true,
       "drum_gate_off": true,
-      "rest_late_keyoff": true,
-      "pulse_phase": true
+      "pulse_phase": true,
+      "rest_late_keyoff": true
     },
     "Geoff_Capes_Strongman_Challenge.sid": {
       "max_rows": 128,
@@ -2945,8 +2945,8 @@
       "arpeggio": true,
       "arpeggio_default": true,
       "prev_class_firstwave": true,
-      "row_hard_restart": true,
-      "pulse_phase": true
+      "pulse_phase": true,
+      "row_hard_restart": true
     },
     "Pandora.sid": {
       "max_rows": 128,
