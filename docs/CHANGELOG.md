@@ -4,6 +4,10 @@ Versioning: the single source of truth is `__version__` in
 `python/h2g/__init__.py`. Bump the patch on every commit with
 `python python/bump_version.py "short description"`.
 
+## 0.5.703 — 2026-12-06
+
+- drum_long at -S1: replace a next-row vibrato damp, size the chain on the record's own row
+
 ## 0.5.702 — 2026-12-06
 
 - Adopt depth trims on Kentilla and International_Karate; rest_wave_silence on Thundercats

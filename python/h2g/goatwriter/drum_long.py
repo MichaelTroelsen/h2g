@@ -30,7 +30,11 @@ row after the drum note starts `row_calls - 1` frames after the attack's
 visible frame (the init call writes only `$D404`), the noise tick runs
 `_noise_tick_frames` frames from the one after it, so the first `tick -
 (row_calls - 2)` calls of the head are still the noise. `drum_fall_loop` is
-not planned at -S1.
+not planned at -S1. The row after the note may hold `4 00` (the vibrato
+damp) at -S1: the head replaces it, the record having no vibrato of its own
+(Gerry_the_Germ record 24, whose four-row notes fall `$0100` on the next five
+frames; Geoff's second record), and the chain reads the RECORD's own row
+(`_record_row_calls`), the file's shortest being another subtune's.
 
 Not calibrated for rows that are not a whole number of frames, and off by
 default per song for that reason: forced on (v0.5.674, `-t 180`, presets,
@@ -47,11 +51,11 @@ from ..sidfile import SidFile
 from .constants import (CMD_SETWAVEPTR, CMD_TONEPORTA, FORMAT_GTS5,
                         GT_FIRST_NOTE, GT_KEYOFF, GT_LAST_NOTE,
                         GT_MAX_TABLELEN, GT_REST, GT_WAVE_JUMP,
-                        GT_WAVE_NO_NOTE, WAVECMD_PORTADOWN)
+                        GT_WAVE_NO_NOTE, WAVECMD_PORTADOWN, CMD_VIBRATO)
 from .counter_fall import _visits
 from .drum_fall import DRUM_FALL_EXCLUDED, DRUM_FALL_FLOOR
 from .constants import DRUM_MAX_SWEEP_STEPS
-from .primitives import _gate_calls, _note_freq
+from .primitives import _gate_calls, _note_freq, _record_row_calls
 from .wavetable import (_drum_speed, _drum_speed_index, _drum_tick_noise,
                         _noise_tick_frames)
 
@@ -123,7 +127,8 @@ def drum_long_plan(sid: SidFile, det: Detection, tracks, patterns, lead: int,
                    plain: bool = True, loop: bool = False,
                    wave_entries: Optional[List[tuple]] = None,
                    wave_starts: Optional[List[int]] = None,
-                   play_groups: Optional[dict] = None
+                   play_groups: Optional[dict] = None,
+                   instr_row_calls: Optional[dict] = None
                    ) -> Optional[DrumLongPlan]:
     # -S1 needs the record's own program (`own_sweep`), so it is planned only
     # where the caller hands the table over, and without the loop half.
@@ -225,7 +230,11 @@ def drum_long_plan(sid: SidFile, det: Detection, tracks, patterns, lead: int,
                 no("record's length unmeasured")
                 continue
             nxt = rows[r + 1]
-            if nxt[2] or nxt[3]:
+            # At -S1 the head replaces the row's `4 00` (the vibrato damp):
+            # the record has no vibrato of its own (`drum_long_records`), and
+            # Gerry_the_Germ's four-row notes are followed by exactly that.
+            if (nxt[2] or nxt[3]) and not (
+                    m < 2 and (nxt[2], nxt[3]) == (CMD_VIBRATO, 0)):
                 no("command column taken")
                 continue
             n = note - GT_FIRST_NOTE + low[p]
@@ -233,7 +242,11 @@ def drum_long_plan(sid: SidFile, det: Detection, tracks, patterns, lead: int,
             if freq < DRUM_FALL_FLOOR:
                 no("no fall at this pitch")
                 continue
-            calls = (length - 2) * row_calls - m
+            # -S1: the RECORD's own row, not the file's shortest (Gerry_the_
+            # Germ record 24: three calls, the file's shortest row is two).
+            rc = (row_calls if m >= 2
+                  else _record_row_calls(instr_row_calls, cur, row_calls))
+            calls = (length - 2) * rc - m
             calls = min(calls, ((freq - DRUM_FALL_FLOOR) // 0x100 + 1) * m)
             if calls < 1:
                 no("no fall at this pitch")

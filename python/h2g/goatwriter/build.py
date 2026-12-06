@@ -1726,7 +1726,8 @@ def _build_sng(sid: SidFile, det: Detection, tracks: List[List[int]],
                 log=log, plain=getattr(det, "drum_long", False),
                 loop=getattr(det, "drum_fall_loop", False),
                 wave_entries=entries, wave_starts=starts,
-                play_groups=getattr(instr_row_calls, "play_groups", None))
+                play_groups=getattr(instr_row_calls, "play_groups", None),
+                instr_row_calls=instr_row_calls)
 
         dlong = _long_plan(patterns, wave_entries, wave_starts)
         if dlong is None:

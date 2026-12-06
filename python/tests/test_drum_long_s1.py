@@ -105,7 +105,10 @@ def test_s1_drum_notes_get_the_players_full_sweep(monkeypatch):
     chains = sorted(n for _p, _r, _h, n in heads)
     # Four-row notes: (4 - 2) * 3 - 1 = 5 steps. The eight-row note's 17 is cut
     # to the 16 the high byte allows, and a pitch that falls less to 12.
-    assert len(heads) == 12
+    # 22 = the 12 of the record whose next row is free + the 10 of the second
+    # record (`$42`) whose four-row notes are followed by `4 00`, the vibrato
+    # damp the head replaces (tests/test_gerry_the_germ_below_99.py).
+    assert len(heads) == 22
     assert chains.count(5) == 10
     assert 16 in chains and 12 in chains
 
@@ -120,7 +123,7 @@ def test_uncapped_the_twelve_step_fall_is_the_records_own():
     assert wavetable.DRUM_SWEEP_UNCAP_S1
     blob = _convert(drum_long=True)
     heads = _heads(blob)
-    assert len(heads) == 11
+    assert len(heads) == 21          # 11 + the 10 `4 00` rows, see above
     assert sorted(n for *_x, n in heads).count(5) == 10 and 16 in [n for *_x, n in heads]
     song = parse_sng(blob)
     pat = song.patterns[23]
@@ -141,4 +144,4 @@ def test_s1_head_opens_on_the_noise_tick_then_the_gate_off_wave():
     for _p, _r, head, _n in heads:
         # noise ($80) on the tick's second frame, then the record's gate-off
         # waveform for the frame the sweep's first (no-change) step takes.
-        assert head == [0x80, 0x40]
+        assert head in ([0x80, 0x40], [0x80, 0x42])

@@ -1,423 +1,280 @@
 {
-  "generated_from": {
-    "head": "945e2d3",
-    "focus": "round 16: user's below-99% sweep of build/listen/index.html (v0.5.698): 7 column-family mechanisms + songs with a column under 50%",
-    "date": "2026-12-05",
-    "sources": [
-      "build/listen/index.html at v0.5.698 (user request)",
-      "runs.jsonl (whole file)",
-      "decisions.jsonl",
-      "previous plan (round 15, empty)",
-      "docs/QUEUE.md at v0.5.698",
-      "todo.md (unchanged)",
-      "gh: no open issues or PRs"
-    ],
-    "model_policy": "5.5 tiers (user, 2026-10-08): Sonnet default, Opus only for the critical class, Haiku for mechanical work."
+ "generated_from": {
+  "head": "945e2d3",
+  "focus": "round 16: user's below-99% sweep of build/listen/index.html (v0.5.698): 7 column-family mechanisms + songs with a column under 50%",
+  "date": "2026-12-05",
+  "sources": [
+   "build/listen/index.html at v0.5.698 (user request)",
+   "runs.jsonl (whole file)",
+   "decisions.jsonl",
+   "previous plan (round 15, empty)",
+   "docs/QUEUE.md at v0.5.698",
+   "todo.md (unchanged)",
+   "gh: no open issues or PRs"
+  ],
+  "model_policy": "5.5 tiers (user, 2026-10-08): Sonnet default, Opus only for the critical class, Haiku for mechanical work."
+ },
+ "hazards": [
+  "presets.json",
+  "docs/SURVEY.md",
+  "docs/FIDELITY.md",
+  "build/fidelity.json",
+  "build/audio",
+  "build/listen",
+  "build/instrmap",
+  "python/tools/siddump-rt/siddump.exe",
+  "Commando.sng",
+  "graphify-out/",
+  "docs/LESSONS.md",
+  "python/tools/magplay-rt/bin",
+  "build/heard",
+  "build/heard_census.md",
+  "build/heard.json"
+ ],
+ "external_locks": [
+  ".claude/tasks/serial.lock.d"
+ ],
+ "tasks": [
+  {
+   "mcp": [],
+   "needs_main": false,
+   "needs_main_reason": null,
+   "depends_on": [],
+   "fork": null,
+   "branch": null,
+   "blocked_on": null,
+   "decision": null,
+   "offload": null,
+   "why_offload": null,
+   "id": "flash-gordon-pulse-phase-repin-entry-split-tests",
+   "title": "Flash_Gordon: adopt pulse_phase (pphase .81 -> 1.00, no printed fall) once the three entry-split pins it re-shapes are understood: test_entry_instrument_split copies 2 -> 1, test_free_note_entry_split copies [$61,$8A] -> [$84], test_declined_free_note_envelope pattern 69 row 0 no longer names the $366C clone",
+   "source": "land-b23 suite-1 failures at 945e2d3 (C:/t/land-b23/land.log)",
+   "model": "session",
+   "effort": "low",
+   "mode": "main",
+   "lane": "serial",
+   "touches": [
+    "rw:presets.json",
+    "rw:python/tests/test_entry_instrument_split.py",
+    "rw:python/tests/test_free_note_entry_split.py",
+    "rw:python/tests/test_declined_free_note_envelope.py",
+    "rw:python/tests/test_presets_below_99_round16.py",
+    "r:host:C:/Users/mit/claude/c64server/SIDM2/SID/Hubbard_Rob",
+    "r:build/fidelity.json"
+   ],
+   "verify": "With pulse_phase set on Flash_Gordon, explain for each of the three tests whether the pinned mechanism (bit-7 free-note split, held-envelope clone) still fires on the converted song or is lost; re-pin only where it still fires (no assertion deleted), otherwise leave Flash_Gordon off and record why; lands through python/land.py.",
+   "why_model": "main-mode: runs in the invoking session, not a model this command chooses",
+   "why_effort": "three pins of one mechanism; telling a renumbering from a lost split is the work",
+   "why_mode": "writes presets.json and tests in the main tree",
+   "why_lane": "writes presets.json"
   },
-  "hazards": [
-    "presets.json",
-    "docs/SURVEY.md",
-    "docs/FIDELITY.md",
-    "build/fidelity.json",
-    "build/audio",
-    "build/listen",
-    "build/instrmap",
-    "python/tools/siddump-rt/siddump.exe",
-    "Commando.sng",
-    "graphify-out/",
-    "docs/LESSONS.md",
-    "python/tools/magplay-rt/bin",
-    "build/heard",
-    "build/heard_census.md",
-    "build/heard.json"
-  ],
-  "external_locks": [
-    ".claude/tasks/serial.lock.d"
-  ],
-  "tasks": [
-    {
-      "mcp": [],
-      "needs_main": false,
-      "needs_main_reason": null,
-      "depends_on": [],
-      "fork": null,
-      "branch": null,
-      "blocked_on": null,
-      "decision": null,
-      "offload": null,
-      "why_offload": null,
-      "id": "flash-gordon-pulse-phase-repin-entry-split-tests",
-      "title": "Flash_Gordon: adopt pulse_phase (pphase .81 -> 1.00, no printed fall) once the three entry-split pins it re-shapes are understood: test_entry_instrument_split copies 2 -> 1, test_free_note_entry_split copies [$61,$8A] -> [$84], test_declined_free_note_envelope pattern 69 row 0 no longer names the $366C clone",
-      "source": "land-b23 suite-1 failures at 945e2d3 (C:/t/land-b23/land.log)",
-      "model": "session",
-      "effort": "low",
-      "mode": "main",
-      "lane": "serial",
-      "touches": [
-        "rw:presets.json",
-        "rw:python/tests/test_entry_instrument_split.py",
-        "rw:python/tests/test_free_note_entry_split.py",
-        "rw:python/tests/test_declined_free_note_envelope.py",
-        "rw:python/tests/test_presets_below_99_round16.py",
-        "r:host:C:/Users/mit/claude/c64server/SIDM2/SID/Hubbard_Rob",
-        "r:build/fidelity.json"
-      ],
-      "verify": "With pulse_phase set on Flash_Gordon, explain for each of the three tests whether the pinned mechanism (bit-7 free-note split, held-envelope clone) still fires on the converted song or is lost; re-pin only where it still fires (no assertion deleted), otherwise leave Flash_Gordon off and record why; lands through python/land.py.",
-      "why_model": "main-mode: runs in the invoking session, not a model this command chooses",
-      "why_effort": "three pins of one mechanism; telling a renumbering from a lost split is the work",
-      "why_mode": "writes presets.json and tests in the main tree",
-      "why_lane": "writes presets.json"
-    },
-    {
-      "mcp": [],
-      "needs_main": false,
-      "needs_main_reason": null,
-      "depends_on": [],
-      "fork": null,
-      "branch": null,
-      "blocked_on": null,
-      "decision": null,
-      "offload": null,
-      "why_offload": null,
-      "id": "below-99-mega-apocalypse",
-      "title": "Mega_Apocalypse: onset-loss patch ready (C:/t/below-99-mega-apocalypse/final.patch) but the gate_off arm still falls cents .9612 -> .9546 and ring 1.42 -> 1.56; find the cents/ring cause or close as a trade",
-      "source": "user 2026-12-05 below-99% sweep of build/listen/index.html at v0.5.698; runs.jsonl below-99-mega-apocalypse @ 945e2d3 (partial)",
-      "model": "sonnet",
-      "effort": "high",
-      "mode": "subtask",
-      "lane": "parallel",
-      "touches": [
-        "rw:host:C:/t/below-99-mega-apocalypse",
-        "r:host:C:/Users/mit/claude/c64server/SIDM2/SID/Hubbard_Rob",
-        "rw:python/tests/test_mega_apocalypse_below_99.py",
-        "r:build/fidelity.json",
-        "r:build/audio",
-        "r:build/listen/index.html",
-        "r:presets.json",
-        "r:python/fidelity.py",
-        "r:python/h2g",
-        "r:python/tools/siddump-rt/siddump.exe",
-        "r:.claude/tasks/closed.jsonl",
-        "r:.claude/tasks/runs.jsonl",
-        "r:docs/LESSONS.md"
-      ],
-      "verify": "Before measuring, read every closed.jsonl and runs.jsonl record naming these songs or this column (grep the song names), and do not repeat an approach a record already refuted. On a fresh worktree of HEAD (copy python/tools/siddump-rt/siddump.exe in; never write build/, presets.json or the main tree; run fidelity.py --sound jobs serially). Measure Mega_Apocalypse with fidelity.py -t 180 --presets <scratch copy> --sound --all-subtunes, and trace its lowest column (hold) against the original frame by frame; say whether the same cause also explains its other columns below 99%. Ends in exactly one of: (a) C:/t/below-99-mega-apocalypse/final.patch (the converter change plus python/tests/test_mega_apocalypse_below_99.py, a new file) where fidelity.py -t 180 --presets <scratch copy of presets.json> --sound --baseline build/fidelity.json shows the targeted column rising on the named songs and no printed column falling beyond render noise on any moved file, the corpus byte-hash names every moved file, and the new test fails with the change short-circuited and passes restored; or (b) C:/t/below-99-mega-apocalypse/finding.md naming the mechanism with frame numbers from both traces, whether it is a converter defect, a scorer artefact or a ceiling the format cannot express, and what bars a fix. Nothing adopted or committed.",
-      "why_model": "a single-song diagnosis against traces: Sonnet's job",
-      "why_effort": "a column this far down on one song is either a real defect or a harness artefact; telling them apart is the work",
-      "why_mode": "worktree diagnosis ending in a patch or finding",
-      "why_lane": "writes only its scratch dir and a new test file"
-    },
-    {
-      "mcp": [],
-      "needs_main": false,
-      "needs_main_reason": null,
-      "depends_on": [],
-      "fork": null,
-      "branch": null,
-      "blocked_on": null,
-      "decision": null,
-      "offload": null,
-      "why_offload": null,
-      "id": "below-99-pygmies-revenge",
-      "title": "Pygmies_Revenge: lowest column 41% tiefr; 7 columns below 99% (tiefr 41%, bend 0.75x, depth 0.80x, cents 89%, instr 93%, travel 0.96x); diagnose the worst one",
-      "source": "user 2026-12-05 below-99% sweep of build/listen/index.html at v0.5.698",
-      "model": "sonnet",
-      "effort": "high",
-      "mode": "subtask",
-      "lane": "parallel",
-      "touches": [
-        "rw:host:C:/t/below-99-pygmies-revenge",
-        "r:host:C:/Users/mit/claude/c64server/SIDM2/SID/Hubbard_Rob",
-        "rw:python/tests/test_pygmies_revenge_below_99.py",
-        "r:build/fidelity.json",
-        "r:build/audio",
-        "r:build/listen/index.html",
-        "r:presets.json",
-        "r:python/fidelity.py",
-        "r:python/h2g",
-        "r:python/tools/siddump-rt/siddump.exe",
-        "r:.claude/tasks/closed.jsonl",
-        "r:.claude/tasks/runs.jsonl",
-        "r:docs/LESSONS.md"
-      ],
-      "verify": "Before measuring, read every closed.jsonl and runs.jsonl record naming these songs or this column (grep the song names), and do not repeat an approach a record already refuted. On a fresh worktree of HEAD (copy python/tools/siddump-rt/siddump.exe in; never write build/, presets.json or the main tree; run fidelity.py --sound jobs serially). Measure Pygmies_Revenge with fidelity.py -t 180 --presets <scratch copy> --sound --all-subtunes, and trace its lowest column (tiefr) against the original frame by frame; say whether the same cause also explains its other columns below 99%. Ends in exactly one of: (a) C:/t/below-99-pygmies-revenge/final.patch (the converter change plus python/tests/test_pygmies_revenge_below_99.py, a new file) where fidelity.py -t 180 --presets <scratch copy of presets.json> --sound --baseline build/fidelity.json shows the targeted column rising on the named songs and no printed column falling beyond render noise on any moved file, the corpus byte-hash names every moved file, and the new test fails with the change short-circuited and passes restored; or (b) C:/t/below-99-pygmies-revenge/finding.md naming the mechanism with frame numbers from both traces, whether it is a converter defect, a scorer artefact or a ceiling the format cannot express, and what bars a fix. Nothing adopted or committed.",
-      "why_model": "a single-song diagnosis against traces: Sonnet's job",
-      "why_effort": "a column this far down on one song is either a real defect or a harness artefact; telling them apart is the work",
-      "why_mode": "worktree diagnosis ending in a patch or finding",
-      "why_lane": "writes only its scratch dir and a new test file"
-    },
-    {
-      "mcp": [],
-      "needs_main": false,
-      "needs_main_reason": null,
-      "depends_on": [],
-      "fork": null,
-      "branch": null,
-      "blocked_on": null,
-      "decision": null,
-      "offload": null,
-      "why_offload": null,
-      "id": "below-99-last-v8",
-      "title": "Last_V8: lowest column 0.42x pphase; 9 columns below 99% (pphase 0.42x, bend 1.44x, tiefr 80%, pspan 0.85x, poff 86%, gate 90%); diagnose the worst one (Last_V8_C128_version reads the same, pphase 0.42x: one tune, judge both)",
-      "source": "user 2026-12-05 below-99% sweep of build/listen/index.html at v0.5.698",
-      "model": "sonnet",
-      "effort": "high",
-      "mode": "subtask",
-      "lane": "parallel",
-      "touches": [
-        "rw:host:C:/t/below-99-last-v8",
-        "r:host:C:/Users/mit/claude/c64server/SIDM2/SID/Hubbard_Rob",
-        "rw:python/tests/test_last_v8_below_99.py",
-        "r:build/fidelity.json",
-        "r:build/audio",
-        "r:build/listen/index.html",
-        "r:presets.json",
-        "r:python/fidelity.py",
-        "r:python/h2g",
-        "r:python/tools/siddump-rt/siddump.exe",
-        "r:.claude/tasks/closed.jsonl",
-        "r:.claude/tasks/runs.jsonl",
-        "r:docs/LESSONS.md"
-      ],
-      "verify": "Before measuring, read every closed.jsonl and runs.jsonl record naming these songs or this column (grep the song names), and do not repeat an approach a record already refuted. On a fresh worktree of HEAD (copy python/tools/siddump-rt/siddump.exe in; never write build/, presets.json or the main tree; run fidelity.py --sound jobs serially). Measure Last_V8 and Last_V8_C128_version with fidelity.py -t 180 --presets <scratch copy> --sound --all-subtunes, and trace its lowest column (pphase) against the original frame by frame; say whether the same cause also explains its other columns below 99%. Ends in exactly one of: (a) C:/t/below-99-last-v8/final.patch (the converter change plus python/tests/test_last_v8_below_99.py, a new file) where fidelity.py -t 180 --presets <scratch copy of presets.json> --sound --baseline build/fidelity.json shows the targeted column rising on the named songs and no printed column falling beyond render noise on any moved file, the corpus byte-hash names every moved file, and the new test fails with the change short-circuited and passes restored; or (b) C:/t/below-99-last-v8/finding.md naming the mechanism with frame numbers from both traces, whether it is a converter defect, a scorer artefact or a ceiling the format cannot express, and what bars a fix. Nothing adopted or committed.",
-      "why_model": "a single-song diagnosis against traces: Sonnet's job",
-      "why_effort": "a column this far down on one song is either a real defect or a harness artefact; telling them apart is the work",
-      "why_mode": "worktree diagnosis ending in a patch or finding",
-      "why_lane": "writes only its scratch dir and a new test file"
-    },
-    {
-      "mcp": [],
-      "needs_main": false,
-      "needs_main_reason": null,
-      "depends_on": [],
-      "fork": null,
-      "branch": null,
-      "blocked_on": null,
-      "decision": null,
-      "offload": null,
-      "why_offload": null,
-      "id": "below-99-knucklebusters-3",
-      "title": "Knucklebusters_3: lowest column 43% holdnf; 14 columns below 99% (holdnf 43%, depth 0.54x, bend 0.60x, travel 0.60x, otime 75%, cfrm 77%); diagnose the worst one",
-      "source": "user 2026-12-05 below-99% sweep of build/listen/index.html at v0.5.698",
-      "model": "sonnet",
-      "effort": "high",
-      "mode": "subtask",
-      "lane": "parallel",
-      "touches": [
-        "rw:host:C:/t/below-99-knucklebusters-3",
-        "r:host:C:/Users/mit/claude/c64server/SIDM2/SID/Hubbard_Rob",
-        "rw:python/tests/test_knucklebusters_3_below_99.py",
-        "r:build/fidelity.json",
-        "r:build/audio",
-        "r:build/listen/index.html",
-        "r:presets.json",
-        "r:python/fidelity.py",
-        "r:python/h2g",
-        "r:python/tools/siddump-rt/siddump.exe",
-        "r:.claude/tasks/closed.jsonl",
-        "r:.claude/tasks/runs.jsonl",
-        "r:docs/LESSONS.md"
-      ],
-      "verify": "Before measuring, read every closed.jsonl and runs.jsonl record naming these songs or this column (grep the song names), and do not repeat an approach a record already refuted. On a fresh worktree of HEAD (copy python/tools/siddump-rt/siddump.exe in; never write build/, presets.json or the main tree; run fidelity.py --sound jobs serially). Measure Knucklebusters_3 with fidelity.py -t 180 --presets <scratch copy> --sound --all-subtunes, and trace its lowest column (holdnf) against the original frame by frame; say whether the same cause also explains its other columns below 99%. Ends in exactly one of: (a) C:/t/below-99-knucklebusters-3/final.patch (the converter change plus python/tests/test_knucklebusters_3_below_99.py, a new file) where fidelity.py -t 180 --presets <scratch copy of presets.json> --sound --baseline build/fidelity.json shows the targeted column rising on the named songs and no printed column falling beyond render noise on any moved file, the corpus byte-hash names every moved file, and the new test fails with the change short-circuited and passes restored; or (b) C:/t/below-99-knucklebusters-3/finding.md naming the mechanism with frame numbers from both traces, whether it is a converter defect, a scorer artefact or a ceiling the format cannot express, and what bars a fix. Nothing adopted or committed.",
-      "why_model": "a single-song diagnosis against traces: Sonnet's job",
-      "why_effort": "a column this far down on one song is either a real defect or a harness artefact; telling them apart is the work",
-      "why_mode": "worktree diagnosis ending in a patch or finding",
-      "why_lane": "writes only its scratch dir and a new test file"
-    },
-    {
-      "mcp": [],
-      "needs_main": false,
-      "needs_main_reason": null,
-      "depends_on": [],
-      "fork": null,
-      "branch": null,
-      "blocked_on": null,
-      "decision": null,
-      "offload": null,
-      "why_offload": null,
-      "id": "below-99-gerry-the-germ",
-      "title": "Gerry_the_Germ: lowest column 0.44x bend; 10 columns below 99% (bend 0.44x, depth 0.54x, gate 86%, tiefr 86%, wave 90%, ctrl 91%); diagnose the worst one",
-      "source": "user 2026-12-05 below-99% sweep of build/listen/index.html at v0.5.698",
-      "model": "sonnet",
-      "effort": "high",
-      "mode": "subtask",
-      "lane": "parallel",
-      "touches": [
-        "rw:host:C:/t/below-99-gerry-the-germ",
-        "r:host:C:/Users/mit/claude/c64server/SIDM2/SID/Hubbard_Rob",
-        "rw:python/tests/test_gerry_the_germ_below_99.py",
-        "r:build/fidelity.json",
-        "r:build/audio",
-        "r:build/listen/index.html",
-        "r:presets.json",
-        "r:python/fidelity.py",
-        "r:python/h2g",
-        "r:python/tools/siddump-rt/siddump.exe",
-        "r:.claude/tasks/closed.jsonl",
-        "r:.claude/tasks/runs.jsonl",
-        "r:docs/LESSONS.md"
-      ],
-      "verify": "Before measuring, read every closed.jsonl and runs.jsonl record naming these songs or this column (grep the song names), and do not repeat an approach a record already refuted. On a fresh worktree of HEAD (copy python/tools/siddump-rt/siddump.exe in; never write build/, presets.json or the main tree; run fidelity.py --sound jobs serially). Measure Gerry_the_Germ with fidelity.py -t 180 --presets <scratch copy> --sound --all-subtunes, and trace its lowest column (bend) against the original frame by frame; say whether the same cause also explains its other columns below 99%. Ends in exactly one of: (a) C:/t/below-99-gerry-the-germ/final.patch (the converter change plus python/tests/test_gerry_the_germ_below_99.py, a new file) where fidelity.py -t 180 --presets <scratch copy of presets.json> --sound --baseline build/fidelity.json shows the targeted column rising on the named songs and no printed column falling beyond render noise on any moved file, the corpus byte-hash names every moved file, and the new test fails with the change short-circuited and passes restored; or (b) C:/t/below-99-gerry-the-germ/finding.md naming the mechanism with frame numbers from both traces, whether it is a converter defect, a scorer artefact or a ceiling the format cannot express, and what bars a fix. Nothing adopted or committed.",
-      "why_model": "a single-song diagnosis against traces: Sonnet's job",
-      "why_effort": "a column this far down on one song is either a real defect or a harness artefact; telling them apart is the work",
-      "why_mode": "worktree diagnosis ending in a patch or finding",
-      "why_lane": "writes only its scratch dir and a new test file"
-    },
-    {
-      "mcp": [],
-      "needs_main": false,
-      "needs_main_reason": null,
-      "depends_on": [],
-      "fork": null,
-      "branch": null,
-      "blocked_on": null,
-      "decision": null,
-      "offload": null,
-      "why_offload": null,
-      "id": "below-99-mozart",
-      "title": "Mozart: lowest column 49% tiefr; 12 columns below 99% (tiefr 49%, ctrl 67%, gate 68%, gatenf 68%, bend 0.75x, travel 1.28x); diagnose the worst one",
-      "source": "user 2026-12-05 below-99% sweep of build/listen/index.html at v0.5.698",
-      "model": "sonnet",
-      "effort": "high",
-      "mode": "subtask",
-      "lane": "parallel",
-      "touches": [
-        "rw:host:C:/t/below-99-mozart",
-        "r:host:C:/Users/mit/claude/c64server/SIDM2/SID/Hubbard_Rob",
-        "rw:python/tests/test_mozart_below_99.py",
-        "r:build/fidelity.json",
-        "r:build/audio",
-        "r:build/listen/index.html",
-        "r:presets.json",
-        "r:python/fidelity.py",
-        "r:python/h2g",
-        "r:python/tools/siddump-rt/siddump.exe",
-        "r:.claude/tasks/closed.jsonl",
-        "r:.claude/tasks/runs.jsonl",
-        "r:docs/LESSONS.md"
-      ],
-      "verify": "Before measuring, read every closed.jsonl and runs.jsonl record naming these songs or this column (grep the song names), and do not repeat an approach a record already refuted. On a fresh worktree of HEAD (copy python/tools/siddump-rt/siddump.exe in; never write build/, presets.json or the main tree; run fidelity.py --sound jobs serially). Measure Mozart with fidelity.py -t 180 --presets <scratch copy> --sound --all-subtunes, and trace its lowest column (tiefr) against the original frame by frame; say whether the same cause also explains its other columns below 99%. Ends in exactly one of: (a) C:/t/below-99-mozart/final.patch (the converter change plus python/tests/test_mozart_below_99.py, a new file) where fidelity.py -t 180 --presets <scratch copy of presets.json> --sound --baseline build/fidelity.json shows the targeted column rising on the named songs and no printed column falling beyond render noise on any moved file, the corpus byte-hash names every moved file, and the new test fails with the change short-circuited and passes restored; or (b) C:/t/below-99-mozart/finding.md naming the mechanism with frame numbers from both traces, whether it is a converter defect, a scorer artefact or a ceiling the format cannot express, and what bars a fix. Nothing adopted or committed.",
-      "why_model": "a single-song diagnosis against traces: Sonnet's job",
-      "why_effort": "a column this far down on one song is either a real defect or a harness artefact; telling them apart is the work",
-      "why_mode": "worktree diagnosis ending in a patch or finding",
-      "why_lane": "writes only its scratch dir and a new test file"
-    },
-    {
-      "mcp": [],
-      "needs_main": false,
-      "needs_main_reason": null,
-      "depends_on": [],
-      "fork": null,
-      "branch": null,
-      "blocked_on": null,
-      "decision": null,
-      "offload": null,
-      "why_offload": null,
-      "id": "delta-s0-interleaved-filter-model",
-      "title": "Delta s0/s10: model the three-voice last-writer-wins filter interleave from the player bytes (s0 cfrm .13, cut .60, aud .91; s10 cfrm .13, cut .93)",
-      "source": "runs.jsonl delta-filter-loop-wire-build @ 7cd9f0a (opened)",
-      "model": "sonnet",
-      "effort": "high",
-      "mode": "subtask",
-      "lane": "parallel",
-      "touches": [
-        "rw:host:C:/t/delta-s0-filter-model",
-        "r:host:C:/Users/mit/claude/c64server/SIDM2/SID/Hubbard_Rob",
-        "r:build/fidelity.json",
-        "r:build/audio",
-        "r:presets.json",
-        "r:python/fidelity.py",
-        "r:python/tools/siddump-rt/siddump.exe",
-        "rw:python/h2g/goatwriter/filters.py",
-        "rw:python/h2g/detect.py",
-        "rw:python/tests/test_delta_s0_filter.py",
-        "rw:python/h2g/goatwriter/build.py",
-        "r:host:C:/t/delta-filter-loop-wire-build"
-      ],
-      "verify": "Read C:/t/delta-filter-loop-wire-build/finding notes and the shipped filters.delta_record_model first. On a fresh worktree of HEAD (copy siddump.exe in; never write build/, presets.json or the main tree; fidelity.py --sound jobs serially): model the per-frame $D416 interleave of Delta subtune 0 (records 1-4/26-35, three voices, last writer wins) from the player bytes and check it against a siddump of the original frame by frame. Ends in exactly one of: (a) C:/t/delta-s0-filter-model/final.patch plus python/tests/test_delta_s0_filter.py where s0 cfrm/cut rise, no printed column falls on any Delta subtune (fidelity.py -t 180 --presets --sound --all-subtunes --baseline build/fidelity.json), the corpus byte-hash moves Delta alone, and the test fails short-circuited and passes restored; or (b) C:/t/delta-s0-filter-model/finding.md naming what a GoatTracker filter table cannot express, with numbers. Nothing adopted or committed.",
-      "why_model": "a single-song diagnosis against traces: Sonnet's job",
-      "why_effort": "a converter emitter derived from player data; the proof exists but the derivation and the table budget are the hidden failures",
-      "why_mode": "worktree diagnosis ending in a patch or finding",
-      "why_lane": "no other open task writes build.py, filters.py or detect.py"
-    }
-  ],
-  "closed_archive": "closed.jsonl",
-  "closed_count": 2084,
-  "closed": [
-    {
-      "id": "drum-held-variant-tick-clear-proteus-spellbound",
-      "closed_by": "measured:2026-12-06",
-      "reason": "(a) final.patch; adoption is adopt-drum-held-tick-clear-proteus-spellbound (requires-user). Follow-up arpeggio.ticked_nibble_arp_entries tick clear waits on that decision."
-    },
-    {
-      "id": "below-99-star-paws",
-      "closed_by": "measured:2026-12-06",
-      "reason": "(b) first_rows lifts 10 columns, auto-adopted by policy into land-b24"
-    },
-    {
-      "id": "below-99-nineteen",
-      "closed_by": "measured:2026-12-06",
-      "reason": "(b) hold 21% is firstwave $09 frame + slot grid + test-bit rests; nothing fixable"
-    },
-    {
-      "id": "below-99-delta-13",
-      "closed_by": "measured:2026-12-06",
-      "reason": "(b) 45-frame periodic filter; follow-up delta-free-running-filter-loop"
-    },
-    {
-      "id": "below-99-kentilla",
-      "closed_by": "measured:2026-12-06",
-      "reason": "partial final.patch; adoption adopt-kentilla-classic-depth-trim (requires-user); follow-up international-karate-classic-depth-trim"
-    },
-    {
-      "id": "below-99-delta-mix-e-load-loader",
-      "closed_by": "measured:2026-12-06",
-      "reason": "(b) needs an unroll-and-tie build; nothing opened"
-    },
-    {
-      "id": "delta-free-running-filter-loop",
-      "title": "Delta: derive the 45-frame free-running filter loop in the converter (hand-injected proof: Delta_13 cfrm .14 -> 1.00, cut .43 -> 1.00, aud .9485 -> .9585), then widen to subtunes 0, 9, 10",
-      "reason": "partial at 7cd9f0a: loop derived exactly (8997/8997) but build.py was outside touches; re-scoped as delta-filter-loop-wire-build"
-    },
-    {
-      "id": "international-karate-classic-depth-trim",
-      "title": "International_Karate: find a per-record CLASSIC_DEPTH_CMP_TRIM for its classic-vibrato records (cmp x0.8 on all records: bend 1.10 -> 1.04, travel 1.06 -> 1.01, depth 1.08 -> .93, cents 95 -> 96%, nothing printed falls)",
-      "reason": "partial at 7cd9f0a: derived trim on records 5/17 (patch C:/t/ik-classic-depth-trim/final.patch); $2B records refuse (printed depth 1.08 -> .87); adoption is adopt-ik-classic-depth-trim"
-    },
-    {
-      "id": "delta-filter-loop-wire-build",
-      "title": "Delta s12: wire the player-derived 45-frame filter loop through build.py (model == original on 8997/8997 frames; hand-injected proof cfrm .14 -> 1.00, cut .43 -> 1.00, aud .9485 -> .9585)",
-      "reason": "done at 7cd9f0a: patch C:/t/delta-filter-loop-wire-build/final.patch + init_reexport.patch, auto-adopted (land-b25)"
-    },
-    {
-      "id": "below-99-thrust",
-      "title": "Thrust: lowest column 2.56x bend; 10 columns below 99% (bend 2.56x, instr 45%, tiefr 64%, depth 0.71x, cents 73%, travel 0.77x); diagnose the worst one",
-      "reason": "done at 7cd9f0a: rise-only stair ties (patch C:/t/below-99-thrust/final.patch), auto-adopted (land-b25); intro vibrato trade opened as thrust-intro-vibrato-rshift-trade"
-    },
-    {
-      "id": "thundercats-rest-wave-silence-adoption",
-      "title": "Thundercats: adopt rest_wave_silence? (forced: ctrl .868 -> .983, hold .909 -> 1.000, holdn .955 -> 1.000, adsr .979 -> .988, aud flat; tie_ratio .986 -> .975 falls)",
-      "reason": "adopted by the user 2026-12-06; landing in land-b26 (v0.5.702)"
-    },
-    {
-      "id": "adopt-drum-held-tick-clear-proteus-spellbound",
-      "title": "Proteus/Spellbound: adopt the drum tick clear (final.patch ready; gate .909 -> .913 and .926 -> .934; Spellbound aud -.0004 unprinted, loud_ratio 1.008 -> .986)",
-      "reason": "declined by the user 2026-12-06 (decisions.jsonl); patch stays in scratch"
-    },
-    {
-      "id": "adopt-kentilla-classic-depth-trim",
-      "title": "Kentilla: adopt CLASSIC_DEPTH_CMP_TRIM on records 2 and 7 (heard instr 38% -> 76%, depth 1.24 -> .97, tie 1.15 -> .98) at the cost of bend .89 -> 1.18 and travel .982 -> .972",
-      "reason": "adopted by the user 2026-12-06; landing in land-b26 (v0.5.702)"
-    },
-    {
-      "id": "adopt-ik-classic-depth-trim",
-      "title": "International_Karate: adopt the derived CLASSIC_DEPTH_CMP_TRIM 5 on records 5 and 17 (bend 1.10 -> 1.05, travel 1.06 -> 1.00, vib .87 -> .88) at the cost of heard instr .854 -> .851",
-      "reason": "adopted by the user 2026-12-06; landing in land-b26 (v0.5.702)"
-    },
-    {
-      "id": "thrust-intro-vibrato-rshift-trade",
-      "title": "Thrust record $1C (intro vibrato): emit rshift 1 at -S3 -- bend 2.27x -> .89x, tiefr 64.3 -> 70.2%, aud +.0012, but cents 72.95 -> 71.69% and travel .81x -> 1.26x",
-      "reason": "declined by the user 2026-12-06 (decisions.jsonl)"
-    }
-  ]
+  {
+   "mcp": [],
+   "needs_main": false,
+   "needs_main_reason": null,
+   "depends_on": [],
+   "fork": null,
+   "branch": null,
+   "blocked_on": null,
+   "decision": null,
+   "offload": null,
+   "why_offload": null,
+   "id": "below-99-mozart",
+   "title": "Mozart: lowest column 49% tiefr; 12 columns below 99% (tiefr 49%, ctrl 67%, gate 68%, gatenf 68%, bend 0.75x, travel 1.28x); diagnose the worst one",
+   "source": "user 2026-12-05 below-99% sweep of build/listen/index.html at v0.5.698",
+   "model": "sonnet",
+   "effort": "high",
+   "mode": "subtask",
+   "lane": "parallel",
+   "touches": [
+    "rw:host:C:/t/below-99-mozart",
+    "r:host:C:/Users/mit/claude/c64server/SIDM2/SID/Hubbard_Rob",
+    "rw:python/tests/test_mozart_below_99.py",
+    "r:build/fidelity.json",
+    "r:build/audio",
+    "r:build/listen/index.html",
+    "r:presets.json",
+    "r:python/fidelity.py",
+    "r:python/h2g",
+    "r:python/tools/siddump-rt/siddump.exe",
+    "r:.claude/tasks/closed.jsonl",
+    "r:.claude/tasks/runs.jsonl",
+    "r:docs/LESSONS.md"
+   ],
+   "verify": "Before measuring, read every closed.jsonl and runs.jsonl record naming these songs or this column (grep the song names), and do not repeat an approach a record already refuted. On a fresh worktree of HEAD (copy python/tools/siddump-rt/siddump.exe in; never write build/, presets.json or the main tree; run fidelity.py --sound jobs serially). Measure Mozart with fidelity.py -t 180 --presets <scratch copy> --sound --all-subtunes, and trace its lowest column (tiefr) against the original frame by frame; say whether the same cause also explains its other columns below 99%. Ends in exactly one of: (a) C:/t/below-99-mozart/final.patch (the converter change plus python/tests/test_mozart_below_99.py, a new file) where fidelity.py -t 180 --presets <scratch copy of presets.json> --sound --baseline build/fidelity.json shows the targeted column rising on the named songs and no printed column falling beyond render noise on any moved file, the corpus byte-hash names every moved file, and the new test fails with the change short-circuited and passes restored; or (b) C:/t/below-99-mozart/finding.md naming the mechanism with frame numbers from both traces, whether it is a converter defect, a scorer artefact or a ceiling the format cannot express, and what bars a fix. Nothing adopted or committed.",
+   "why_model": "a single-song diagnosis against traces: Sonnet's job",
+   "why_effort": "a column this far down on one song is either a real defect or a harness artefact; telling them apart is the work",
+   "why_mode": "worktree diagnosis ending in a patch or finding",
+   "why_lane": "writes only its scratch dir and a new test file"
+  },
+  {
+   "mcp": [],
+   "needs_main": false,
+   "needs_main_reason": null,
+   "depends_on": [],
+   "fork": null,
+   "branch": null,
+   "blocked_on": "user: the clean bar refuses auto-adopt -- printed cents 96->95 and ring 1.42->1.56 fall; the finding explains both (newly scored init frame; voice 2 rest-park over-count pre-existing), but an explained fall still counts. Adopt, or leave it?",
+   "decision": null,
+   "offload": null,
+   "why_offload": null,
+   "id": "adopt-mega-apocalypse-gate-off-arm",
+   "title": "Mega_Apocalypse: adopt gate_off_firstwave_instruments 1..62 plus final.patch (wave 90->97, gate 81->99, hold 10->90) at printed cents 96->95 and ring 1.42->1.56?",
+   "source": "runs.jsonl below-99-mega-apocalypse @7a16cdd",
+   "model": "opus",
+   "effort": "low",
+   "mode": "requires-user",
+   "lane": "serial",
+   "touches": [
+    "r:host:C:/t/below-99-mega-apocalypse",
+    "rw:python/h2g/goatwriter/sfx_rest_click.py",
+    "rw:python/h2g/goatwriter/__init__.py",
+    "rw:python/tests/test_mega_apocalypse_below_99.py",
+    "rw:presets.json"
+   ],
+   "verify": "On adoption: apply final.patch, add gate_off_firstwave_instruments 1..62 to Mega_Apocalypse in presets.json; corpus hash moves Mega alone; tests pass; land via land.py.",
+   "why_model": "a single-song diagnosis against traces: Sonnet's job",
+   "why_effort": "a column this far down on one song is either a real defect or a harness artefact; telling them apart is the work",
+   "why_mode": "worktree diagnosis ending in a patch or finding",
+   "why_lane": "writes only its scratch dir and a new test file"
+  },
+  {
+   "mcp": [],
+   "needs_main": false,
+   "needs_main_reason": null,
+   "depends_on": [],
+   "fork": null,
+   "branch": null,
+   "blocked_on": "user: the clean bar refuses auto-adopt -- printed bend moves 1.44->1.55 (agent: head/tail reclassification, total travel identical) and cents 94->93. Adopt, or leave it?",
+   "decision": null,
+   "offload": null,
+   "why_offload": null,
+   "id": "adopt-pulse-phase-last-v8",
+   "title": "Last_V8 + Last_V8_C128_version: adopt pulse_phase (pphase .42->.96, poff 86->95, aud +.007/+.004) at printed bend 1.44->1.55 and cents 94->93?",
+   "source": "runs.jsonl below-99-last-v8 @7a16cdd",
+   "model": "opus",
+   "effort": "low",
+   "mode": "requires-user",
+   "lane": "serial",
+   "touches": [
+    "r:host:C:/t/below-99-last-v8",
+    "rw:presets.json",
+    "rw:python/tests/test_presets_below_99_last_v8.py"
+   ],
+   "verify": "On adoption: add pulse_phase true to both Last_V8 entries in presets.json plus a pin test; corpus hash moves the two files alone; run test_pulse_phase*, test_skydive*, test_pre_note_wave, test_named_firstwave, test_fidelity; land via land.py.",
+   "why_model": "a single-song diagnosis against traces: Sonnet's job",
+   "why_effort": "a column this far down on one song is either a real defect or a harness artefact; telling them apart is the work",
+   "why_mode": "worktree diagnosis ending in a patch or finding",
+   "why_lane": "writes only its scratch dir and a new test file"
+  }
+ ],
+ "closed_archive": "closed.jsonl",
+ "closed_count": 2084,
+ "closed": [
+  {
+   "id": "drum-held-variant-tick-clear-proteus-spellbound",
+   "closed_by": "measured:2026-12-06",
+   "reason": "(a) final.patch; adoption is adopt-drum-held-tick-clear-proteus-spellbound (requires-user). Follow-up arpeggio.ticked_nibble_arp_entries tick clear waits on that decision."
+  },
+  {
+   "id": "below-99-star-paws",
+   "closed_by": "measured:2026-12-06",
+   "reason": "(b) first_rows lifts 10 columns, auto-adopted by policy into land-b24"
+  },
+  {
+   "id": "below-99-nineteen",
+   "closed_by": "measured:2026-12-06",
+   "reason": "(b) hold 21% is firstwave $09 frame + slot grid + test-bit rests; nothing fixable"
+  },
+  {
+   "id": "below-99-delta-13",
+   "closed_by": "measured:2026-12-06",
+   "reason": "(b) 45-frame periodic filter; follow-up delta-free-running-filter-loop"
+  },
+  {
+   "id": "below-99-kentilla",
+   "closed_by": "measured:2026-12-06",
+   "reason": "partial final.patch; adoption adopt-kentilla-classic-depth-trim (requires-user); follow-up international-karate-classic-depth-trim"
+  },
+  {
+   "id": "below-99-delta-mix-e-load-loader",
+   "closed_by": "measured:2026-12-06",
+   "reason": "(b) needs an unroll-and-tie build; nothing opened"
+  },
+  {
+   "id": "delta-free-running-filter-loop",
+   "title": "Delta: derive the 45-frame free-running filter loop in the converter (hand-injected proof: Delta_13 cfrm .14 -> 1.00, cut .43 -> 1.00, aud .9485 -> .9585), then widen to subtunes 0, 9, 10",
+   "reason": "partial at 7cd9f0a: loop derived exactly (8997/8997) but build.py was outside touches; re-scoped as delta-filter-loop-wire-build"
+  },
+  {
+   "id": "international-karate-classic-depth-trim",
+   "title": "International_Karate: find a per-record CLASSIC_DEPTH_CMP_TRIM for its classic-vibrato records (cmp x0.8 on all records: bend 1.10 -> 1.04, travel 1.06 -> 1.01, depth 1.08 -> .93, cents 95 -> 96%, nothing printed falls)",
+   "reason": "partial at 7cd9f0a: derived trim on records 5/17 (patch C:/t/ik-classic-depth-trim/final.patch); $2B records refuse (printed depth 1.08 -> .87); adoption is adopt-ik-classic-depth-trim"
+  },
+  {
+   "id": "delta-filter-loop-wire-build",
+   "title": "Delta s12: wire the player-derived 45-frame filter loop through build.py (model == original on 8997/8997 frames; hand-injected proof cfrm .14 -> 1.00, cut .43 -> 1.00, aud .9485 -> .9585)",
+   "reason": "done at 7cd9f0a: patch C:/t/delta-filter-loop-wire-build/final.patch + init_reexport.patch, auto-adopted (land-b25)"
+  },
+  {
+   "id": "below-99-thrust",
+   "title": "Thrust: lowest column 2.56x bend; 10 columns below 99% (bend 2.56x, instr 45%, tiefr 64%, depth 0.71x, cents 73%, travel 0.77x); diagnose the worst one",
+   "reason": "done at 7cd9f0a: rise-only stair ties (patch C:/t/below-99-thrust/final.patch), auto-adopted (land-b25); intro vibrato trade opened as thrust-intro-vibrato-rshift-trade"
+  },
+  {
+   "id": "thundercats-rest-wave-silence-adoption",
+   "title": "Thundercats: adopt rest_wave_silence? (forced: ctrl .868 -> .983, hold .909 -> 1.000, holdn .955 -> 1.000, adsr .979 -> .988, aud flat; tie_ratio .986 -> .975 falls)",
+   "reason": "adopted by the user 2026-12-06; landing in land-b26 (v0.5.702)"
+  },
+  {
+   "id": "adopt-drum-held-tick-clear-proteus-spellbound",
+   "title": "Proteus/Spellbound: adopt the drum tick clear (final.patch ready; gate .909 -> .913 and .926 -> .934; Spellbound aud -.0004 unprinted, loud_ratio 1.008 -> .986)",
+   "reason": "declined by the user 2026-12-06 (decisions.jsonl); patch stays in scratch"
+  },
+  {
+   "id": "adopt-kentilla-classic-depth-trim",
+   "title": "Kentilla: adopt CLASSIC_DEPTH_CMP_TRIM on records 2 and 7 (heard instr 38% -> 76%, depth 1.24 -> .97, tie 1.15 -> .98) at the cost of bend .89 -> 1.18 and travel .982 -> .972",
+   "reason": "adopted by the user 2026-12-06; landing in land-b26 (v0.5.702)"
+  },
+  {
+   "id": "adopt-ik-classic-depth-trim",
+   "title": "International_Karate: adopt the derived CLASSIC_DEPTH_CMP_TRIM 5 on records 5 and 17 (bend 1.10 -> 1.05, travel 1.06 -> 1.00, vib .87 -> .88) at the cost of heard instr .854 -> .851",
+   "reason": "adopted by the user 2026-12-06; landing in land-b26 (v0.5.702)"
+  },
+  {
+   "id": "thrust-intro-vibrato-rshift-trade",
+   "title": "Thrust record $1C (intro vibrato): emit rshift 1 at -S3 -- bend 2.27x -> .89x, tiefr 64.3 -> 70.2%, aud +.0012, but cents 72.95 -> 71.69% and travel .81x -> 1.26x",
+   "reason": "declined by the user 2026-12-06 (decisions.jsonl)"
+  },
+  {
+   "id": "delta-s0-interleaved-filter-model",
+   "title": "Delta s0/s10: model the three-voice last-writer-wins filter interleave from the player bytes (s0 cfrm .13, cut .60, aud .91; s10 cfrm .13, cut .93)",
+   "reason": "runs.jsonl @7a16cdd partial: blocked by the 64-row FTBL; no zero-fall path"
+  },
+  {
+   "id": "below-99-mega-apocalypse",
+   "title": "Mega_Apocalypse: onset-loss patch ready (C:/t/below-99-mega-apocalypse/final.patch) but the gate_off arm still falls cents .9612 -> .9546 and ring 1.42 -> 1.56; find the cents/ring cause or close as a trade",
+   "reason": "runs.jsonl @7a16cdd done: closed as a trade; adoption opened as adopt-mega-apocalypse-gate-off-arm"
+  },
+  {
+   "id": "below-99-pygmies-revenge",
+   "title": "Pygmies_Revenge: lowest column 41% tiefr; 7 columns below 99% (tiefr 41%, bend 0.75x, depth 0.80x, cents 89%, instr 93%, travel 0.96x); diagnose the worst one",
+   "reason": "runs.jsonl @7a16cdd done (b): (b) task figures stale (pre-v0.5.699): re-taken tiefr 60%, bend .80, depth .80, cents 94.75, aud .951. 43% of tie misses are silent-intro ties (scorer blindness"
+  },
+  {
+   "id": "below-99-last-v8",
+   "title": "Last_V8: lowest column 0.42x pphase; 9 columns below 99% (pphase 0.42x, bend 1.44x, tiefr 80%, pspan 0.85x, poff 86%, gate 90%); diagnose the worst one (Last_V8_C128_version reads the same, pphase 0.42x: one tune, judge both)",
+   "reason": "runs.jsonl @7a16cdd done (b): (b) pphase .42 is the free-running pulse accumulator vs our per-attack reload; forcing pulse_phase: pphase .42->.96 on both Last_V8 files, poff 86->95, aud +.00"
+  },
+  {
+   "id": "below-99-knucklebusters-3",
+   "title": "Knucklebusters_3: lowest column 43% holdnf; 14 columns below 99% (holdnf 43%, depth 0.54x, bend 0.60x, travel 0.60x, otime 75%, cfrm 77%); diagnose the worst one",
+   "reason": "runs.jsonl @7a16cdd done: (b) holdnf .43 is a mode-reduction scorer artefact (held lengths within 1 frame, holdn 1.000 over 478 notes); otime/gate/tiefr jitter is the even-spread regrid "
+  },
+  {
+   "id": "below-99-gerry-the-germ",
+   "title": "Gerry_the_Germ: lowest column 0.44x bend; 10 columns below 99% (bend 0.44x, depth 0.54x, gate 86%, tiefr 86%, wave 90%, ctrl 91%); diagnose the worst one",
+   "reason": "runs.jsonl @7a16cdd done: drum_long at -S1 may replace a next-row `4 00` vibrato damp and sizes its chain on the record's own row: Geoff_Capes (ships drum_long) declined rows 16->1, aud "
+  }
+ ]
 }

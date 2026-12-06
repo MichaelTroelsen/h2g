@@ -3670,6 +3670,18 @@ frames 2051-2053 then read `3329 / 3229 / 3129`, the original's values. It is
 calibrated at `-S2` and above only: the one-call hold is a whole frame at
 `-S1`, where Crazy_Comets lost 12 noise frames to a head entered early.
 
+At `-S1` it is planned only where the record carries its own program
+(Geoff_Capes_Strongman_Challenge, rows of 3 calls; `tests/test_drum_long_s1.py`).
+Since v0.5.703 the head there may replace a next-row `4 00` (`CMD_VIBRATO 0`,
+the vibrato damp; the record has no vibrato of its own), and the chain is sized
+on the RECORD's own row (`_record_row_calls`) rather than the file's shortest.
+Geoff's declined rows fell 16 -> 1 (`--sound` aud .9263 -> .9294, subtune 2
+bend .57 -> .71, gate .10 -> .66, nothing printed falling; measured at
+7a16cdd, historical). Forced on Gerry_the_Germ (not shipped) it gives
+subtune 6's voice 1 the original's `-$0100` falls (bend .44 -> 1.13, the
+overshoot being voice 0's `$68` wobble) while subtune 0 slips (bend 1.59 ->
+1.94); `tests/test_gerry_the_germ_below_99.py`.
+
 **Per song, off by default.** Measured at 1ee1557 (`-t 180 --presets --sound`,
 historical): Monty_on_the_Run bend .88 -> 1.09 (an overshoot, see
 `--wobble-copy-depth`), slides 5958 -> 6312, travel .55 -> .69, tie .92 ->
