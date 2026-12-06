@@ -2072,3 +2072,13 @@
 {"id":"aud-ceiling-for-a-register-perfect-conversion","closed_by":"measured:2026-12-03","reason":"ceiling .945 +-.011 (34 register-agreeing non-held rows); replay bound .976-.985; aud >= .99 not reachable by register agreement; no follow-up opened"}
 {"id":"vibrato-phase-census-unphased-files","closed_by":"measured:2026-12-03","reason":"partial but conclusive: forcing vibrato_phase moves bytes on 0 of 48 unphased bend/travel-gap files (controls ACE_II, Pandora move); the unfinished A/B could only confirm identical bytes"}
 {"id":"dragons-lair-tempo-6-subtunes-run-8-frames-per-9","closed_by":"measured:2026-12-05","reason":"(b) finding.md: original rows 2,2,2,3 frames (9/4) vs ours int(27/4)=6 calls at -S3; no tempo.py/patterns.py arm reaches ~0 drift without printed falls (rounding 9, regrid 13); Dragons hard-restart preset stays refused; no follow-up opened"}
+{"id":"below-99-filter-corpus-mechanism","closed_by":"measured:2026-12-05","reason":"(b) finding, see runs.jsonl"}
+{"id":"below-99-gate-corpus-mechanism","closed_by":"measured:2026-12-05","reason":"(b) finding, see runs.jsonl"}
+{"id":"below-99-instrument-corpus-mechanism","closed_by":"measured:2026-12-05","reason":"(b) finding, see runs.jsonl"}
+{"id":"below-99-pitch-gesture-corpus-mechanism","closed_by":"measured:2026-12-05","reason":"(b) finding, see runs.jsonl"}
+{"id":"below-99-pulse-corpus-mechanism","closed_by":"measured:2026-12-05","reason":"(b) finding, see runs.jsonl"}
+{"id":"adopt-pulse-phase-game-killer-flash-gordon-pacific-phantoms","closed_by":"measured:2026-12-06","reason":"see runs.jsonl"}
+{"id":"below-99-hold-corpus-mechanism","closed_by":"measured:2026-12-06","reason":"see runs.jsonl"}
+{"id":"below-99-wave-onset-corpus-mechanism","closed_by":"measured:2026-12-06","reason":"see runs.jsonl"}
+{"id":"gate-tick-clear-without-wavetable-entry","closed_by":"measured:2026-12-06","reason":"see runs.jsonl"}
+{"id":"pygmies-revenge-vibrato-clock-read-for-vibrato-phase","closed_by":"measured:2026-12-06","reason":"see runs.jsonl"}

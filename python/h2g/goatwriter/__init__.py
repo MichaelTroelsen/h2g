@@ -475,6 +475,7 @@ from .call_phase import (best_startup, default_startup_calls, entry_gate,
                          SUBTUNE_DISPATCH, subtune_zero_entry,
                          zp_speed_first_fetch, first_row_deltas,
                          jmp_gate_cells, _FIRST_ROW_FETCHES,
+                         primed_gate_byte, PRIMED_GATE_BYTE,
                          _JMP_GATE_FETCH_FAR_WINDOW, _JMP_GATE_PRESCALER,
                          _fetch_names_the_cells,
                          _prescaled_new_song_test)  # noqa: F401

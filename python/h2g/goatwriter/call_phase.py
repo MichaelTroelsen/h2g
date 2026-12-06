@@ -573,6 +573,39 @@ def default_onset_position(multiplier: int) -> int:
              + ONSET_CALL) % max(1, multiplier))
 
 
+# Whether `startup_phase` reads a JMP-form gate's cell from the init run when
+# the file's own byte is not the cell's start (`primed_gate_byte`). A seam a
+# test turns off to measure the song without it.
+PRIMED_GATE_BYTE = True
+
+
+def primed_gate_byte(sid: SidFile, subtune: int) -> Optional[int]:
+    """The `jmp_gate` outer cell's byte as the init leaves it for `subtune`
+    (a PSID subtune, 0-based), or None.
+
+    `nibble_gate_byte` reads the cell out of the image only where the gate's
+    reload `STA` is the one store to it. A player whose init PRIMES the cell
+    (`arpeggio._init_primes_outer`: `LDA table,X / STA gate-immediate / STA
+    cell`, Dragons_Lair_Part_II `$CC25`) has a second store, so the image byte
+    is the wrong subtune's and `nibble_gate_byte` declines -- and with it the
+    startup phase, which then sat on the default call phase (Dragons_Lair_Part_II
+    reads 1 attack in 3 a frame late on every voice, onset_timing .666). The
+    init run (`arpeggio._init_cells`) reads the byte the player starts the
+    subtune's clock from. A cell the run cannot read is declined, as the init
+    interpreter declines anything it did not execute.
+    """
+    cells = jmp_gate_cells(sid)
+    if cells is None:
+        return None
+    ran = _gw_arpeggio._init_cells(sid, subtune)
+    if ran is None:
+        return None
+    try:
+        return ran[1](cells[0])
+    except LookupError:
+        return None
+
+
 def startup_phase(sid: SidFile, det: Detection, multiplier: int,
                   tempos: Sequence[int],
                   onset_rows: Optional[Callable[[int, int], Optional[AbstractSet[int]]]]
@@ -614,6 +647,8 @@ def startup_phase(sid: SidFile, det: Detection, multiplier: int,
     if not reload or not (jmp or zp or entry_gate(sid)):
         return None
     gate_byte = 0 if zp else _gw_arpeggio.nibble_gate_byte(sid)
+    if gate_byte is None and jmp and PRIMED_GATE_BYTE:
+        gate_byte = primed_gate_byte(sid, max(0, sid.start_song - 1))
     first = _gw_arpeggio.fixed_arp_first_fetch(sid, det)
     if first is None and zp:
         first = zp_speed_first_fetch(sid, det)

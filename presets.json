@@ -1299,7 +1299,8 @@
       "multiplier": 9,
       "max_hard_restart": true,
       "drum_gate_off": true,
-      "rest_late_keyoff": true
+      "rest_late_keyoff": true,
+      "pulse_phase": true
     },
     "Geoff_Capes_Strongman_Challenge.sid": {
       "max_rows": 128,
@@ -2944,7 +2945,8 @@
       "arpeggio": true,
       "arpeggio_default": true,
       "prev_class_firstwave": true,
-      "row_hard_restart": true
+      "row_hard_restart": true,
+      "pulse_phase": true
     },
     "Pandora.sid": {
       "max_rows": 128,
@@ -3106,7 +3108,8 @@
         62
       ],
       "pre_note_wave": true,
-      "prev_class_firstwave": true
+      "prev_class_firstwave": true,
+      "pulse_phase": true
     },
     "Powerplay_Hockey_USA_vs_USSR.sid": {
       "max_rows": 94,
@@ -3155,7 +3158,8 @@
       "master_volume": true,
       "pre_note_wave": true,
       "prev_class_firstwave": true,
-      "row_hard_restart": true
+      "row_hard_restart": true,
+      "vibrato_phase": true
     },
     "Radio_ACE.sid": {
       "max_rows": 94,

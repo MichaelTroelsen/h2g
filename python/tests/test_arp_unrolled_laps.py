@@ -184,8 +184,10 @@ def test_game_killers_voice_two_alternates_two_spellings():
     rows_a = [s.patterns[a][i] for i in range(1, len(s.patterns[a]) - 3, 4)]
     rows_b = [s.patterns[b][i] for i in range(1, len(s.patterns[b]) - 3, 4)]
     assert a != b and rows_a != rows_b
-    # The other voices' orderlists are as long as they were.
-    assert [len(t) for t in s.tracks[:2]] == [61, 100]
+    # The other voices' orderlists are as long as they were: [61, 100] before
+    # pulse_phase was adopted on Game_Killer (v0.5.699), whose pulse-phase
+    # patterns lengthen voices 0 and 1 -- found by running it, not derived.
+    assert [len(t) for t in s.tracks[:2]] == [83, 104]
 
 
 @needs_corpus

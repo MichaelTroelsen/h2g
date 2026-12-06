@@ -225,7 +225,37 @@ Two things follow from the call being the program's:
 
 Not recovered: a tied note's slide and vibrato cannot both run on one call at
 -S1, so the original's vibrato under a slide stays unsounded.
+
+**The digi dialect** (`DIGI_VERIFIED`: Pygmies_Revenge, -S1). The update at
+`$1247` is the classic all-absolute one and its age gate `$12C4 LDA $1694,X /
+CMP #4 / BCC` is `FIRST_ACTIVE`'s (the swing first shows on frame 4 after a
+fetch in siddump of the original), but four things kept `note_phases` empty:
+
+* `track_voices` is 4, the sample channel, though `$166F` is 2 and the update
+  runs for three voices (`_counter_cells`);
+* the clock's cells are read off an init that runs `SEI`, `LDA $DD0D` (the
+  interrupt acknowledge) and `CLI`, which `arpeggio._init_cells` declines
+  (`_init_run` runs it on a copy with those no-ops, only before an `LDA
+  #imm`): outer 0, inner 0, three working calls a row, the outer gate's skip
+  3 patched into the `LDA #skip` operand at `$107A`;
+* a voice's first event may select instrument 0 (`$80 00`), which the blob
+  cannot say: voice 1 of Pygmies_Revenge holds record 0 (no vibrato byte) from
+  its first fetch, where the new-song call left it on record 15 (byte `$22`),
+  so a model that kept record 15 stepped the counter 16 times the player did
+  not and every later note of the voice was a phase out;
+* `$83 b d` gives the event vibrato byte `b` after `d + 1` frames of the
+  `$1684,X` countdown (`$1681,X` is zeroed at every fetch, read before the
+  record's byte); the blob carries neither, and such a note is left to its
+  record's own vibrato. Its steps are still walked.
+
+`_digi_rows` reads the original's events (`$80` instrument, `$82`/`$83`
+two-operand commands, `$C0`+ duration, `$81` end) along the orderlist's first
+lap and `note_phases` takes each row's record and override from them, after
+checking that the fetch rows agree with the blob's. With these the model's
+counter and direction equal the traced cells on every frame of the lap (14848
+frames on each of the three voices; v0.5.698, historical).
 """
+import dataclasses
 import re
 from fractions import Fraction
 from typing import Callable, Dict, List, Optional, Tuple
@@ -247,7 +277,8 @@ from .goatwriter.constants import (CMD_SETWAVEPTR, CMD_TONEPORTA, CMD_VIBRATO,
 from .instrument_drop import _RECORD_LEN, _layout
 from .patterns import (GT_COMMAND_FLOOR, GT_ORDER_RESTART, MAX_PATTERNS,
                        pattern_references)
-from .sidfile import HLEN, SidFile
+from .sidfile import HLEN, SidFile, _OPLEN
+from .tracks import _voice_addr
 from .vibrato_hold import (_NAME_AT, _PLAIN_WAVE_LAST, _STBL_AT, _VIBDELAY_AT,
                            _WAVE_AT, _WAVECMD_VIBRATO, _Unsupported,
                            _held_rows, _program, _read_tables,
@@ -350,6 +381,147 @@ _SYM_NULL, _SYM_STEP, _SYM_UP, _SYM_DOWN = 0x1F4, 0x1F5, 0x1F1, 0x1F2
 
 # --- the original's row clock ----------------------------------------------
 
+# The digi dialect's update runs for the three SID voices only (Pygmies_Revenge
+# `$166F` = 2 voices-1: its loops are `LDX $166F ... DEX / BPL`, the vibrato
+# cells `$1003/$1006/$1009 + X` are three bytes each, and the fourth, sampled,
+# voice has its own code at `$14CC`), so `track_voices` 4 is no bar to reading
+# the same all-absolute update `unison_vibrato.counter_cells` reads.
+#
+# `READ_DIGI` False restores the old reading (no digi file is read), and
+# `DIGI_VERIFIED` names, by PSID title, the files the counter model has been
+# read against a trace of the original on: Pygmies_Revenge's, frame for frame
+# on all three voices over the first lap (14848 frames each, siddump `-t300`
+# `-w` the counter and direction cells, `calls=1`, v0.5.698; historical,
+# C:/t/pygmies-revenge-vibrato-clock-read-for-vibrato-phase). The same model
+# also reads After_8, Off_the_Cuff and Mr_Meaner on every frame of 120 s but
+# Rock_Tells_the_Tale's voices 0 and 2 from frame ~435 on, and those four are
+# on hold (`hold.py`), so they stay unread rather than keyed on a hope.
+READ_DIGI = True
+DIGI_VERIFIED = frozenset({"Pygmies Revenge"})
+_DIGI_DIALECT = "digi"
+_DIGI_VOICES = 4
+_DIGI_END, _DIGI_DURATION, _DIGI_SET_INSTRUMENT = 0x81, 0xC0, 0x80
+_DIGI_SLIDE, _DIGI_VIBRATO = 0x82, 0x83
+_NOP, _SEI, _CLI = 0xEA, 0x78, 0x58
+_LDA_IMM = 0xA9
+
+
+def _digi_read(sid: SidFile, det: Detection) -> bool:
+    """Whether `sid` is a digi-dialect file whose update the pass reads."""
+    return (READ_DIGI and det.pattern_dialect == _DIGI_DIALECT
+            and det.track_voices == _DIGI_VOICES
+            and sid.name in DIGI_VERIFIED)
+
+
+def _counter_cells(sid: SidFile, det: Detection) -> Optional[Tuple[int, int]]:
+    """`unison_vibrato.counter_cells`, also for the digi dialect's four-voice
+    player, whose vibrato update is the three-voice one (`_digi_read`)."""
+    if _digi_read(sid, det):
+        det = dataclasses.replace(det, track_voices=3)
+    return _uv.counter_cells(sid, det)
+
+
+def _init_run(sid: SidFile, subtune: int):
+    """`arpeggio._init_cells`, and where that declines, the same run on a copy
+    of the image whose interrupt-mask instructions (`SEI`, `CLI`: no cell, no
+    register) are `NOP`s and whose CIA register read (`LDA $DCxx/$DDxx`, the
+    interrupt acknowledge) sits right before an `LDA #imm`, which overwrites
+    what it read. Nothing the init stores depends on either, and a run that
+    needs anything else still returns None, so a cell is never read off a run
+    that did not happen. Pygmies_Revenge's init `$2829`: `SEI ... LDA $DD0D /
+    LDA #$40 / STA $1671 / CLI / RTS`."""
+    ran = _arp._init_cells(sid, subtune)
+    if ran is not None or not (READ_DIGI and sid.name in DIGI_VERIFIED):
+        return ran
+    data = bytearray(sid.data)
+    pc, seen = sid.init_addr, set()
+    while pc not in seen:
+        seen.add(pc)
+        off = sid.to_offset(pc)
+        if not 0 <= off < len(data) - 2:
+            return None
+        op = data[off]
+        n = int(_OPLEN[op])
+        if n == 0:
+            return None
+        if op in (_SEI, _CLI):
+            data[off] = _NOP
+        elif (op == 0xAD and data[off + 2] in (0xDC, 0xDD)
+              and off + 3 < len(data) and data[off + 3] == _LDA_IMM):
+            data[off:off + 3] = bytes([_LDA_IMM, 0, _NOP])
+        if op == 0x60:
+            break
+        pc = (data[off + 1] | data[off + 2] << 8) if op == 0x4C else pc + n
+    if bytes(data) == bytes(sid.data):
+        return None
+    return _arp._init_cells(dataclasses.replace(sid, data=bytes(data)), subtune)
+
+
+def _digi_rows(sid: SidFile, det: Detection, voice: int
+               ) -> Optional[List[dict]]:
+    """One dict per row of the original's first lap on `voice` of subtune 0,
+    for the digi dialect (`patterns._build_raw_pattern_digi`'s grammar):
+    `first` (the row starts an event, the player's fetch), `inst` (the
+    record `$80 nn` selects on that fetch, else None) and `vib` (`$83 b d`'s
+    `(b, d)` on that fetch, else None). An event of wait `w` is `w + 1` rows.
+
+    The lap ends at the orderlist's `$FF` (restart) or `$FE`; `$80`+ bytes in
+    between are transpositions. None where a byte the player would spin on is
+    met or a pointer leaves the file. Pygmies_Revenge `$1104`-`$1156`: the
+    `$80` handler stores `$165A,X`, the `$83` handler `$1681,X` / `$1684,X`,
+    and the fetch zeroes both at `$10F9` before reading them, so an override
+    lasts one event."""
+    data = sid.data
+    if not _digi_read(sid, det) or det.table_stride != 2:
+        return None
+    off = _voice_addr(sid, det, 0, voice)
+    if off is None:
+        return None
+    rows: List[dict] = []
+    for _ in range(4096):
+        if off >= len(data):
+            return None
+        b = data[off]
+        off += 1
+        if b in (0xFF, 0xFE):
+            return rows
+        if b >= 0x80:
+            continue
+        lo_i, hi_i = det.pattern_lo + 2 * b, det.pattern_hi + 2 * b
+        if max(lo_i, hi_i) >= len(data):
+            return None
+        addr = sid.to_offset(data[hi_i] << 8 | data[lo_i])
+        wait, inst, vib = 0, None, None
+        while True:
+            if addr <= 1 or addr + 2 >= len(data):
+                return None
+            c = data[addr]
+            if c == _DIGI_END:
+                break
+            if c >= _DIGI_DURATION:
+                wait = c & 0x1F
+                addr += 1
+            elif c == _DIGI_SET_INSTRUMENT:
+                inst = data[addr + 1]
+                addr += 2
+            elif c in (_DIGI_SLIDE, _DIGI_VIBRATO):
+                if c == _DIGI_VIBRATO:
+                    vib = (data[addr + 1], data[addr + 2])
+                addr += 3
+            elif c >= 0x80:
+                return None
+            else:
+                for j in range(wait + 1):
+                    rows.append(dict(first=j == 0,
+                                     inst=inst if j == 0 else None,
+                                     vib=vib if j == 0 else None))
+                inst, vib = None, None
+                addr += 1
+                if data[addr] == _DIGI_END:
+                    break
+    return None
+
+
 def _clock_cells(sid: SidFile, subtune: int):
     """`(outer value, inner value, frames, skip)` at the first play call, or
     None. The two gates `DEC outer / BPL / LDA #skip / STA outer / JMP` and
@@ -374,7 +546,7 @@ def _clock_cells(sid: SidFile, subtune: int):
     fetch = bytes([0xAD, inner[0], inner[1], 0xCD, speed[0], speed[1], 0xD0])
     if data.find(fetch, at, at + 16) < 0:
         return None
-    ran = _arp._init_cells(sid, subtune)
+    ran = _init_run(sid, subtune)
     if ran is None:
         return None
     _w, read = ran
@@ -643,7 +815,7 @@ def start_state(sid: SidFile, cells_at: Tuple[int, int], init_sub: int
     `(20, 8)` off the header, the player starts all three at `(0, 0)`, and the
     model fell out of phase on 83 of its 164 notes."""
     d = sid.data
-    ran = _arp._init_cells(sid, init_sub)
+    ran = _init_run(sid, init_sub)
     writes = ran[0] if ran is not None else {}
     out = []
     for v in range(3):
@@ -675,7 +847,7 @@ def note_phases(blob: bytes, sid: SidFile, det: Detection,
     a pitch command: a wavetable command row takes the whole play call, so at
     -S1 a program that steps every call starves a pattern slide (Trans-Atlantic
     voice 0's `$0879` notes slide on their rest rows)."""
-    cells_at = _uv.counter_cells(sid, det)
+    cells_at = _counter_cells(sid, det)
     speeds = _gw_tempo.find_song_speeds(sid, det)
     read = read_subtune(blob, sid)
     init_sub, sub = read if read is not None else (0, None)
@@ -735,6 +907,28 @@ def note_phases(blob: bytes, sid: SidFile, det: Detection,
                                  (3 * sub + v, i, play, r), n))
         if not lane:
             continue
+        # The original's own events (`_digi_rows`) say what the converted rows
+        # cannot: an explicit instrument 0 (no vibrato byte) and the `$83`
+        # vibrato-with-delay, which has no row of its own in the blob.
+        rowbyte = [e[2] for e in lane]
+        rowovr: List[Optional[Tuple[int, int]]] = [None] * len(lane)
+        rowstart = [True] * len(lane)
+        if _digi_read(sid, det):
+            ann = _digi_rows(sid, det, v)
+            if (ann is None or len(lane) < len(ann)
+                    or any(a["first"] != e[0] for a, e in zip(ann, lane))):
+                return []               # the original's rows are not read
+            lane = lane[:len(ann)]
+            rec, ovr = first, None
+            for idx, a in enumerate(ann):
+                if a["first"]:
+                    ovr = a["vib"]
+                    if a["inst"] is not None:
+                        rec = a["inst"]
+                rowbyte[idx] = _record_byte(sid, det, rec)
+                rowovr[idx] = ovr
+                rowstart[idx] = a["first"]
+            rowbyte = rowbyte[:len(ann)]
         frames = row_frames(clock, len(lane), patched)
         state = start[v]
         after: Dict[int, tuple] = {}
@@ -745,16 +939,27 @@ def note_phases(blob: bytes, sid: SidFile, det: Detection,
                 bound = (b & VIBRATO_BOUND_MASK) >> VIBRATO_BOUND_SHIFT
                 state = _uv.step(state[0], state[1], bound)
         notes = []
-        for idx, (fetch, cur_, byte, c, place, nbyte) in enumerate(lane):
+        ev_f0 = 0
+        for idx, (fetch, cur_, _b, c, place, nbyte) in enumerate(lane):
             f0, f1 = frames[idx], frames[idx + 1]
+            byte, ovr = rowbyte[idx], rowovr[idx]
+            if rowstart[idx]:
+                ev_f0 = f0
             for f in range(f0, f1):
-                if (fetch and f == f0) or not byte:
+                fb = byte
+                if ovr and ovr[0]:
+                    # `$83 b d`: `b` is the vibrato byte from the update after
+                    # `d + 1` frames of the `$1684,X` countdown, the record's
+                    # own is not read (`_digi_rows`).
+                    fb = ovr[0] if ovr[1] >= 0x80 or f - ev_f0 > ovr[1] + 1 else 0
+                if (fetch and f == f0) or not fb:
                     after[f] = state
                     continue
-                bound = (byte & VIBRATO_BOUND_MASK) >> VIBRATO_BOUND_SHIFT
+                bound = (fb & VIBRATO_BOUND_MASK) >> VIBRATO_BOUND_SHIFT
                 state = _uv.step(state[0], state[1], bound)
                 after[f] = state
-            if (fetch and byte and c not in _PITCH_COMMANDS and cur_
+            if (fetch and byte and not (ovr and ovr[0])
+                    and c not in _PITCH_COMMANDS and cur_
                     and GT_FIRST_NOTE <= nbyte <= GT_LAST_NOTE):
                 notes.append((idx, cur_, byte, place, f0))
         fetch_rows = [i for i, e in enumerate(lane) if e[0]]

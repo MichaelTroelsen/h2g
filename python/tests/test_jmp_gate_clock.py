@@ -54,7 +54,8 @@ needs_gt2reloc = pytest.mark.skipif(
 # are test_startup_call_phase's.
 JMP_ALL_ROWS = {
     "ACE_II.sid": 17, "Chain_Reaction.sid": 17, "Deep_Strike.sid": 16,
-    "Delta.sid": 11, "Food_Feud.sid": 17, "Go_Go_Dash.sid": 23,
+    "Delta.sid": 11, "Dragons_Lair_Part_II.sid": 17, "Food_Feud.sid": 17,
+    "Go_Go_Dash.sid": 23,
     "Kings_of_the_Beach_intro.sid": 28, "Lion_Heart.sid": 17,
     "Mr_Meaner.sid": 28, "Off_the_Cuff.sid": 29, "Rock_Tells_the_Tale.sid": 35,
     "Saboteur_II.sid": 16, "Thanatos.sid": 22, "Thundercats.sid": 17,

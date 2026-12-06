@@ -128,6 +128,10 @@ def _opts(name, forced):
     # consumer, pinned by tests/test_pre_note_wave.py, not a disturbance of
     # a file that read correctly. The A/B here is about every other byte.
     opts["pre_note_wave"] = False
+    # vibrato_phase's digi reading (v0.5.699) reads the same start instrument
+    # (det.initial_instruments, vibrato_phase._start_record) -- a second
+    # consumer, not a disturbance: with it off the A/B is byte-identical.
+    opts["vibrato_phase"] = False
     if forced:
         opts["initial_instrument"] = True
     return opts

@@ -234,7 +234,9 @@ def test_no_shipped_preset_carries_both_flags():
     _, doc = _corpus_and_presets()
     both = [n for n, o in doc["songs"].items()
             if o.get("pulse_phase") and o.get("no_test_restart")]
-    assert both == [_NAME]
+    # Pacific_Coast joined at v0.5.699 (pulse_phase, below-99 round 16); it
+    # ships aligned_firstwave, the cover the next line requires.
+    assert both == sorted([_NAME, "Pacific_Coast.sid"])
     assert all(doc["songs"][n].get("aligned_firstwave") for n in both)
     assert doc["songs"][_NAME].get("no_test_restart") is True
     assert doc["songs"][_NAME].get("pulse_phase") is True
