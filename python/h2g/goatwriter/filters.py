@@ -15,7 +15,7 @@ from .constants import (CMD_SETFILTERCTRL, CMD_SETFILTERCUTOFF,
                         ILV_FILTER_ROUTING, ILV_ROUTE_NOTHING,
                         PACKED_PATTERN_LIMIT, WAVE_JUMP, WAVE_MAX_DELAY,
                         WAVE_NOISE_GATEOFF, WAVE_NOTE_KEEP)
-from ..detect import FILTER_SHAPE
+from ..detect import FILTER_SHAPE, _stores_to
 from ..search import search_file
 from .constants import GT_FIRST_NOTE, GT_KEYOFF, GT_LAST_NOTE, GT_REST
 from . import exact_step
@@ -2407,12 +2407,455 @@ def free_running_fetch_holds(tracks: List[List[int]],
     return new_patterns, new_tracks, written
 
 
+# ---------------------------------------------------------------------------
+# Delta's free-running second accumulator (`FilterInfo.slow`)
+# ---------------------------------------------------------------------------
+#
+# Delta writes `$D416 = saw,X + base,X`. The sawtooth is reset at every note
+# FETCH of its voice and steps by a record byte on every other frame; `base,X`
+# is a second accumulator that nothing resets, stepped every `reload + 1`
+# non-fetch frames by a second record byte. A fetch frame writes no cutoff and
+# does not tick the slow counter (its path never reaches the filter block), so
+# the slow clock reads 11.25 frames where it counts 9 ticks. The pair is a
+# deterministic machine driven by nothing but the row length, so the cutoff
+# deltas of a voice that keeps one filtered record repeat exactly (Delta s12:
+# 45 frames). `_delta_deltas` runs that machine from the record's own bytes;
+# the converter never reads the trace.
+
+DELTA_LOOP_FRAMES = 4000         # frames the model runs when looking for the loop
+DELTA_LOOP_MAX_PERIOD = 128      # longest loop (frames) looked for
+_ORDERLIST_MAX = 254             # gcommon.h MAX_SONGLEN
+
+
+@dataclass
+class FilterLoop:
+    """One voice's free-running cutoff loop: where it plays and what it is.
+
+    `rows` are the loop's modulation rows (calls, step). With `through_params`
+    the loop's jump lands on its params row, so the params call is one of the
+    loop's own calls (a step of 0): it saves the row a rotation of the loop
+    would otherwise split a run for. `entry` is the pattern (a clone of the
+    voice's entry pattern) whose row 0 starts the loop with
+    `CMD_SETFILTERPTR`, and `seeder` the pattern whose row 0 seeds the cutoff.
+    """
+    instrument: int            # original index whose own filter block is left out
+    subtune: int
+    voice: int
+    rows: list
+    through_params: bool
+    seed: int
+    passband: int
+    resctl: int
+    frames: int                # the loop's length in frames
+    entry: int = -1
+    seeder: int = -1
+
+    @property
+    def size(self) -> int:
+        """Table rows: params, the modulation rows, the jump."""
+        return len(self.rows) + 2
+
+    def block(self, start: int) -> List[tuple]:
+        """The table rows, the first of which is 1-based table step `start`."""
+        return ([(FILT_SET_PARAMS | self.passband, self.resctl)] + self.rows
+                + [(FILT_STOP, start if self.through_params else start + 1)])
+
+
+def _delta_deltas(saw_step: int, slow_step: int, period: int, counter: int,
+                  base: int, fetches: set, frames: int) -> list:
+    """The cutoff hi byte after each frame t of a voice whose first fetch is
+    frame 0 and which fetches on the frames in `fetches`; None before the
+    first write.
+
+    `period` is the reload byte (the counter underflows every period + 1 ticks).
+    """
+    saw = 0
+    out: list = []
+    cur = None
+    for t in range(frames):
+        if t in fetches:                 # a fetch frame: reset, no write, no tick
+            saw = 0
+        else:
+            saw = (saw + saw_step) & 0xFF
+            cur = (saw + base) & 0xFF
+            counter -= 1
+            if counter < 0:
+                counter = period
+                base = (base + slow_step) & 0xFF
+        out.append(cur)
+    return out
+
+
+def _delta_loop_period(co: list):
+    """(frames in the loop, its per-frame cutoff deltas, the cutoff after the
+    frame BEFORE the first write on the loop's own cycle), or None.
+
+    The first write (frame 1) comes from the power-on cutoff, not from the
+    loop, so the loop's delta for that frame is its periodic extension; the
+    value it implies for frame 0 is what the seed must put in the register.
+    """
+    n = len(co)
+    if n < 4 or co[1] is None:
+        return None
+    delta = [None, None] + [(co[t] - co[t - 1]) & 0xFF for t in range(2, n)]
+    for p in range(1, DELTA_LOOP_MAX_PERIOD + 1):
+        if all(delta[t] == delta[t + p] for t in range(2, n - p)):
+            loop = [delta[1 + p + j] for j in range(p)]
+            return p, loop, (co[1] - loop[0]) & 0xFF
+    return None
+
+
+def _call_steps(delta: int, calls: int) -> List[int]:
+    """One frame's signed cutoff step split over its `calls` play calls."""
+    signed = delta - 256 if delta >= 0x80 else delta
+    q, r = divmod(signed, calls)
+    return [(q + (1 if i < r else 0)) & 0xFF for i in range(calls)]
+
+
+def _voice_instruments(track: List[int], patterns: List[List[int]]) -> set:
+    """Instrument numbers the patterns an orderlist plays select."""
+    used: set = set()
+    for number in set(_pattern_bytes(track)):
+        if number < len(patterns):
+            pat = patterns[number]
+            used.update(pat[k] for k in range(1, len(pat), 4) if pat[k])
+    return used
+
+
+def _voice_fetch_rows(track: List[int], patterns: List[List[int]],
+                      count: int) -> Optional[List[bool]]:
+    """For the first `count` rows the orderlist plays (repeats unrolled, the
+    restart followed), whether the row FETCHES an event: a note or a gate
+    marker fetches, `GT_REST` is the hold row between events. None where a row
+    is anything else (a row the model has no reading for) or the first row
+    does not fetch."""
+    flags: List[bool] = []
+    i, reps, hops = 0, 1, 0
+    while len(flags) < count:
+        if i >= len(track):
+            return None
+        b = track[i]
+        if b == 0xFF:
+            hops += 1
+            if hops > 8 or i + 1 >= len(track):
+                return None
+            i = track[i + 1]
+            continue
+        if 0xD0 <= b < 0xE0:
+            reps, i = b - 0xD0 + 1, i + 1
+            continue
+        if b >= 0xE0:
+            i += 1
+            continue
+        if b >= len(patterns):
+            return None
+        for _ in range(reps):
+            pat = patterns[b]
+            for r in range(0, len(pat), 4):
+                note = pat[r]
+                if note == 0xFF:
+                    break
+                if note == GT_REST:
+                    flags.append(False)
+                elif GT_FIRST_NOTE <= note <= GT_LAST_NOTE or note in (
+                        GT_KEYOFF, 0xBF):
+                    flags.append(True)
+                else:
+                    return None
+        reps, i, hops = 1, i + 1, 0
+    return flags[:count] if flags[0] else None
+
+
+def _loop_entry(track: List[int]):
+    """(index of the entry pattern, plays of it) for an orderlist that is
+    `[Dn] P ... FF 00`, else None. A restart anywhere but 0 is declined: the
+    loop-back would replay the clone."""
+    if len(track) < 4 or track[-2] != 0xFF or track[-1] != 0:
+        return None
+    if 0xFF in track[:-2]:
+        return None
+    if track[0] < 0xD0:
+        return 0, 1
+    if 0xD0 <= track[0] < 0xE0 and track[1] < 0xD0:
+        return 1, track[0] - 0xD0 + 1
+    return None
+
+
+def delta_record_model(sid: SidFile, det: Detection, record: int, voice: int,
+                       track: List[int], patterns: List[List[int]],
+                       ticks: List[int]) -> Optional[list]:
+    """`_delta_deltas` for original record `record` played by `voice` along
+    `track`: the cutoff hi byte after each frame from the voice's first fetch
+    (frame 0), from the player's own bytes and the gate's tick frames."""
+    filt, data, stride = det.filter, sid.data, det.instr_stride
+    flags = _voice_fetch_rows(track, patterns, len(ticks))
+    if flags is None:
+        return None
+    fetches = {ticks[r] - ticks[0] for r, f in enumerate(flags) if f}
+    return _delta_deltas(
+        data[filt.offset + record * stride + 1],
+        data[sid.to_offset(filt.slow[2] + record * stride)],
+        data[sid.to_offset(filt.slow[1] + record * stride)],
+        data[sid.to_offset(filt.slow[0] + voice)],
+        data[sid.to_offset(filt.addend + voice)], fetches,
+        min(DELTA_LOOP_FRAMES, ticks[-1] - ticks[0]))
+
+
+def _gate_ticks(sid: SidFile, subtune: int, row_calls: int, multiplier: int,
+                frames: int) -> Optional[List[int]]:
+    """The original's fetch frame of each row of `subtune` (one row a tick),
+    for about `frames` frames, or None.
+
+    The JMP-form gate's own schedule (`call_phase.jmp_gate_ticks`), taken only
+    where our rows ARE its ticks to the call (`row_calls * reload == (counter
+    reload + 1) * (reload + 1) * multiplier`, the rule `first_row_deltas`
+    applies): then a row's frame in the original is a fixed lag from ours and
+    the lag does not drift.
+    """
+    from . import arpeggio as _arp, call_phase as _cp, tempo as _tempo
+    cells = _cp.jmp_gate_cells(sid)
+    reload = _tempo.outer_gate_skip(sid, subtune)
+    init = _arp._init_cells(sid, subtune)
+    if cells is None or not reload or init is None or not row_calls:
+        return None
+    try:
+        cell, ctr, ctr_reload = (init[1](a) for a in cells)
+    except LookupError:
+        return None
+    if row_calls * reload != (ctr_reload + 1) * (reload + 1) * multiplier:
+        return None
+    ticks = _cp.jmp_gate_ticks(cell, reload, ctr, ctr_reload, frames)
+    return ticks if len(ticks) > 8 else None
+
+
+# The seam a test turns off to measure the song without the loop.
+DELTA_FILTER_LOOP = True
+
+
+def delta_filter_loop_plan(sid: SidFile, det: Detection,
+                           tracks: List[List[int]],
+                           patterns: List[List[int]], multiplier: int,
+                           subtune_row_calls: tuple, lead: int,
+                           instr_used: int, log=None) -> Optional[FilterLoop]:
+    """The free-running cutoff loop of a filtered record only one voice plays.
+
+    Declined unless (everything the model assumes, each checked):
+      * the player is Delta's (`FilterInfo.slow`, a sawtooth array written only
+        by the sweep and one reset to 0 -- the fetch) and the packed song
+        starts on gt2reloc's default startup row (`call_phase.onset_position`);
+      * a record with the filter and slow-clock status bits (`$A0`) is played
+        by exactly ONE voice of ONE subtune, which plays no other filtered
+        record, whose row 0 selects it, in a whole-frame row length;
+      * the machine repeats (`_delta_loop_period`) in a loop that fits the
+        table.
+    Timing is derived, not scanned: row 0 executes on call `c0 =
+    STARTUP_RESET_CALLS + default startup row` (`call_phase`), the loop's
+    first modulation call is `c0 + 2` (the command, then the params call), and
+    the original's first cutoff write is the frame after the fetch our first
+    onset sits on (`_loop_rows`).
+    """
+    filt = det.filter
+    if (not DELTA_FILTER_LOOP or filt is None or not filt.addend
+            or not filt.slow or not filt.saw or multiplier < 2):
+        return None
+    from . import call_phase as _cp
+    if _cp.onset_position() is None:      # the default startup row is not established
+        return None
+    data = sid.data
+    lo, hi = filt.saw & 0xFF, filt.saw >> 8
+    if len(_stores_to(data, filt.saw, 1)) != 2:
+        return None
+    if search_file(data, f"A9 00 9D ?? ?? 9D {lo:02X} {hi:02X}") <= -1:
+        return None                      # the fetch's reset is not read: no model
+    stride = det.instr_stride
+    wanted = FILTER_ENABLE_BIT | 0x80
+    filtered = {i + lead + 1 for i in range(max(instr_used - 1, 0))
+                if filt.status + i * stride < len(data)
+                and data[filt.status + i * stride] & FILTER_ENABLE_BIT}
+    for i in range(max(instr_used - 1, 0)):
+        base = filt.offset + i * stride
+        at = filt.status + i * stride
+        if base + 1 >= len(data) or at >= len(data):
+            break
+        if data[at] & wanted != wanted or not data[base] & 0x0F:
+            continue
+        gt = i + lead + 1
+        users = [(k, v) for k in range(len(tracks) // 3) for v in range(3)
+                 if gt in _voice_instruments(tracks[3 * k + v], patterns)]
+        if len(users) != 1:
+            continue
+        k, v = users[0]
+        rivals: set = set()
+        for w in range(3):
+            rivals |= _voice_instruments(tracks[3 * k + w], patterns) & filtered
+        if rivals != {gt} or k >= len(subtune_row_calls):
+            continue
+        calls = subtune_row_calls[k]
+        ticks = _gate_ticks(sid, k, calls, multiplier, DELTA_LOOP_FRAMES)
+        if ticks is None:
+            continue
+        track = tracks[3 * k + v]
+        found = _loop_entry(track)
+        if found is None:
+            continue
+        number = track[found[0]]
+        if (number >= len(patterns) or len(patterns[number]) < 4
+                or patterns[number][1] != gt or patterns[number][2]
+                or patterns[number][3]):
+            continue
+        co = delta_record_model(sid, det, i, v, track, patterns, ticks)
+        found = _delta_loop_period(co) if co else None
+        if found is None:
+            if log:
+                log(f"Filter loop.............: record {gt} has no loop of "
+                    f"{DELTA_LOOP_MAX_PERIOD} frames or less")
+            continue
+        period, deltas, co0 = found
+        rows, through, seed = _loop_rows(multiplier, deltas, co0)
+        if len(rows) + 2 > GT_MAX_FILT:
+            continue
+        loop = FilterLoop(instrument=i, subtune=k, voice=v, rows=rows,
+                          through_params=through, seed=seed,
+                          passband=filt.passband, resctl=data[base],
+                          frames=period)
+        if log:
+            log(f"Filter loop.............: record {gt} subtune {k} voice {v}"
+                f": {period}-frame loop, {len(rows)} rows"
+                + (", params call inside the loop" if through else "")
+                + f", cutoff seed ${seed:02X}")
+        return loop
+    return None
+
+
+def _loop_rows(multiplier: int, deltas: list, co0: int):
+    """(modulation rows, through_params, seed) of the loop, phased to the
+    packed song's call grid.
+
+    Row 0's tick 0 is call `c0 = STARTUP_RESET_CALLS + default startup row`.
+    The command executes on it, the params row on `c0 + 1`, the first
+    modulation on `c0 + 2`. Our first onset is on frame `(c0 + ONSET_CALL) //
+    multiplier` and the original's first write one frame after its fetch, so
+    loop slot 0 (frame 1's first call) is call `n0`; the first modulation call
+    applies slot `rho = (c0 + 2 - n0) mod len`. The `n0 - (c0 + 2)` calls
+    before slot 0 are the loop's own last slots, so the seed is the register
+    the loop implies at slot 0, less those steps.
+    """
+    from . import call_phase as _cp
+    m = multiplier
+    c0 = _cp.STARTUP_RESET_CALLS + _cp.default_startup_calls(m)
+    n0 = m * ((c0 + _cp.ONSET_CALL) // m + 1)
+    steps: List[int] = []
+    for d in deltas:
+        steps += _call_steps(d, m)
+    n = len(steps)
+    rho = (c0 + 2 - n0) % n
+    sigma = (rho - 1) % n                  # the slot the params call occupies
+    ahead = steps[rho:] + steps[:rho]      # slots in the order the loop plays them
+    before = n0 - (c0 + 2)                 # calls that run ahead of slot 0
+    seed = (co0 - sum(ahead[:before])) & 0xFF
+    if steps[sigma] == 0:
+        return _run_length_rows(ahead[:n - 1]), True, seed
+    return _run_length_rows(ahead), False, seed
+
+
+def _once_through(tracks: List[List[int]], patterns: List[List[int]],
+                  index: int, command: int, data: int) -> Optional[int]:
+    """Give orderlist `tracks[index]` a clone of its entry pattern that plays
+    ONCE, carrying `command data` on row 0, and return the clone's number.
+
+    `[Dn] P ... FF 00` becomes `C [D(n-1)] P ... [Dn] P ... FF a`: the restart
+    `a` lands on the copy of the body that follows, so the command fires on
+    the first play only and the subtune's own restart never replays it. None
+    (and nothing changed) where the orderlist is not that shape, the entry
+    row-0 command column is taken, or a limit is reached."""
+    track = tracks[index]
+    found = _loop_entry(track)
+    if found is None or len(patterns) >= _SONG_MAX_PATTERNS:
+        return None
+    at, plays = found
+    number = track[at]
+    if (number >= len(patterns) or len(patterns[number]) < 4
+            or patterns[number][2] or patterns[number][3]):
+        return None
+    remaining = plays - 1
+    rest = ([] if remaining == 0 else [number] if remaining == 1
+            else [0xD0 + remaining - 1, number])
+    head = [len(patterns)] + rest + track[at + 1:-2]
+    new = head + track[:-2] + [0xFF, len(head)]
+    if len(new) > _ORDERLIST_MAX:
+        return None
+    clone = list(patterns[number])
+    clone[2], clone[3] = command, data
+    patterns.append(clone)
+    tracks[index] = new
+    return len(patterns) - 1
+
+
+def place_filter_loop(tracks: List[List[int]], patterns: List[List[int]],
+                      loop: FilterLoop):
+    """(tracks, patterns) with the loop's start and seed written, or None.
+
+    Both commands fire ONCE (`_once_through`). The start is `CMD_SETFILTERPTR`
+    on row 0 of the clone of the loop's voice's entry pattern (Delta s12
+    restarts at frame 3842, 17 frames into a 45-frame loop, so a replay would
+    re-phase it). The seed is `CMD_SETFILTERCUTOFF` on row 0 of another
+    voice's clone -- never a pattern that carries a subtune's
+    `CMD_SETTEMPO` -- and it too must not replay: a re-seed mid-loop would
+    offset the cutoff for the rest of the tune. The pointer's data byte is a
+    placeholder until `start_filter_loop`.
+    """
+    base = loop.subtune * 3
+    tracks = [list(t) for t in tracks]
+    patterns = [list(p) for p in patterns]
+    loop.entry = _once_through(tracks, patterns, base + loop.voice,
+                               CMD_SETFILTERPTR, 0x01)
+    if loop.entry is None:
+        return None
+    clock = set()
+    for s in range(len(tracks) // 3):
+        ref = _first_pattern(tracks[3 * s])
+        if ref is not None:
+            clock.add(tracks[3 * s][ref])
+    for w in (2, 1, 0):
+        if w == loop.voice:
+            continue
+        found = _loop_entry(tracks[base + w])
+        if found is None or tracks[base + w][found[0]] in clock:
+            continue
+        loop.seeder = _once_through(tracks, patterns, base + w,
+                                    CMD_SETFILTERCUTOFF, loop.seed)
+        if loop.seeder is not None:
+            return tracks, patterns
+    return None
+
+
+def _first_pattern(track: List[int]):
+    """Index of the first byte naming a pattern (a repeat prefix skipped)."""
+    for i, b in enumerate(track):
+        if b < 0xD0:
+            return i
+        if b == 0xFF:
+            return None
+    return None
+
+
+def start_filter_loop(patterns: List[List[int]], loop: FilterLoop,
+                      start: int) -> None:
+    """Point the loop's entry pattern at the table row its block starts on."""
+    patterns[loop.entry][3] = start & 0xFF
+
+
 def _filter_entries(sid: SidFile, det: Detection, instr_used: int,
                     lead: int = 1, multiplier: int = 1,
                     clearing_instruments: set | None = None,
                     sfx_blips: dict | None = None,
-                    sweep_calls: dict | None = None):
+                    sweep_calls: dict | None = None,
+                    loop: Optional["FilterLoop"] = None):
     """(entries, pointers) for the filter table, or ([], {}) when unreadable.
+
+    `loop` (`delta_filter_loop_plan`) leaves its record's own block out and
+    holds back `loop.size` rows of the table for the loop's block, which the
+    caller appends.
 
     `sweep_calls` (`classic_sweep_calls`) sizes the classic sweep: see
     `_sweep_rows`. A table too small for the sized sweeps is built again
@@ -2440,29 +2883,30 @@ def _filter_entries(sid: SidFile, det: Detection, instr_used: int,
                 entries, pointers, overflowed = _filter_entries_once(
                     sid, det, instr_used, lead, multiplier,
                     clearing_instruments, sfx_blips, sweep_calls,
-                    share=share, exact_window=window)
+                    share=share, exact_window=window, loop=loop)
                 if not overflowed:
                     return entries, pointers
     entries, pointers, overflowed = _filter_entries_once(
         sid, det, instr_used, lead, multiplier, clearing_instruments,
-        sfx_blips, sweep_calls)
+        sfx_blips, sweep_calls, loop=loop)
     if overflowed:
         shared = _fit_sized_sweeps(
             sid, det, instr_used, lead, multiplier, clearing_instruments,
-            sfx_blips, sweep_calls)
+            sfx_blips, sweep_calls, loop=loop)
         if shared is not None:
             return shared
         if sweep_calls:
             entries, pointers, _ = _filter_entries_once(
                 sid, det, instr_used, lead, multiplier, clearing_instruments,
-                sfx_blips, None)
+                sfx_blips, None, loop=loop)
     return entries, pointers
 
 
 def _lift_free_sweeps(sid: SidFile, det: Detection, instr_used: int,
                       lead: int, multiplier: int,
                       clearing_instruments: set | None,
-                      sfx_blips: dict | None, sizes: dict, free) -> dict:
+                      sfx_blips: dict | None, sizes: dict, free,
+                      loop: Optional["FilterLoop"] = None) -> dict:
     """`sizes` with each group of records that write one program given the
     group's longest length, for the records in `free`.
 
@@ -2476,7 +2920,7 @@ def _lift_free_sweeps(sid: SidFile, det: Detection, instr_used: int,
         return sizes
     _entries, pointers, _ov = _filter_entries_once(
         sid, det, instr_used, lead, multiplier, clearing_instruments,
-        sfx_blips, None, share=True)
+        sfx_blips, None, share=True, loop=loop)
     groups: dict = {}
     for rec in free:
         if rec in pointers:
@@ -2492,7 +2936,8 @@ def _lift_free_sweeps(sid: SidFile, det: Detection, instr_used: int,
 def _fit_sized_sweeps(sid: SidFile, det: Detection, instr_used: int,
                       lead: int, multiplier: int,
                       clearing_instruments: set | None,
-                      sfx_blips: dict | None, sweep_calls: dict | None):
+                      sfx_blips: dict | None, sweep_calls: dict | None,
+                      loop: Optional["FilterLoop"] = None):
     """(entries, pointers) of the first table that fits, or None.
 
     **A TABLE OVER `GT_MAX_FILT` ROWS USED TO DROP RECORDS, THEN ALL SIZES.**
@@ -2513,11 +2958,11 @@ def _fit_sized_sweeps(sid: SidFile, det: Detection, instr_used: int,
     if sizes:
         sizes = _lift_free_sweeps(
             sid, det, instr_used, lead, multiplier, clearing_instruments,
-            sfx_blips, sizes, getattr(sweep_calls, "free", ()))
+            sfx_blips, sizes, getattr(sweep_calls, "free", ()), loop=loop)
     while True:
         entries, pointers, overflowed = _filter_entries_once(
             sid, det, instr_used, lead, multiplier, clearing_instruments,
-            sfx_blips, sizes, share=True)
+            sfx_blips, sizes, share=True, loop=loop)
         if not overflowed:
             return entries, pointers
         if not sizes:
@@ -2536,8 +2981,13 @@ def _filter_entries_once(sid: SidFile, det: Detection, instr_used: int,
                          clearing_instruments: set | None,
                          sfx_blips: dict | None,
                          sweep_calls: dict | None, share: bool = False,
-                         exact_window: int = 0):
+                         exact_window: int = 0,
+                         loop: Optional["FilterLoop"] = None):
     """(entries, pointers, overflowed): `_filter_entries`' one build.
+
+    `loop` (`delta_filter_loop_plan`): its record's own block is left out
+    (the loop is started by a pattern command, so the record's pointer stays
+    0) and `loop.size` rows are held back from the table's budget.
 
     `share` gives a record whose block equals an earlier record's that
     block's pointer instead of a copy (`_fit_sized_sweeps`).
@@ -2575,6 +3025,8 @@ def _filter_entries_once(sid: SidFile, det: Detection, instr_used: int,
         # array without this test gives a plausible resonance byte for every
         # instrument in every file that merely *contains* the routine.
         if not data[status] & FILTER_ENABLE_BIT:
+            continue
+        if loop is not None and i == loop.instrument:
             continue
         resctl, step = data[base], data[base + 1]
         if not resctl & 0x0F and i not in (clearing_instruments or ()):
@@ -2620,7 +3072,7 @@ def _filter_entries_once(sid: SidFile, det: Detection, instr_used: int,
             else:
                 block = [(FILT_SET_PARAMS | filt.passband, resctl),
                          (FILT_SET_CUTOFF, filt.cutoff), (FILT_STOP, 0x00)]
-        if len(entries) + len(block) > GT_MAX_FILT:
+        if len(entries) + len(block) > GT_MAX_FILT - (loop.size if loop else 0):
             overflowed = True
             break
         if share and not any(left == FILT_STOP and right for left, right

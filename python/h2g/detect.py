@@ -161,6 +161,12 @@ class Detection:
     # semitones every few counter steps -- see _find_effect_fall(). Consulted
     # only where the rise matched nothing; emitted by goatwriter.rise_stair.
     effect_fall: Optional["EffectFall"] = None
+    # 0-based records that set the rise and no arpeggio whose wavetable program
+    # `_wavetable_entries` wrote WITHOUT the glide because the pattern side
+    # spells their climb as ties (`rise_stair.rise_only_stair_records`). It is
+    # filled while the wavetable is laid out and read by `rise_stair_plan`,
+    # so a record is never left with neither.
+    rise_tie_records: set = field(default_factory=set)
     # Bit $02's OTHER reading, Hubbard's own "skydive" (Hunter_Patrol
     # $A2C9): a fall of the frequency HIGH byte, one step every other
     # frame, in the last ticks of a long note. Consulted only where the
@@ -2989,6 +2995,33 @@ class FilterInfo:
     # steps on its own clock and wraps -- so `cutoff` already carries
     # FILTER_ADDEND_CENTRE in its place.
     addend: int = 0
+    # Where `addend` is read (Delta): C64 addresses of the sawtooth array the
+    # sweep adds into (`LDA cutoff,X / ADC step,Y / STA cutoff,X`) and of the
+    # slow clock that steps `addend` -- (counter, reload,y, step,y), the bit-7
+    # block `FILTER_SLOW_SHAPE` reads. () where it is not read, which is every
+    # file but Delta; `goatwriter.filters.delta_filter_loop_plan` models it.
+    saw: int = 0
+    slow: tuple = ()
+
+
+# 1c. **The slow clock that steps `base,X`** (Delta $C1EC, the bit-7 block of
+#     the status byte):
+#
+#        C1EC  AC 2D C3  LDY $C32D
+#        C1EF  DE 51 C3  DEC count,X
+#        C1F2  10 10     BPL $C204
+#        C1F4  B9 3E C4  LDA reload,Y     ; period - 1 frames
+#        C1F7  9D 51 C3  STA count,X
+#        C1FA  BD 4B C3  LDA base,X
+#        C1FD  18        CLC
+#        C1FE  79 3F C4  ADC slow,Y       ; the slow step
+#        C201  9D 4B C3  STA base,X
+#
+#     Read only to MODEL the addend (`FilterInfo.slow`); the two `count,X` and
+#     the two `base,X` operands must agree, and `base` must be the addend the
+#     sweep's own shape names.
+FILTER_SLOW_SHAPE = ("AC ?? ?? DE ?? ?? 10 10 B9 ?? ?? 9D ?? ?? BD ?? ?? 18 "
+                     "79 ?? ?? 9D ?? ??")
 
 
 # The interleaved dialect's filter, which `FILTER_SHAPE` cannot reach because
@@ -3228,12 +3261,36 @@ def find_filter(sid: SidFile, det: Detection) -> "FilterInfo | None":
     if not 0 <= offset < len(data) or not 0 <= status < len(data):
         return None
     addend = 0
+    saw = 0
+    slow: tuple = ()
     if addend_shift:
         addend = data[i + 18] | data[i + 19] << 8
         cutoff = (cutoff + FILTER_ADDEND_CENTRE) & 0xFF
+        saw = cutoff_var
+        slow = _filter_slow_clock(data, addend)
     return FilterInfo(addr=resctl, offset=offset, passband=passband,
                       cutoff=cutoff, status=status, clamp=clamp,
-                      free_running=free_running, addend=addend)
+                      free_running=free_running, addend=addend, saw=saw,
+                      slow=slow)
+
+
+def _filter_slow_clock(data: bytes, addend: int) -> tuple:
+    """(count, reload, step) addresses of the clock stepping `addend`, or ().
+
+    `FILTER_SLOW_SHAPE`, kept only where its two `count,X` operands agree and
+    its two `base,X` operands both name `addend`."""
+    k = search_file(data, FILTER_SLOW_SHAPE)
+    if k <= -1:
+        return ()
+
+    def word(at: int) -> int:
+        return data[k + at] | data[k + at + 1] << 8
+
+    count, reload, count2 = word(4), word(9), word(12)
+    base, step, base2 = word(15), word(19), word(22)
+    if count != count2 or base != addend or base2 != addend:
+        return ()
+    return (count, reload, step)
 
 
 # The pattern-fetch shape that consumes a second operand byte. Warhawk $10EC:

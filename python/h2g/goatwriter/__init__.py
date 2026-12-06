@@ -213,6 +213,13 @@ from .tri_clock import (clock_classes, CLOCK_BAND, CLOCK_TOLERANCE,
                         extra_programs, MAX_CLOCK_CLASSES,
                         tri_clock_clones, tri_clock_plan, tri_clock_split_plan,
                         tri_swept, TriClockPlan, _tri_split_once)  # noqa: F401
+from .filters import (DELTA_FILTER_LOOP, DELTA_LOOP_FRAMES,  # noqa: F401
+                      DELTA_LOOP_MAX_PERIOD, FilterLoop, _ORDERLIST_MAX,
+                      _call_steps, _delta_deltas, _delta_loop_period,
+                      _first_pattern, _gate_ticks, _loop_entry, _loop_rows,
+                      _once_through, _voice_fetch_rows, _voice_instruments,
+                      delta_filter_loop_plan, delta_record_model,
+                      place_filter_loop, start_filter_loop)
 from .filters import (_clamp_frames, _clamped_block, _free_running_block,
                       _frame_staircase, STAIRCASE_MAX_FRAMES,
                       _best_sweep_length, _classic_sweep_block, _filter_entries_once,
@@ -457,9 +464,11 @@ from .counter_fall_laps import (alternation_note_rows, ALTERNATION_FINAL_HOLD,
                                 hold_program, hold_rows, STILL_ROWS,
                                 still_loop, tie_first)  # noqa: F401
 from .rise_stair import (_played_rows, RISE_BLOCK_INCREMENTS,
-                         RISE_STAIR_SPEED, RISE_STEP_MASK, RiseBlock,
-                         rise_arp_records, rise_block, rise_counter_base,
-                         rise_stair_plan, stair_kinds, stair_steps, step_rows,
+                         RISE_ONLY_STAIR, RISE_STAIR_SPEED, RISE_STEP_MASK,
+                         RiseBlock, rise_arp_records, rise_block,
+                         rise_counter_base, rise_only_records,
+                         rise_only_stair_records, rise_stair_plan,
+                         stair_kinds, stair_steps, step_rows,
                          zero_speed_index)  # noqa: F401
 from .call_phase import (best_startup, default_startup_calls, entry_gate,
                          gate_frames, INIT_WINDOW, jmp_gate, jmp_gate_ticks,

@@ -49,6 +49,7 @@ from . import tempo as _gw_tempo
 from . import arpeggio as _gw_arpeggio
 from . import lfo_wave as _gw_lfo_wave
 from . import attack as _gw_attack
+from . import rise_stair as _gw_rise_stair
 def _wavetable_entries(sid: SidFile, det: Detection, i: int, effects: bool,
                        fmt: str, speed_table: List[tuple],
                        multiplier: int = 1,
@@ -1320,11 +1321,20 @@ def _wavetable_entries(sid: SidFile, det: Detection, i: int, effects: bool,
     # in 60 steps, every step within one frame of the original's, and the
     # per-frame climb level agrees on 1274 of 1406 frames (22 before).
     elif effects and det.effect_rise and (arp_style & 2) == 2:
-        index = _rise_speed_index(fmt, speed_table, multiplier)
-        if index:
-            left[2 + off] = WAVECMD_PORTAUP
-            right[2 + off] = index
-            right[3 + off] = third
+        if i in _gw_rise_stair.rise_only_stair_records(sid, det):
+            # **The climb goes on the pattern side as ties, so this program
+            # does not glide as well** (`rise_stair`, the rise-only kind). A
+            # glide here is what the trace prints as a `(+ xxxx)` bend on
+            # every call where the original's step is a tie, Thrust `$04` and
+            # `$13`: `bend` 2.56x. The pass reads this set to know the
+            # record's glide is gone.
+            det.rise_tie_records.add(i)
+        else:
+            index = _rise_speed_index(fmt, speed_table, multiplier)
+            if index:
+                left[2 + off] = WAVECMD_PORTAUP
+                right[2 + off] = index
+                right[3 + off] = third
 
     # The attack entry holds for one play call, which is one frame only at
     # -S1; under -S{m} it needs m. A delay entry ($01-$0F, held for N calls --

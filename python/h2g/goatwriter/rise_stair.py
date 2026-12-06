@@ -8,6 +8,22 @@ addition is a record with no arpeggio program (`stair_kinds`), whose stair
 steps are TIES (`CMD_TONEPORTA 00`) because it has no note entry for a
 zero-speed toneportamento to be heard through.
 
+**So does a record that RISES with no arpeggio** (`rise_only_records`: bit $02
+set, bit $04 clear -- Thrust `$04` effect $02 and `$13` effect $03). The rise
+block runs for it all the same and there is no arpeggio block after it, so
+the new note just stays: the trace prints each step as a tie, 3-6 of them
+across a 20-27 frame note. Its wavetable program used to glide
+(`_rise_speed_index`'s `CMD_PORTAUP`), and a glide prints every call as a
+`(+ xxxx)` bend: 247 slides and 40848 of bend on the 690 frames after voice
+1's first such note, the original's none. The program no longer glides where
+this pass will write the ties (`rise_only_stair_records` reads every input
+the plan needs ahead; `Detection.rise_tie_records` is what the wavetable
+recorded, so a record is never left with neither). Thrust is the only mover:
+`bend` 2.56x -> 2.27x, `travel` 0.77x -> 0.81x, `tie` 0.86x -> 0.87x (-t 180,
+presets, v0.5.700 base). Kentilla `$05` (effect $03) is NOT given ties: it is
+on the drum's own program, which never glided, and the stair there moved its
+past-table pins and cost it melody 100% -> 98% (tests/test_thrust_below_99.py).
+
 A record setting the rise (bit $02) AND the nibble arpeggio (bit $04) runs
 both blocks every working frame, rise first (Warhawk $13A2 then $13CD,
 Spellbound $E2FF then $E326):
@@ -85,6 +101,9 @@ RISE_STAIR_SPEED = (0x00, 0x00)
 # The rise block, both spellings of its increment (`detect._find_effect_
 # routines`): `INC abs,X` (`FE`, Warhawk) and `INC zp,X` (`F6`, Spellbound).
 RISE_BLOCK_INCREMENTS = ("FE", "F6")
+# Seam for tests/test_thrust_below_99.py: False restores the glide for a record
+# that sets the rise and no arpeggio (`rise_only_records`).
+RISE_ONLY_STAIR = True
 
 
 @dataclass(frozen=True)
@@ -182,12 +201,57 @@ def rise_arp_records(sid: SidFile, det: Detection, records: int) -> List[int]:
     return out
 
 
+def rise_only_records(sid: SidFile, det: Detection, records: int) -> List[int]:
+    """The records that set the rise (bit $02) and NOT the arpeggio (bit $04).
+
+    The rise block runs for every record with bit $02, whatever else the record
+    sets, and writes `$D400/$D401` from the note table on the step frame. With
+    no arpeggio block after it the new note simply stays: the same climb as the
+    rise+arp records', with no program to alternate over it (Thrust `$04` and
+    `$13`, Kentilla `$05`). Their steps are ties, as the fall's are on a record
+    with no arpeggio (`stair_kinds`).
+    """
+    out = []
+    for i in range(records):
+        base = det.instr_start + i * det.instr_stride
+        if base + 7 >= len(sid.data):
+            break
+        if sid.data[base + 7] & 0x06 == 0x02:
+            out.append(i)
+    return out
+
+
+def rise_only_stair_records(sid: SidFile, det: Detection,
+                            effects: bool = True) -> frozenset:
+    """The 0-based records whose rise the pattern-side stair now writes as
+    ties, so their wavetable program must not glide as well; empty where the
+    stair will not run.
+
+    The same gates `rise_stair_plan` applies before it plans anything, read
+    ahead: a record dropped from the glide here and then declined there would
+    play flat, so every input the plan needs is checked, not only the bit.
+    """
+    if (not RISE_ONLY_STAIR or not effects or det.arp_fixed_up
+            or det.effect_fall is not None
+            or not (det.effect_rise and det.effect_arp)):
+        return frozenset()
+    block = rise_block(sid, det)
+    if block is None or rise_counter_base(sid, block) is None:
+        return frozenset()
+    if (_gw_arpeggio.fixed_arp_first_fetch(sid, det) is None
+            or _gw_tempo.find_song_speeds(sid, det) is None):
+        return frozenset()
+    return frozenset(rise_only_records(sid, det, det.instr_used))
+
+
 def stair_kinds(sid: SidFile, det: Detection, records: int,
                 block: RiseBlock) -> Dict[int, Tuple[str, int]]:
     """{0-based record: ('arp' | 'tie', arpeggio interval)} for every record
     the stair moves; the interval is 0 for a tie.
 
-    The rise's are the rise+arpeggio records (`rise_arp_records`), all 'arp'.
+    The rise's are the rise+arpeggio records (`rise_arp_records`), all 'arp',
+    and the rise-only records whose glide the wavetable took out
+    (`Detection.rise_tie_records`), 'tie'.
     The fall's are every record setting bit $02: 'arp' where the record
     runs the nibble arpeggio (its next note entry plays the stepped note, so
     a zero-speed toneportamento is enough), 'tie' where it does not -- the
@@ -196,7 +260,12 @@ def stair_kinds(sid: SidFile, det: Detection, records: int,
     dialect) is not a nibble program, so its records are not 'arp'.
     """
     if det.effect_fall is None:
-        return {i: ("arp", 0) for i in rise_arp_records(sid, det, records)}
+        out = {i: ("arp", 0) for i in rise_arp_records(sid, det, records)}
+        if RISE_ONLY_STAIR:
+            # Only the records whose glide the wavetable actually left out: a
+            # record on the drum's own shape (Kentilla `$05`) never had one.
+            out.update({i: ("tie", 0) for i in det.rise_tie_records})
+        return out
     out: Dict[int, Tuple[str, int]] = {}
     for i in range(records):
         base = det.instr_start + i * det.instr_stride

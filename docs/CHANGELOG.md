@@ -4,6 +4,10 @@ Versioning: the single source of truth is `__version__` in
 `python/h2g/__init__.py`. Bump the patch on every commit with
 `python python/bump_version.py "short description"`.
 
+## 0.5.701 — 2026-12-06
+
+- Delta s12 free-running filter loop; Thrust rise-only stair ties
+
 ## 0.5.700 — 2026-12-06
 
 - Below-99 round 17: first_rows on Star_Paws

@@ -1144,6 +1144,35 @@ def _build_sng(sid: SidFile, det: Detection, tracks: List[List[int]],
             if log:
                 for line in held_log:
                     log(line)
+    # Delta's free-running cutoff loop (`filters.delta_filter_loop_plan`): a
+    # record only one voice plays steps a second accumulator nothing resets,
+    # which no note-restarted filter program can say. The loop is started once
+    # by a pattern command, so its orderlist grows (the restart must land past
+    # the clone) and that happens HERE, before the orderlists are written. The
+    # table must hold the loop beside the other records, checked first so a
+    # plan that does not fit changes nothing.
+    filter_loop = None
+    if filters and det.filter is not None and det.filter.slow:
+        filter_loop = _gw_filters.delta_filter_loop_plan(
+            sid, det, tracks, patterns, multiplier, subtune_row_calls, lead,
+            instr_used, log)
+        if filter_loop is not None:
+            trial, _ = _filter_entries(
+                sid, det, instr_used, lead, multiplier,
+                _classic_clearing_instruments(
+                    sid, det, tracks, patterns,
+                    1 if compact_instruments else 2), loop=filter_loop)
+            placed = (_gw_filters.place_filter_loop(tracks, patterns,
+                                                    filter_loop)
+                      if len(trial) + filter_loop.size <= GT_MAX_FILT
+                      else None)
+            if placed is None:
+                if log:
+                    log("Filter loop.............: no room for it (table "
+                        "rows, orderlist or patterns); not emitted")
+                filter_loop = None
+            else:
+                tracks, patterns = placed
     out.append((len(tracks) // 3) & 0xFF)
 
     # Where each orderlist's bytes start, for a late pass that repoints a
@@ -1166,7 +1195,8 @@ def _build_sng(sid: SidFile, det: Detection, tracks: List[List[int]],
         classic_clearing = _classic_clearing_instruments(
             sid, det, tracks, patterns, 1 if compact_instruments else 2)
         filter_entries, filter_ptrs = _filter_entries(
-            sid, det, instr_used, lead, multiplier, classic_clearing)
+            sid, det, instr_used, lead, multiplier, classic_clearing,
+            loop=filter_loop)
         if filter_ptrs:
             # The classic sweep lasts the voice's note, not $7F calls: sized
             # from the orderlists once the records that filter are known.
@@ -1182,7 +1212,7 @@ def _build_sng(sid: SidFile, det: Detection, tracks: List[List[int]],
                     + ", ".join(f"{n} {k}" for k, n in stop_stats.items()))
             filter_entries, filter_ptrs = _filter_entries(
                 sid, det, instr_used, lead, multiplier, classic_clearing,
-                sweep_calls=sweep_lengths)
+                sweep_calls=sweep_lengths, loop=filter_loop)
         if not filter_entries and ilv_routing is not None:
             # The routing rides in the patterns; the table carries only the
             # sweeps (and, "shared", the one passband block).
@@ -1201,6 +1231,14 @@ def _build_sng(sid: SidFile, det: Detection, tracks: List[List[int]],
                     1 if compact_instruments else 2))
     else:
         filter_entries, filter_ptrs = [], {}
+    if filter_loop is not None:
+        # Last in the table: its record's own block was left out and
+        # `loop.size` rows held back (`_filter_entries(loop=)`). The pointer
+        # goes into the cloned entry pattern's row 0 now the row is known.
+        loop_start = len(filter_entries) + 1
+        filter_entries = list(filter_entries) + filter_loop.block(loop_start)
+        assert len(filter_entries) <= GT_MAX_FILT
+        _gw_filters.start_filter_loop(patterns, filter_loop, loop_start)
     det.drum_tick_ratios = {}
     if pulse_plan is not None:
         # Precomputed by convert() under --pulse-phase: the phase entries had
