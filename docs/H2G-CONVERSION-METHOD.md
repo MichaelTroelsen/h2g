@@ -17652,3 +17652,12 @@ Since v0.5.701 the converter emits that loop (`filters.DELTA_FILTER_LOOP`) where
 ### 7.NEW A rise-only record ties a stair instead of gliding: Thrust
 
 A record whose effect byte rises without the drum bit (`effect & 6 == 2`, `rise_stair.rise_only_records`) was emitted as a `CMD_PORTAUP` glide. The original's note does not glide: on Thrust's voice 1 records `$04` and `$13` it steps one semitone per four counter steps, every frame a tie (A-5 `3A8C`, then `3E08` at +2, `41B8` at +11, `45A0` at +15/16, `49B8` at +20). Since v0.5.701 the wavetable leaves such a record unglided (`Detection.rise_tie_records`) and the rise stair writes it as tie rows (`rise_stair.RISE_ONLY_STAIR`). A record on the drum program never glided and is left alone: tying Kentilla's `$05` re-pinned its past-table notes (melody 100 -> 98.2%). Thrust bend 2.56x -> 2.27x, travel .77 -> .81, slides 6570 -> 5459; the corpus byte-hash moves Thrust alone (`tests/test_thrust_below_99.py`; v0.5.701). The remaining bend is the intro vibrato record `$1C`, a rate-rounding trade against `cents` that is left to the user.
+
+### 7.NEW The classic vibrato's depth trim is keyed per record: Kentilla and International_Karate
+
+At `-S10` with the gate stretch 11/10, `_rate_shift(11)` rounds 11 down to 8, so a classic-vibrato swing `(cmp + 2) * (I >> rshift)` whose `cmp + 2` follows the period comes out 11/8 = 1.375 of the original's. Since v0.5.702 `vibrato.CLASSIC_DEPTH_CMP_TRIM` takes calls back on four more records, each on the user's decision (2026-12-06):
+
+* **International_Karate records 5 and 17** (bytes `$10`/`$11`, bound 2): trim 5 = 21 calls - `bound * 2**rshift` (16), derived rather than swept. `bend` 1.10 -> 1.05, `travel` 1.06 -> 1.00, nothing printed falls; `heard.py` instr .854 -> .851 is the price. The same rule on the byte-`$2B` records is refused: printed `depth` falls 1.08 -> .87 (`tests/test_ik_depth_trim.py`).
+* **Kentilla records 2 and 7** (byte `$22`): trim 8, chosen by score across arms. `heard.py` instr .382 -> .761, `depth` 1.24 -> .97, `tie` 1.15 -> .98; `bend` .89 -> 1.18 and `travel` .98 -> .97 are the price (`tests/test_kentilla_below_99.py`).
+
+A uniform corpus-wide trim is not safe: on Delta and Off_the_Cuff the whole-file scale makes `tie` and `depth` fall, so every entry stays keyed to a song and a record.

@@ -3891,7 +3891,8 @@
       "max_hard_restart": true,
       "hard_restart_frames": 3,
       "prev_class_firstwave": true,
-      "rest_envelope_silence": true
+      "rest_envelope_silence": true,
+      "rest_wave_silence": true
     },
     "Trans-Atlantic_Balloon_Challenge.sid": {
       "max_rows": 94,

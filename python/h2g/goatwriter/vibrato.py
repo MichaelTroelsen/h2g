@@ -42,9 +42,34 @@ from . import primitives as _gw_primitives
 # and loses `vib` on 12 of them (Delta 0.991 -> 0.927, Powerplay 0.993 ->
 # 0.949), so it is keyed. Record 10 (byte $2B) keeps its own entry. Pinned in
 # tests/test_shockway_vibrato_depth.py.
+# Kentilla's records 2 (voice 2, $086A) and 7 (voices 0/1, $096F), both byte
+# $22, give up 8 calls of the entry `($A9, 5)` -> `($A1, 5)`: at -S10 with the
+# gate stretch 11/10, `_rate_shift(11)` takes 11 down to 8, so the untrimmed
+# swing is 1.375 of the original's and 317 of 832 notes' first six frames sit
+# on another semitone (`heard.py` instr 0.382, pitch 317). Trimmed, instr
+# 0.761 (pitch 2), depth 1.24 -> 0.97, tie 1.15 -> 0.98, tiefr 75 -> 83%;
+# bend 0.89 -> 1.18, travel 0.98 -> 0.97 and vib 0.99 -> 1.02 are the price
+# (`below-99-kentilla`, -t 180 at v0.5.699; tests/test_kentilla_below_99.py).
+# International_Karate's records 5 and 17 (bytes $10 and $11: bound 2, shift 0
+# and 1) give up 5 calls of the entry `($93, 3)` / `($93, 4)` -> `($8E, ...)`.
+# The trim is DERIVED, not swept: at -S10 with the gate stretch 11/10,
+# `_rate_shift(11)` takes 11 down to 8, so the swing `(cmp + 2) * (I >> rshift)`
+# is 11/8 = 1.375 of the original's whenever `cmp + 2` follows the period
+# (21 calls here, 2 * 10.67). Taking the calls back to `bound * 2**rshift`
+# = 2 * 8 = 16 is the trim: 21 - 16 = 5. `bend` 1.10 -> 1.05, `travel` 1.06
+# -> 1.00, `vib` 0.87 -> 0.88, nothing printed falls; `heard.py` instr .854
+# -> .851 (pitch 45 -> 49) is the price (`international-karate-classic-depth-
+# trim`, -t 180 at v0.5.700; tests/test_ik_depth_trim.py). The same rule on the
+# byte-$2B records 6, 8 and 18 (13 calls) is REFUSED: the per-call `depth`
+# reads 1.18 -> 0.98 but the printed frame-sampled `depth` falls 1.08 -> 0.87,
+# further from 1 than it began. Records 2 and 19 move no scored column.
 CLASSIC_DEPTH_CMP_TRIM = {("Las Vegas Video Poker", 6): 1,
                           ("Shockway Rider", 4): -1,
-                          ("Shockway Rider", 8): -1}
+                          ("Shockway Rider", 8): -1,
+                          ("Kentilla", 2): 8,
+                          ("Kentilla", 7): 8,
+                          ("International Karate", 5): 5,
+                          ("International Karate", 17): 5}
 
 
 def _depth_trimmed(name: str, record: int, entry: Optional[tuple]

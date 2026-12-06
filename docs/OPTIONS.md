@@ -2571,6 +2571,8 @@ and `tie_ratio` 0.370 -> 0.285 in every arm, so it is still not adopted
 (`tests/test_rest_standing_state.py`; run record
 `ik-plus-bit6-rest-standing-state`).
 
+Thundercats ships it since v0.5.702, on the user's decision (2026-12-06): forced at 945e2d3, `ctrl` .868 -> .983, `hold` .909 -> 1.000, `holdn` .955 -> 1.000, `adsr` .979 -> .988, `aud` flat, at the price of `tie_ratio` .986 -> .975, which is why the auto-adopt bar refused it (`tests/test_rest_wave_silence_thundercats.py`).
+
 ## `--rest-program-stop` (the rest that stops the wave program)
 
 With `--wave-program`: a bit-6 **rest stops the byte-code wave program**, the
