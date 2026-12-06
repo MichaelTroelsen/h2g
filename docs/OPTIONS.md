@@ -723,6 +723,16 @@ note-init call visible in the frame before the original's onset, so a song
 that gets the record gets every instrument's gate-off firstwave with it
 (`call_phase.GATE_OFF_FIRSTWAVE`; see the METHOD section on the call phase).
 
+Since v0.5.699 a JMP-form gate whose cell the init PRIMES is read too
+(`call_phase.primed_gate_byte`). Where the gate's reload `STA` is not the cell's
+only store, the image byte is not the one the subtune starts from, so
+`nibble_gate_byte` declines and the song used to keep gt2reloc's default call
+phase. The init run (`arpeggio._init_cells`) now supplies the byte. Dragons_Lair_Part_II
+(`$CC25`, primed by `LDA table,X / STA gate-immediate / STA cell`) read one
+attack in three a frame late on every voice before; with the byte read, `wave`
+95% -> 100%, `otime` 67% -> 100%, `gate` 52% -> 67%, and the corpus byte-hash
+moves that file alone. (The count of twenty files above predates this.)
+
 ## `--fold-transpose` (transposes past Goattracker's ceiling)
 
 Goattracker's orderlist transpose runs `$E0`–`$FE`, i.e. −16..+14: `$FF` is
@@ -3333,7 +3343,12 @@ brackets): `depth` 1.05 (.52), `travel` .93 (.62), `bend` .94 (.73), `tiefr` 89%
 `travel` .70 -> .78, `vib` .96 -> .99, every other column within 0.001.
 The oracle that bounds it (a stub PSID substituting the original's offsets for
 voice 0's vibrating notes, 60 s): `tiefr` .749 -> .934, `cents` .958 -> .981.
-Per song, off by default (`presets.EXCLUDED_FROM_ALWAYS`); not in any preset.
+Per song, off by default (`presets.EXCLUDED_FROM_ALWAYS`). Shipped in `presets.json`
+at v0.5.700 on 14 files: ACE_II, Bangkok_Knights, Chain_Reaction, Deep_Strike,
+Dragons_Lair_Part_II, IK_plus, Knucklebusters, Nineteen, Pandora, Pygmies_Revenge,
+Saboteur_II, Thanatos, Trans-Atlantic_Balloon_Challenge and Zoolook (the "stay
+off" verdicts below are the historical ones; later rounds re-measured and
+adopted some of them).
 
 **At -S1** (task `listen-sub99-trans-atlantic-balloon-challenge`, v0.5.678;
 figures historical). The pass also runs at one play call a frame, where the
@@ -3369,6 +3384,29 @@ the per-call vibrato; Nineteen `depth` .80 -> 1.05, `bend` .64 -> .67, `cents`
 .848 -> .853; Pandora `tiefr` 66% -> 69%, `bend` .60 -> .62, `cents` 85% ->
 86%; but IK_plus `travel` .98 -> .96 and Bangkok_Knights `aud` .9481 -> .9471,
 so those two stay off. `tests/test_vibrato_phase_s1.py`.
+
+**The digi dialect** (v0.5.699; `vibrato_phase.READ_DIGI`, `DIGI_VERIFIED`).
+Pygmies_Revenge's player drives a fourth, sampled voice (`track_voices` 4), but
+its vibrato update is the classic all-absolute one, run for the three SID voices
+only, with the same age-4 gate, so the pass reads it as a three-voice player
+(`_counter_cells`). Three more things had kept `note_phases` empty on it: its
+init runs `SEI` / `LDA $DD0D` / `CLI`, which the init interpreter declines
+(`_init_run` re-runs it on a copy with those turned into no-ops, only where an
+`LDA #imm` overwrites the CIA read); a voice's first event may select
+instrument 0 (`$80 00`), so the record the walk keeps must come from the
+original's own events rather than the converted blob (`_digi_rows` reads `$80`,
+`$82`/`$83`, `$C0`+ and `$81` along the orderlist's first lap); and `$83 b d`
+gives one event its own vibrato byte after a delay, which the blob cannot say
+(such a note keeps its record's vibrato, but its steps are still walked). With
+these the model's counter and direction equal the traced cells on every frame
+of the first lap, 14848 frames on each of the three voices (v0.5.698,
+historical). `DIGI_VERIFIED` names only Pygmies_Revenge: After_8, Off_the_Cuff,
+Mr_Meaner and Rock_Tells_the_Tale use the same update, but they are DIGI files on
+hold (`hold.py`), and Rock_Tells_the_Tale's voices 0 and 2 leave the model from
+frame ~435. Adopted on Pygmies_Revenge (`-t 180 --presets --sound`): `tiefr`
+41% -> 60%, `cents` 89% -> 95%, `aud` +.0027, no printed column falling.
+`tests/test_vibrato_phase_pygmies.py` pins it; with `READ_DIGI` off 6 of its 7
+tests fail.
 
 ## `--pitch-lead-tie` (drum attacks open on their own pitch)
 
@@ -4143,8 +4181,13 @@ in front of an unpaid 6% rate error). Measured at 64c8265 (`-t 180 --presets
 prior `0.02 * startup_lag`, and the packed song's notes sit half a frame off a
 frame boundary (odd call of a 2-call frame), so the prior was 0.4 frame off
 before and 0.6 after; scored at its best prior (60 s prefix) each reads .9409 / .9808
-before and .9409 / .9804 after. Off by default and per song: Knucklebusters_1 ships it
-and Star_Paws does not, for the `aud`/`loud` fall above; forced on it also
+before and .9409 / .9804 after. Off by default and per song: Knucklebusters_1 ships it.
+Star_Paws was kept off for the `aud`/`loud` fall above until v0.5.700: after the
+sub-frame `aud` alignment of v0.5.686 the fall no longer reproduces (re-measured
+at ec0e6f6, `-t 180 --presets --sound`: `otime` 19% -> 80%, `wave` 77% -> 93%,
+`gate` 65% -> 80%, `aud` .9395 -> .9400, `loud` .9814 -> .9816, no printed
+column falling), and it ships it too (`tests/test_presets_below_99_round17.py`).
+Forced on it also
 moves Auf_Wiedersehen_Monty, Delta, Kings_of_the_Beach_ingame, Nineteen,
 Sigma_Seven, Trans-Atlantic_Balloon_Challenge and Wiz, none measured.
 `tests/test_first_rows.py` pins it.

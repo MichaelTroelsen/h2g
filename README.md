@@ -125,6 +125,7 @@ Each option's behaviour, and the measurement behind it, is in
 - [`--max-hard-restart` (the player's own limit)](docs/OPTIONS.md#--max-hard-restart-the-players-own-limit)
 - [`--sustain-exact` (the sustain nibble as the SID reads it)](docs/OPTIONS.md#--sustain-exact-the-sustain-nibble-as-the-sid-reads-it)
 - [`--no-hard-restart` (stop resetting the envelope before every note)](docs/OPTIONS.md#--no-hard-restart-stop-resetting-the-envelope-before-every-note)
+- [`--vibrato-phase` (each note in the original's free-running vibrato phase)](docs/OPTIONS.md#--vibrato-phase-each-note-in-the-originals-free-running-vibrato-phase)
 - [`--regrid` (a row that is not a whole number of play calls)](docs/OPTIONS.md#--regrid-a-row-that-is-not-a-whole-number-of-play-calls)
 - [Per-song presets — `presets.json`](docs/OPTIONS.md#per-song-presets--presetsjson)
 

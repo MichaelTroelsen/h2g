@@ -16154,6 +16154,23 @@ or never use the byte (W_A_R {0, 2}, Go_Go_Dash {0, 2}: neither visible phase
 occurs). Lion_Heart and Samantha_Fox were the two left; Samantha_Fox has its
 clock since v0.5.561 (above).
 
+**A JMP-form cell the init primes (v0.5.699, `call_phase.primed_gate_byte`).**
+`nibble_gate_byte` takes the cell's start from the file image, which is right
+only where the gate's reload `STA` is the one store to the cell. Dragons_Lair_Part_II's
+init primes it per subtune (`arpeggio._init_primes_outer`: `LDA table,X / STA
+gate-immediate / STA cell`, cell `$CC25`), so the image byte belongs to another
+subtune, `nibble_gate_byte` declined, and `startup_phase` declined with it: the
+song kept gt2reloc's default startup row and one attack in three on every voice
+sat a frame late (`onset_timing` .666). `startup_phase` now falls back, for the
+JMP form only, to the byte the init run leaves in the cell for the start
+subtune (`arpeggio._init_cells`; a cell the run did not execute is declined,
+as the init interpreter declines anything else). Measured at 945e2d3 (`-t 180
+--presets --sound`): Dragons_Lair_Part_II `wave` .95 -> 1.00, `onset_timing`
+.67 -> 1.00, `gate` .52 -> .67, `tiefr` 83% -> 91%, `ctrl` 77% -> 83%; the
+corpus byte-hash moves that file alone. `call_phase.PRIMED_GATE_BYTE` is the
+seam `tests/test_wave_onset_mechanism.py` turns off (3 of its 6 tests fail
+without it).
+
 ### 7.zzzzzzz A wave step past note 95 read gt2reloc's orderlist addresses
 
 A wavetable right side `$00`-`$7F` is relative: both players look up
@@ -17613,3 +17630,15 @@ Measured at -t 180 under presets (`fidelity.measure`, base 841cf3d; melody, sequ
 Gremlins under forced `pulse_phase` has 197 patterns before the pass, 11 free slots, and 348 distinct clones wanted; the start subtune's voice 2 alone wants 67 (299 note rows, none with a taken command column). The in-window ranking spent all 11 on subtune 1 voice 0 (224 of 598 rows reach their phase) and left voice 2 at 0 of 299. That voice opens its notes on eight duty-cycle buckets in the original and on two in ours (`pphase` counts 13 planned against 7 reached). With the start subtune first, voice 2 reaches 88 of 299 rows and opens on 7 of 8 buckets: `pphase` 0.538 to 0.923, `aud` 0.9335 to 0.9400, `loud` 0.9710 to 0.9732, `poff` 0.9107 to 0.9124; no other scalar column moves. The price is subtune 1 voice 0 (224 to 0) and the Human_Race subtune 2 voice 1 reach (39 to 36). Nothing is adopted: Gremlins ships with `pulse_phase` off, so its columns move only once a preset turns the option on (the option alone, without this ranking, left them unchanged because voice 2 got no copy).
 
 `pspan` 0.73 on the same file is not a conversion defect: 1759 of the 1893 missing units are the original's voice 1 sweeping `$4xx` for its first 146 frames with the gate never set (the voice's first note is at frame 146), and 134 more are voice 0's `$0C8`/`$07A` on frames 0-1. Counted from each side's own first gate-on the span is 5024 against 5024.
+
+### 7.NEW The digi dialect's vibrato is the classic counter, read on three of its four voices: Pygmies_Revenge
+
+The free-running classic vibrato counter `vibrato_phase` simulates (§ 7.gggggg and `docs/OPTIONS.md` § `--vibrato-phase`) was never read on a digi-dialect file, because every reader stopped at `track_voices` 4. Pygmies_Revenge (not held: SIDId tags it plain Rob_Hubbard, `hold.RELEASED`) shows the fourth voice is a separate engine: `$166F` holds 2, the voice loops are `LDX $166F ... DEX / BPL`, the vibrato cells `$1003/$1006/$1009 + X` are three bytes each, and the sampled voice has its own code at `$14CC`. Its update at `$1247` is the classic all-absolute one and its age gate `$12C4 LDA $1694,X / CMP #4 / BCC` is the same `FIRST_ACTIVE` gate (siddump of the original shows the swing first on frame 4 after a fetch). So the counter is read as a three-voice player's (`vibrato_phase._counter_cells`, gated by `READ_DIGI` and the by-title list `DIGI_VERIFIED`).
+
+Three more readings were needed before `note_phases` gave anything:
+
+* **The clock comes off an init the interpreter refused.** The init at `$2829` runs `SEI ... LDA $DD0D / LDA #$40 / STA $1671 / CLI / RTS`; `arpeggio._init_cells` declines the interrupt instructions. `_init_run` repeats the run on a copy where `SEI`/`CLI` are `NOP`s and a CIA read immediately overwritten by `LDA #imm` is neutralised. Nothing stored depends on either, and any other instruction still declines. It reads outer 0, inner 0, three working calls a row, and the outer gate's skip 3 patched into the `LDA #skip` operand at `$107A`.
+* **The record comes from the original's events, not the blob.** A voice's first event may select instrument 0 (`$80 00`): voice 1 holds record 0 (no vibrato byte) from its first fetch, where the new-song call left record 15 (byte `$22`). A model that kept record 15 stepped the counter 16 times the player did not, and every later note on the voice was out of phase. `_digi_rows` walks the orderlist's first lap in the digi grammar (`$80` instrument, `$82`/`$83` two-operand commands, `$C0`+ duration, `$81` end), checks its fetch rows against the converted blob's, and gives `note_phases` each row's record.
+* **`$83 b d` is a one-event override.** It gives the event vibrato byte `b` after `d + 1` frames of the `$1684,X` countdown; the fetch zeroes `$1681,X` and `$1684,X` at `$10F9` before reading them, so the override lasts one event. The blob carries neither, so such a note keeps its record's vibrato; its counter steps are still walked, which keeps later notes in phase.
+
+With all four, the model's counter and direction cells equal the traced ones on every frame of the first lap, 14848 frames on each of the three voices (siddump `-t300 -w`, `calls=1`; v0.5.698, historical). The same model reads After_8, Off_the_Cuff and Mr_Meaner on every frame of 120 s and Rock_Tells_the_Tale until frame ~435 on voices 0 and 2, but those are DIGI files on hold and stay out of `DIGI_VERIFIED`. `vibrato_phase` is adopted on Pygmies_Revenge at v0.5.699: `tiefr` 41% -> 60%, `cents` 89% -> 95%, `aud` +.0027, no printed column falling; the corpus byte-hash moves that file alone among the files the reading reaches. `tests/test_vibrato_phase_pygmies.py` fails 6 of 7 with `READ_DIGI` off. A side effect pinned elsewhere: Pygmies_Revenge's stride-16 rescue (`tests/test_stride16_asl4_rescue.py`) now has a second consumer of the rescued start instrument, so that test turns `vibrato_phase` off to keep measuring the rescue alone.
