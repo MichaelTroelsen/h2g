@@ -1,5 +1,5 @@
 {
-  "generator": "h2g 0.5.703 presets.py",
+  "generator": "h2g 0.5.704 presets.py",
   "corpus": "..\\..\\c64server\\SIDM2\\SID\\Hubbard_Rob",
   "always": {
     "format": "gts5",
@@ -2533,8 +2533,6 @@
       "sfx_drum": true,
       "wave_program": true,
       "pitch_seq": true,
-      "master_volume": true,
-      "rest_envelope_silence": true,
       "gate_off_firstwave_instruments": [
         1,
         2,
@@ -2598,7 +2596,9 @@
         60,
         61,
         62
-      ]
+      ],
+      "master_volume": true,
+      "rest_envelope_silence": true
     },
     "Monty_on_the_Run.sid": {
       "max_rows": 128,
@@ -2684,7 +2684,7 @@
       "pack": true,
       "prune": false,
       "dedup": true,
-      "bytes": 36147,
+      "bytes": 36211,
       "subtunes": 1,
       "rows": 12698,
       "multiplier": 2,
