@@ -4,6 +4,10 @@ Versioning: the single source of truth is `__version__` in
 `python/h2g/__init__.py`. Bump the patch on every commit with
 `python python/bump_version.py "short description"`.
 
+## 0.5.704 — 2026-12-07
+
+- Adopt the Mozart arp fix, Mega_Apocalypse gate-off arm and pulse_phase on Last_V8
+
 ## 0.5.703 — 2026-12-06
 
 - drum_long at -S1: replace a next-row vibrato damp, size the chain on the record's own row

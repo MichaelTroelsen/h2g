@@ -102,6 +102,18 @@ in-process experiment reached Nineteen melody .9996 with `rest_envelope_silence`
   (`sfx_only_patterns`), so the stray row's voice is never touched. A record with
   real use on another voice still clicks voice 3 from there and is left alone.
 
+**The note a click leads into (envelope kind, gate-off firstwave).** With
+`gate_off_firstwave_instruments` on the drum record, the init frame of the note
+the click leads into names a waveform (`$40`, gate clear) one frame before the
+note's pitch. The click's 4-frame window (the original's next note is 4 frames
+after its click, and so is ours) ends on that frame, so the harness reads
+`noi -- -- pul` where the original reads `noi -- -- --`: `onset` 100% -> 90% on
+Mega_Apocalypse, the one instrument at ADSR `$0000` (26 of its 93 clicks).
+That one note names a clone of the drum record with the test bit firstwave
+(`successor_of`, `_restore_row`) and the next note row names the drum back.
+Inert where the drum's firstwave is the test bit, so the shipped Mega does not
+move (corpus byte-hash, 89 converted files, 0 moved).
+
 **Room.** The program is six rows and Mega_Apocalypse's wavetable holds 254 of
 255. Six of those rows are `$FF 00` stops that NOTHING reaches -- the fifth row
 of a five-row instrument block whose program already stopped at the fourth (rows
@@ -121,9 +133,10 @@ from __future__ import annotations
 
 from typing import Dict, List, Optional, Tuple
 
-from .constants import (CMD_SETAD, CMD_SETSR, CMD_TONEPORTA, GT_FIRST_NOTE,
-                        GT_KEYOFF, GT_LAST_NOTE, GT_MAX_TABLELEN, GT_REST,
-                        GT_WAVE_JUMP, TEMPO_DUTY_MAX_CLONE)
+from .constants import (CMD_SETAD, CMD_SETSR, CMD_TONEPORTA,
+                        FIRSTWAVE_TESTBIT, GT_FIRST_NOTE, GT_KEYOFF,
+                        GT_LAST_NOTE, GT_MAX_TABLELEN, GT_REST, GT_WAVE_JUMP,
+                        TEMPO_DUTY_MAX_CLONE)
 from .dead_blocks import (WAVE_SETPTR, reached_rows, remap_setwaveptr,
                           setwaveptr_operands)
 from .drums import _sfx_drum_entries
@@ -195,6 +208,13 @@ def _effect_byte(out, instr_at: int, g: int) -> Optional[int]:
         return int(parts[2], 16)
     except ValueError:
         return None
+
+
+def _gate_off_firstwave(out, instr_at: int, g: int) -> bool:
+    """Whether record `g`'s firstwave names a waveform with the gate clear
+    (`goatwriter.instruments.gate_off_firstwave`), not the test bit."""
+    fw = out[instr_at + 1 + (g - 1) * INSTR_BYTES + 8]
+    return fw != FIRSTWAVE_TESTBIT and bool(fw & 0xF0) and not fw & 0x01
 
 
 def _carries_hit(wave_entries: List[Tuple[int, int]], start: int,
@@ -274,7 +294,9 @@ def click_rests(patterns: List[List[int]], entry: Dict[int, set],
                 clone_of: Dict[int, int], envelope_kind: bool = False,
                 entry_note: Optional[Dict[int, set]] = None,
                 sfx_patterns: Optional[set] = None,
-                silenced: bool = False
+                silenced: bool = False,
+                successor_of: Optional[Dict[int, int]] = None,
+                successors_used: Optional[set] = None
                 ) -> Tuple[List[List[int]], int, set]:
     """(patterns, rests rewritten, drum instruments used). Changed patterns
     are COPIES; see the module docstring for what qualifies. `envelope_kind`
@@ -285,7 +307,13 @@ def click_rests(patterns: List[List[int]], entry: Dict[int, set],
     given, restricts the rewrite to the patterns it names. `silenced` takes a
     testbit-kind rest without the `CMD_SETSR $00` row: the player zeroes the
     pair in the rest branch (`det.rest_silence_envelope`) and the clone's own
-    `$0000` spells that, so the row is not what qualifies the rest."""
+    `$0000` spells that, so the row is not what qualifies the rest.
+    `successor_of` maps a drum instrument to a clone whose firstwave is the
+    test bit again (`_successor_clones`): the note the click leads into names
+    it instead of the drum, and the next note row of the pattern names the
+    drum back, so the clone plays that one note only. A click whose pattern
+    has no later note row to restore on keeps the drum. `successors_used`
+    receives the drums whose clone was named."""
     out: List[List[int]] = []
     placed = 0
     used: set = set()
@@ -344,13 +372,41 @@ def click_rests(patterns: List[List[int]], entry: Dict[int, set],
                 if ((cmd in (CMD_SETSR, CMD_SETAD) and data == 0)
                         or (cmd == CMD_SETWAVE and data == REST_SILENT_WAVE)):
                     copy[4 * k + 2] = copy[4 * k + 3] = 0
-            if not nxt[1]:
+            succ = (successor_of or {}).get(drum)
+            if succ is not None and nxt[1] in (0, drum):
+                back = _restore_row(copy, h, rows)
+                if back is None:
+                    succ = None
+                else:
+                    copy[4 * h + 1] = succ
+                    if not copy[4 * back + 1]:
+                        copy[4 * back + 1] = drum
+                    if successors_used is not None:
+                        successors_used.add(drum)
+            if succ is None and not nxt[1]:
                 copy[4 * h + 1] = drum
             placed += 1
             used.add(drum)
             r = h
         out.append(pat if copy is None else copy)
     return out, placed, used
+
+
+def _restore_row(pat: List[int], h: int, rows: int) -> Optional[int]:
+    """The row after the click's successor note `h` where the drum record is
+    named back: the first later row that names an instrument already (the
+    successor then reaches no further) or note row. None where the pattern
+    ends or a toneportamento comes first -- the clone would run on into the
+    next note, or the next pattern."""
+    for k in range(h + 1, rows):
+        note = pat[4 * k]
+        if note == GT_ENDPATT:
+            return None
+        if pat[4 * k + 1]:
+            return k
+        if GT_FIRST_NOTE <= note <= GT_LAST_NOTE:
+            return None if pat[4 * k + 2] == CMD_TONEPORTA else k
+    return None
 
 
 def _starts_of(out: bytearray, instr_at: int, written: int) -> List[int]:
@@ -474,6 +530,31 @@ def sfx_rest_click_plan(det, tracks: List[List[int]],
         new, placed, used = click_rests(patterns, entry, clone_of,
                                         envelope_kind, carried, only,
                                         silenced=True)
+    successor_of: Dict[int, int] = {}
+    if envelope_kind:
+        # A drum whose firstwave is gate-off (`gate_off_firstwave_instruments`)
+        # names a waveform on the note-init frame, the frame BEFORE the
+        # note's pitch -- and the click's 4-frame window ends there: the
+        # harness reads the note's waveform as the click's fourth frame
+        # (`noi -- -- pul` against the original's `noi -- -- --`, onset 100%
+        # -> 90% on Mega_Apocalypse). The one note a click leads into takes a
+        # clone whose firstwave is the test bit again.
+        wanted = [g for g in sorted(used, key=clone_of.get)
+                  if _gate_off_firstwave(out, instr_at, g)]
+        base = written + len(clone_of)
+        trial = {g: base + 1 + k for k, g in enumerate(wanted)
+                 if base + 1 + k <= ceiling}
+        if trial:
+            got: set = set()
+            new2, placed2, _ = click_rests(
+                patterns, entry, clone_of, envelope_kind, carried, only,
+                silenced=True, successor_of=trial, successors_used=got)
+            if got:
+                successor_of = {g: base + 1 + k for k, g in enumerate(
+                    g for g in wanted if g in got)}
+                new, placed, _ = click_rests(
+                    patterns, entry, clone_of, envelope_kind, carried, only,
+                    silenced=True, successor_of=successor_of)
     written_before = written
     for g in sorted(clone_of, key=clone_of.get):
         rec = bytearray(out[instr_at + 1 + (g - 1) * INSTR_BYTES:
@@ -485,6 +566,12 @@ def sfx_rest_click_plan(det, tracks: List[List[int]],
         rec[4] = 0x00                  # filter likewise
         # firstwave: the rest's parked $08
         rec[8] = ENVELOPE_FIRSTWAVE if envelope_kind else REST_SILENT_WAVE
+        out += rec
+        written += 1
+    for g in sorted(successor_of, key=successor_of.get):
+        rec = bytearray(out[instr_at + 1 + (g - 1) * INSTR_BYTES:
+                            instr_at + 1 + g * INSTR_BYTES])
+        rec[8] = FIRSTWAVE_TESTBIT
         out += rec
         written += 1
     out[instr_at] = written

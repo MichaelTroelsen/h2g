@@ -985,7 +985,8 @@ def _wavetable_entries(sid: SidFile, det: Detection, i: int, effects: bool,
         # `$090E`/`$080C` and International_Karate's `$0A08`/`$0F0B` alternate
         # in runs of 2 and 3 frames, their other records in 1s and 2s -- where
         # every shape here held a half for exactly one frame. None (the old
-        # one-frame half) for the fixed dialect and for Mozart.
+        # one-frame half) for the fixed dialect; Mozart's constant mask reads
+        # as one counter step a half, 3 calls at -S2 behind its outer gate.
         arp_half = (nibble_arp_half_calls(sid, det, arp_note, multiplier,
                                           gate_skip)
                     if effects and not arp_fixed else None)

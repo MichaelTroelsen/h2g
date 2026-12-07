@@ -1740,6 +1740,9 @@ NIBBLE_PERIODS = {
     "Chicken_Song": (0x0C, 4, 1, 0x15C3),
     "Hollywood_or_Bust": (0x0C, 4, 1, 0x09A2),
     "Formula_1_Simulator": (0x0C, 4, 1, 0xC4F9),     # the ADC spelling
+    # Constant `AND #$01` (no mask stored over the operand): interval -1,
+    # every record's half one counter step (below-99-mozart, v0.5.704).
+    "Mozart": (-1, 1, 1, 0x0C3E),
 }
 # The two with no outer gate in front of the counter's INC.
 NIBBLE_UNGATED = {"Chicken_Song", "Hollywood_or_Bust"}
@@ -1757,9 +1760,9 @@ def test_the_nibble_period_is_read_from_every_file():
         assert per.half(0x0C) == want[1] and per.half(0x05) == 1
         assert nibble_arp_counter_gated(sid, per) == (
             name not in NIBBLE_UNGATED), name
-    # Mozart's nibble block masks with a constant `#$01`, and the fixed
-    # dialect has no nibble block at all.
-    for name in ("Mozart", "Commando", "Zoids"):
+    # The fixed dialect has no nibble block at all. (Mozart's constant
+    # `#$01` mask reads since below-99-mozart: see NIBBLE_PERIODS.)
+    for name in ("Commando", "Zoids"):
         sid, det = _det(CORPUS / f"{name}.sid")
         assert nibble_arp_period(sid, det) is None, name
         assert det.arp_nibble_period is None, name
@@ -1777,7 +1780,9 @@ def test_the_nibble_half_is_per_record_and_per_passing_call():
              ("International_Karate", 10, None, 0x0C, 20),
              ("Formula_1_Simulator", 2, 4, 0x0C, 10),
              ("Hollywood_or_Bust", 1, None, 0x0C, 4),
-             ("Mozart", 2, 2, 0x0C, None)]
+             # Mozart: one counter step behind the outer gate (reload 2)
+             # is 1.5 frames, 3 calls at -S2 (was None: a frame, 2 calls).
+             ("Mozart", 2, 2, 0x0C, 3)]
     for name, m, skip, nib, want in cases:
         sid, det = _det(CORPUS / f"{name}.sid")
         got = nibble_arp_half_calls(sid, det, nib, m, skip)

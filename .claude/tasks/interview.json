@@ -1,129 +1,32 @@
 {
- "generated_from": {
-  "head": "7cd9f0a",
-  "plan_head": "945e2d3"
- },
+ "generated_from": {"head": "7516e50", "plan_head": "945e2d3"},
  "blockers": [
-  {
-   "id": "adopt-kentilla-classic-depth-trim",
-   "kind": "decision",
-   "title_at_research": "Kentilla: adopt CLASSIC_DEPTH_CMP_TRIM on records 2 and 7 (heard instr 38% -> 76%, depth 1.24 -> .97, tie 1.15 -> .98) at the cost of bend .89 -> 1.18 and travel .982 -> .972",
-   "blocked_on_at_research": "user: the clean bar refuses auto-adopt -- the trim 8 was picked by score across arms (refuse_re 'tuned'), and printed bend overshoots (.89 -> 1.18) while travel falls. Adopt as the patch stands, or leave it?",
-   "current_behaviour": "vibrato.py CLASSIC_DEPTH_CMP_TRIM has no Kentilla entry; final.patch applies on 7cd9f0a",
-   "sources": [
-    "C:/t/below-99-kentilla/final.patch",
-    "runs.jsonl below-99-kentilla"
-   ],
-   "options": [
-    {
-     "label": "Adopt",
-     "consequence": "instr 38->76%, depth 1.24->.97, tie 1.15->.98; bend .89->1.18, travel .982->.972"
-    },
-    {
-     "label": "Leave it",
-     "consequence": "nothing lands"
-    }
-   ],
+  {"id": "adopt-mega-apocalypse-gate-off-arm", "kind": "decision",
+   "title_at_research": "Mega_Apocalypse: adopt gate_off_firstwave_instruments 1..62 plus final.patch (wave 90->97, gate 81->99, hold 10->90) at printed cents 96->95 and ring 1.42->1.56?",
+   "blocked_on_at_research": "user: the clean bar refuses auto-adopt -- printed cents 96->95 and ring 1.42->1.56 fall; the finding explains both (newly scored init frame; voice 2 rest-park over-count pre-existing), but an explained fall still counts. Adopt, or leave it?",
+   "current_behaviour": "presets.json Mega_Apocalypse has no gate_off_firstwave_instruments; final.patch (sfx_rest_click successor) applies on 7516e50 and is inert on shipped presets",
+   "sources": ["C:/t/below-99-mega-apocalypse/finding.md", "C:/t/below-99-mega-apocalypse/r2/abGs.txt"],
+   "options": [{"label": "Adopt", "consequence": "wave 90->97, gate 81->99, hold 10->90, sync .91->1.08; cents 96->95, ring 1.42->1.56"}, {"label": "Leave it", "consequence": "nothing lands"}],
    "recommendation": "Adopt",
-   "why": "the heard-instrument gain is the largest measured on any open item and the costs are bend/travel shape columns",
-   "question": "Kentilla trim 8 (chosen by score)?",
-   "unblocked_by_research": false
-  },
-  {
-   "id": "adopt-ik-classic-depth-trim",
-   "kind": "decision",
-   "title_at_research": "International_Karate: adopt the derived CLASSIC_DEPTH_CMP_TRIM 5 on records 5 and 17 (bend 1.10 -> 1.05, travel 1.06 -> 1.00, vib .87 -> .88) at the cost of heard instr .854 -> .851",
-   "blocked_on_at_research": "user: the clean bar refuses auto-adopt -- aud does not rise (91 -> 91) and heard instr falls .854 -> .851 (pitch 45 -> 49 of 1288 notes); the trim itself is derived, nothing printed falls, hash moves IK alone. Adopt, or leave it?",
-   "current_behaviour": "no IK entry; final.patch applies on 7cd9f0a",
-   "sources": [
-    "C:/t/ik-classic-depth-trim/final.patch"
-   ],
-   "options": [
-    {
-     "label": "Adopt",
-     "consequence": "bend 1.10->1.05, travel 1.06->1.00; heard instr .854->.851"
-    },
-    {
-     "label": "Leave it",
-     "consequence": "nothing lands"
-    }
-   ],
+   "why": "the cents fall is a frame that was already wrong becoming scored (369/369 identical registers), and the arm repairs voice 1's ring; the ring ratio rise is voice 2's pre-existing over-count",
+   "question": "Mega_Apocalypse gate-off arm?", "unblocked_by_research": false},
+  {"id": "adopt-pulse-phase-last-v8", "kind": "decision",
+   "title_at_research": "Last_V8 + Last_V8_C128_version: adopt pulse_phase (pphase .42->.96, poff 86->95, aud +.007/+.004) at printed bend 1.44->1.55 and cents 94->93?",
+   "blocked_on_at_research": "user: the clean bar refuses auto-adopt -- printed bend moves 1.44->1.55 (agent: head/tail reclassification, total travel identical) and cents 94->93. Adopt, or leave it?",
+   "current_behaviour": "presets.json: pulse_phase absent on both Last_V8 entries",
+   "sources": ["C:/t/below-99-last-v8/finding.md", "C:/t/below-99-last-v8/pp_ab.md"],
+   "options": [{"label": "Adopt", "consequence": "pphase .42->.96, poff 86->95, aud +.007/+.004; bend 1.44->1.55, cents 94->93"}, {"label": "Leave it", "consequence": "nothing lands"}],
    "recommendation": "Adopt",
-   "why": "derived trim, nothing printed falls, the heard cost is 4 of 1288 notes",
-   "question": "IK derived trim 5?",
-   "unblocked_by_research": false
-  },
-  {
-   "id": "adopt-drum-held-tick-clear-proteus-spellbound",
-   "kind": "decision",
-   "title_at_research": "Proteus/Spellbound: adopt the drum tick clear (final.patch ready; gate .909 -> .913 and .926 -> .934; Spellbound aud -.0004 unprinted, loud_ratio 1.008 -> .986)",
-   "blocked_on_at_research": "user: the clean bar refuses auto-adopt -- DRUM_HELD_HEADROOM = 40 is a proxy threshold the agent calls 'not derived' (refuse_re), and Spellbound's aud/loud_ratio fall below printed precision. Adopt as the patch stands, or leave it?",
-   "current_behaviour": "no tick clear; final.patch applies on 7cd9f0a",
-   "sources": [
-    "C:/t/drum-held-variant-tick-clear-proteus-spellbound/final.patch"
-   ],
-   "options": [
-    {
-     "label": "Leave it",
-     "consequence": "nothing lands"
-    },
-    {
-     "label": "Adopt",
-     "consequence": "gate +.004/+.009; Spellbound loud_ratio 1.008->.986"
-    }
-   ],
-   "recommendation": "Leave it",
-   "why": "gains are small and rest on an undrived threshold 40",
-   "question": "Drum tick clear?",
-   "unblocked_by_research": false
-  },
-  {
-   "id": "thundercats-rest-wave-silence-adoption",
-   "kind": "decision",
-   "title_at_research": "Thundercats: adopt rest_wave_silence? (forced: ctrl .868 -> .983, hold .909 -> 1.000, holdn .955 -> 1.000, adsr .979 -> .988, aud flat; tie_ratio .986 -> .975 falls)",
-   "blocked_on_at_research": "user: the clean bar refuses auto-adopt (tie_ratio .986 -> .975 falls while ctrl/hold rise). Adopt, or leave?",
-   "current_behaviour": "Thundercats lacks rest_wave_silence in presets.json",
-   "sources": [
-    "C:/t/below-99-filter-corpus-mechanism/arm_Thundercats_rws.json"
-   ],
-   "options": [
-    {
-     "label": "Adopt",
-     "consequence": "ctrl .868->.983, hold .909->1.000; tie .986->.975"
-    },
-    {
-     "label": "Leave it",
-     "consequence": "nothing lands"
-    }
-   ],
+   "why": "large pulse and aud gains; the bend move is a classification shift with identical total travel, and the cents miss median improves 187->134",
+   "question": "Last_V8 pulse_phase?", "unblocked_by_research": false},
+  {"id": "adopt-mozart-constant-mask-nibble-arp", "kind": "decision",
+   "title_at_research": "Mozart: land the constant-mask nibble arp patch (tiefr .49->.97, cents .93->.99, tie 2.05->1.03, aud +.003) at printed slides 15699->15803 and travel 1.28->1.29?",
+   "blocked_on_at_research": "user: the clean bar refuses auto-adopt -- printed travel 1.28->1.29 and slides 15699->15803 move away from the original (voice 0's vibrato, previously overwritten by the every-frame toggle, now shows one frame late). Adopt, or leave it?",
+   "current_behaviour": "detect.nibble_arp_period reads None for Mozart, so arp halves toggle every frame; final.patch applies on 7516e50",
+   "sources": ["C:/t/below-99-mozart/final.patch", "runs.jsonl below-99-mozart"],
+   "options": [{"label": "Adopt", "consequence": "tiefr .49->.97, cents .93->.99, tie 2.05->1.03, aud +.003; slides +0.7%, travel +0.9%"}, {"label": "Leave it", "consequence": "nothing lands"}],
    "recommendation": "Adopt",
-   "why": "large ctrl/hold rises against a ~1pp tie fall, aud flat",
-   "question": "Thundercats rest_wave_silence?",
-   "unblocked_by_research": false
-  },
-  {
-   "id": "thrust-intro-vibrato-rshift-trade",
-   "kind": "decision",
-   "title_at_research": "Thrust record $1C (intro vibrato): emit rshift 1 at -S3 -- bend 2.27x -> .89x, tiefr 64.3 -> 70.2%, aud +.0012, but cents 72.95 -> 71.69% and travel .81x -> 1.26x",
-   "blocked_on_at_research": "user: a printed column (cents) falls beyond noise and travel overshoots; the cmp value (9/12/15) is picked by score. Take the trade with a record-keyed override, or leave it?",
-   "current_behaviour": "record $1C emitted at rshift 2",
-   "sources": [
-    "runs.jsonl below-99-thrust"
-   ],
-   "options": [
-    {
-     "label": "Leave it",
-     "consequence": "nothing lands"
-    },
-    {
-     "label": "Adopt",
-     "consequence": "bend 2.27->.89; cents 72.95->71.69, travel .81->1.26"
-    }
-   ],
-   "recommendation": "Leave it",
-   "why": "travel overshoots by more than bend gains in log space, and cents falls",
-   "question": "Thrust intro vibrato?",
-   "unblocked_by_research": false
-  }
+   "why": "derived from the player bytes, doubles tie agreement, and the costs are under 1% from a separate already-known vibrato mechanism",
+   "question": "Mozart arp fix?", "unblocked_by_research": false}
  ]
 }

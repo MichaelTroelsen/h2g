@@ -223,6 +223,20 @@ def fixed_arp_first_fetch(sid: SidFile, det: Detection) -> Optional[int]:
     return data[off]
 
 
+def nibble_arp_first_fetch(sid: SidFile, det: Detection) -> Optional[int]:
+    """`fixed_arp_first_fetch` for the nibble dialect, Mozart included.
+
+    Mozart has no inner speed gate (`$0829` is its outer gate only), so the
+    first row is fetched on the first passing call, the one the new-song
+    path resets the counter on: 0. Any other player keeps the gate byte.
+    """
+    first = fixed_arp_first_fetch(sid, det)
+    per = det.arp_nibble_period
+    if first is None and per is not None and per.interval < 0:
+        return 0
+    return first
+
+
 def fixed_arp_phases(sid: SidFile, det: Detection, tracks: List[List[int]],
                      patterns: List[List[int]]) -> dict:
     """{Goattracker instrument: the counter's residue on its attack frame}.
@@ -2913,7 +2927,7 @@ def nibble_arp_half_calls(sid: SidFile, det: Detection, nibble: int,
     """Calls each half of a nibble record's alternation lasts, or None.
 
     None where the block carries no period code (`det.arp_nibble_period`,
-    read once by `detect.nibble_arp_period`: Mozart, the fixed dialect, a
+    read once by `detect.nibble_arp_period`: the fixed dialect, a
     hand-built Detection) or where the answer is one frame of
     `multiplier` calls -- the half every shape has always emitted, so a
     record reading None keeps its bytes. Otherwise the record's own half in
@@ -3015,7 +3029,10 @@ def nibble_arp_counter_test(sid: SidFile,
         j = i + len(load)
         if j + 2 < len(data) and data[j] == 0x29 and data[j + 2] in (BEQ, BNE):
             a = sid.to_address(j + 1)
-            if data.find(bytes([0x8C, a & 0xFF, a >> 8])) >= 0:
+            if (data.find(bytes([0x8C, a & 0xFF, a >> 8])) >= 0
+                    or (per.interval < 0 and data[j + 1] == per.otherwise)):
+                # `per.interval < 0` is Mozart's constant mask: no `STY`
+                # stores it, the `AND #imm` is read as written.
                 branches.add(data[j + 2])
         i = data.find(load, i + 1)
     if len(branches) != 1:
@@ -3040,7 +3057,7 @@ def nibble_arp_phases(sid: SidFile, det: Detection, tracks: List[List[int]],
     if per is None:
         return {}
     test = nibble_arp_counter_test(sid, per)
-    first = fixed_arp_first_fetch(sid, det)
+    first = nibble_arp_first_fetch(sid, det)
     if test is None or first is None:
         return {}
     base = test[0]
@@ -3358,7 +3375,7 @@ def nibble_gate_phases(sid: SidFile, det: Detection, tracks: List[List[int]],
     if nibble_gate_byte(sid) is None:
         return {}
     test = nibble_arp_counter_test(sid, per)
-    first = fixed_arp_first_fetch(sid, det)
+    first = nibble_arp_first_fetch(sid, det)
     speeds = _gw_tempo.find_song_speeds(sid, det)
     if test is None or first is None or speeds is None:
         return {}
@@ -3426,7 +3443,7 @@ def nibble_gate_note_residues(sid: SidFile, det: Detection,
     if nibble_gate_byte(sid) is None:
         return None
     test = nibble_arp_counter_test(sid, per)
-    first = fixed_arp_first_fetch(sid, det)
+    first = nibble_arp_first_fetch(sid, det)
     speeds = _gw_tempo.find_song_speeds(sid, det)
     if test is None or first is None or speeds is None:
         return None

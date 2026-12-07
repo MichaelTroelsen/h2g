@@ -6850,9 +6850,14 @@ def _find_wave_eor(sid: SidFile, det: Detection) -> Optional[WaveEor]:
 #   Its octave records therefore go UP, which `_arp_relative` does not yet
 #   read (the period is read here; the sign is a separate defect).
 #
-# Mozart's block has no such code: its `AND #$01` is constant, so it reads as
-# None and every record keeps the one-frame half it always had.
+# Mozart's block has no such code: its `AND #$01` is constant
+# (`NIBBLE_ARP_CONSTANT_MASK_SHAPE`), read since below-99-mozart as `interval`
+# -1 and a one-step half for every record. Before that it read as None and
+# every record kept a one-frame half, which at -S2 toggled 1.5x too fast
+# (tiefr 49% -> 97%, cents 93% -> 99%, v0.5.704; tests/test_mozart_below_99.py).
 NIBBLE_ARP_PERIOD_SHAPE = "A0 ?? C9 ?? F0 02 A0 ?? 8C"
+# Mozart ($0B0C): `STA nibble / LDA ctr / AND #imm / BNE`, the `AND` constant.
+NIBBLE_ARP_CONSTANT_MASK_SHAPE = "AD ?? ?? 29 ?? D0"
 NIBBLE_ARP_PERIOD_OPCODE_SHAPE = (
     "C9 ?? F0 08 A0 ?? A9 E9 38 4C ?? ?? A0 ?? A9 69 18 8D")
 
@@ -6883,8 +6888,8 @@ def nibble_arp_period(sid: SidFile, det: Detection) -> Optional[NibbleArpPeriod]
 
     Re-finds the block `_find_effect_routines` reports as `arp` (the `LSR x4
     / STA` into the `SBC` operand) and reads the code that follows its store.
-    None for the fixed-interval dialect, for a player with no nibble block,
-    and for a nibble block with a constant mask (Mozart).
+    None for the fixed-interval dialect and for a player with no nibble
+    block. A constant `AND #imm` mask (Mozart) reads as `interval` -1.
     """
     if det.arp_fixed_up:
         return None
@@ -6905,6 +6910,12 @@ def nibble_arp_period(sid: SidFile, det: Detection) -> Optional[NibbleArpPeriod]
     elif match_at(d, p, NIBBLE_ARP_PERIOD_OPCODE_SHAPE):
         interval, on, other = d[p + 1], d[p + 13], d[p + 5]
         q = p + 17 + 6                    # past both `STA` and `STY`
+    elif match_at(d, p, NIBBLE_ARP_CONSTANT_MASK_SHAPE):
+        # Mozart ($0B0F): the `AND` carries its mask as an immediate, no
+        # per-record choice stored over it. Every record's half is one
+        # counter step; `interval` is a value no nibble reaches.
+        interval, on, other = -1, d[p + 4], d[p + 4]
+        q = p
     else:
         return None
     if any(m == 0 or m & (m - 1) for m in (on, other)):
