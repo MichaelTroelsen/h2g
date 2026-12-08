@@ -116,12 +116,18 @@ def test_flash_gordon_voice_2_final_note_keeps_366c():
         convert(str(CORPUS / "Flash_Gordon.sid"), log=lines.append, **opts))
     assert any("Held envelope" in ln and "1 declined" in ln
                for ln in lines), lines
-    # The clone is record 08's bytes with $366C; pattern 69's row 0 names it.
+    # The clone is record 08's bytes with $366C; the pattern voice 2 plays at
+    # position 86 names it on row 0. That was $45 (69) until v0.5.705 shipped
+    # `pulse_phase` on Flash_Gordon, which plays a phase copy there: $94, the
+    # same rows plus a CMD_SETPULSEPTR on row 0. Found by running it.
     clone = [i for i in song.instruments
              if i.name.startswith("08:") and i.adsr == "$366C"]
     assert len(clone) == 1
-    row = song.patterns[69][0:4]
+    assert song.tracks[2][86] == 0x94, song.tracks[2][80:96]
+    row = song.patterns[0x94][0:4]
     assert row[1] == clone[0].number, row
-    # The tie writes after it (pattern $47 rows 3 and 5) would reload $2C9C.
-    assert song.patterns[71][3 * 4 + 2] == 0
-    assert song.patterns[71][5 * 4 + 2] == 0
+    # The tie writes after it (pattern $44 at position 88, $47 before
+    # v0.5.705; rows 3 and 5) would reload $2C9C.
+    assert song.tracks[2][88] == 0x44, song.tracks[2][80:96]
+    assert song.patterns[0x44][3 * 4 + 2] == 0
+    assert song.patterns[0x44][5 * 4 + 2] == 0

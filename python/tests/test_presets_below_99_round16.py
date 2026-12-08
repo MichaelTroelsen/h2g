@@ -4,7 +4,9 @@
   (Flash_Gordon measured the same, .81 -> 1.00, but held back: it re-shapes
   three pinned Flash_Gordon entry-split tests): forced A/B (`C:/t/below-99-pulse-corpus-mechanism/ab10.md`)
   pphase .79/.83/.67 -> 1.00/1.00/.93, Game_Killer poff 84 -> 87%,
-  Phantoms depth .78 -> .84; no printed column falls.
+  Phantoms depth .78 -> .84; no printed column falls. Flash_Gordon was
+  adopted in v0.5.705 once the three pins were shown to be renumberings
+  (its pulse phase copies settle one free-note split themselves).
 * `vibrato_phase` on Pygmies_Revenge, which the digi reading in
   `vibrato_phase.note_phases` now covers: tiefr 41 -> 60%, cents 89 -> 95%,
   aud +.0027; no printed column falls.
@@ -25,6 +27,7 @@ PRESETS = pathlib.Path(__file__).resolve().parents[2] / "presets.json"
 
 ADOPTED = {
     "Game_Killer.sid": "pulse_phase",
+    "Flash_Gordon.sid": "pulse_phase",
     "Pacific_Coast.sid": "pulse_phase",
     "Phantoms_of_the_Asteroid.sid": "pulse_phase",
     "Pygmies_Revenge.sid": "vibrato_phase",

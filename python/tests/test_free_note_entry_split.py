@@ -196,7 +196,12 @@ def test_flash_gordon_settles_pattern_64(monkeypatch):
     # $8A since `_slice_pattern` stopped emitting the row-less tail pattern
     # (tests/test_slice_no_lone_end_tail.py): Flash_Gordon had one at $89, so
     # the second source moves down by one -- found by running it, not derived.
-    assert sorted(set(copies.values())) == [0x61, 0x8A]
+    # [$84] since v0.5.705 ships `pulse_phase` on Flash_Gordon: the pulse
+    # phase pass copies $61 once per entry (CMD_SETPULSEPTR $0F on the copy
+    # entered holding 2, $96 on the one holding 11), so neither copy is
+    # entered with two instruments and $61 needs no split; $84 is $8A's rows
+    # renumbered. Found by running it, not derived.
+    assert sorted(set(copies.values())) == [0x84]
 
 
 @needs_corpus

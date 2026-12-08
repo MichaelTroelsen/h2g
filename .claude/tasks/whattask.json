@@ -1,14 +1,14 @@
 {
  "generated_from": {
-  "head": "945e2d3",
-  "focus": "round 16: user's below-99% sweep of build/listen/index.html (v0.5.698): 7 column-family mechanisms + songs with a column under 50%",
-  "date": "2026-12-05",
+  "head": "9f96d6f",
+  "focus": "round 19: after v0.5.704; QUEUE.md leads re-mapped to the round-16 column-family findings",
+  "date": "2026-12-08",
   "sources": [
-   "build/listen/index.html at v0.5.698 (user request)",
    "runs.jsonl (whole file)",
    "decisions.jsonl",
-   "previous plan (round 15, empty)",
-   "docs/QUEUE.md at v0.5.698",
+   "previous plan (round 18 at 945e2d3)",
+   "docs/QUEUE.md at v0.5.704 (139 untracked leads, all mapped)",
+   "closed.jsonl",
    "todo.md (unchanged)",
    "gh: no open issues or PRs"
   ],
@@ -48,7 +48,7 @@
    "why_offload": null,
    "id": "flash-gordon-pulse-phase-repin-entry-split-tests",
    "title": "Flash_Gordon: adopt pulse_phase (pphase .81 -> 1.00, no printed fall) once the three entry-split pins it re-shapes are understood: test_entry_instrument_split copies 2 -> 1, test_free_note_entry_split copies [$61,$8A] -> [$84], test_declined_free_note_envelope pattern 69 row 0 no longer names the $366C clone",
-   "source": "land-b23 suite-1 failures at 945e2d3 (C:/t/land-b23/land.log)",
+   "source": "land-b23 suite-1 failures at 945e2d3 (C:/t/land-b23/land.log); carried from round 16, premise re-checked at 9f96d6f (presets.json Flash_Gordon has no pulse_phase; round16 test docstring records it held back)",
    "model": "session",
    "effort": "low",
    "mode": "main",
@@ -76,28 +76,31 @@
    "fork": null,
    "branch": null,
    "blocked_on": null,
-   "decision": "Apply C:/t/below-99-mega-apocalypse/final.patch and add gate_off_firstwave_instruments 1..62 to Mega_Apocalypse.sid in presets.json; hash must move Mega alone; land via land.py.",
+   "decision": null,
    "offload": null,
    "why_offload": null,
-   "id": "adopt-mega-apocalypse-gate-off-arm",
-   "title": "Mega_Apocalypse: adopt gate_off_firstwave_instruments 1..62 plus final.patch (wave 90->97, gate 81->99, hold 10->90) at printed cents 96->95 and ring 1.42->1.56?",
-   "source": "runs.jsonl below-99-mega-apocalypse @7a16cdd",
-   "model": "opus",
-   "effort": "low",
-   "mode": "main",
+   "id": "sound-align-i-ball-mega-apocalypse",
+   "title": "Sound alignment: I_Ball and Mega_Apocalypse score best at -15 / +6 hops from the harness lag (+.052 / +.032 aud): find why sound.align lands there and fix the alignment, not the conversion",
+   "source": "build/fidelity.json at v0.5.704 (lowest non-held aud); user 2026-12-08: fix fidelity, own choices as long as it improves",
+   "model": "sonnet",
+   "effort": "high",
+   "mode": "subtask",
    "lane": "serial",
    "touches": [
-    "r:host:C:/t/below-99-mega-apocalypse",
-    "rw:python/h2g/goatwriter/sfx_rest_click.py",
-    "rw:python/h2g/goatwriter/__init__.py",
-    "rw:python/tests/test_mega_apocalypse_below_99.py",
-    "rw:presets.json"
+    "rw:python/sound.py",
+    "rw:python/fidelity.py",
+    "rw:python/tests",
+    "rw:C:/t/sound-align-i-ball-mega-apocalypse",
+    "r:host:C:/Users/mit/claude/c64server/SIDM2/SID/Hubbard_Rob",
+    "r:build/fidelity.json",
+    "r:presets.json",
+    "r:build/audio"
    ],
-   "verify": "On adoption: apply final.patch, add gate_off_firstwave_instruments 1..62 to Mega_Apocalypse in presets.json; corpus hash moves Mega alone; tests pass; land via land.py.",
-   "why_model": "a single-song diagnosis against traces: Sonnet's job",
-   "why_effort": "a column this far down on one song is either a real defect or a harness artefact; telling them apart is the work",
-   "why_mode": "worktree diagnosis ending in a patch or finding",
-   "why_lane": "writes only its scratch dir and a new test file"
+   "verify": "Copy python/tools/siddump-rt/siddump.exe and build/fidelity.json into the worktree first. Read C:/t/aud-c64-music-examples-deficit/finding.md (the CIA-rate prior fix, census_lag.out) and runs.jsonl records naming sound.align or startup_lag. For I_Ball and Mega_Apocalypse, establish whether the best-offset gain is a mis-alignment (a constant offset in every window and voice, onset times from the renders agreeing with the shifted lag) or aud rewarding a wrong shift (different per window/voice); name the cause in fidelity._measure / sound.align (prior, multispeed search window, silent head, RSID rate) with numbers. End (a): a derived fix in python/sound.py or python/fidelity.py (no tuned constant) with C:/t/<id>/final.patch; converted bytes identical on every file; an A/B with fidelity.py -t 180 --presets ../presets.json --sound --baseline ../build/fidelity.json over every file whose lag the fix moves (list them from a corpus-wide lag census), showing aud/loud per file and that no file's aud falls beyond .005; a new test python/tests/test_sound_align_<topic>.py that fails with the fix short-circuited and passes restored (show both). Or (b): C:/t/<id>/finding.md with the numbers and why the shift is not a mis-alignment.",
+   "why_model": "diagnosis against traces of a player variant: Sonnet's default class",
+   "why_effort": "a plausible wrong cause is the failure mode; per-voice localisation first",
+   "why_mode": "self-contained in a worktree; conclusion checked by hash + A/B",
+   "why_lane": "both write python/tests (optimistic merge)"
   },
   {
    "mcp": [],
@@ -107,173 +110,35 @@
    "fork": null,
    "branch": null,
    "blocked_on": null,
-   "decision": "Add \"pulse_phase\": true to Last_V8.sid and Last_V8_C128_version.sid in presets.json with a pin test; hash must move those two alone; land via land.py.",
+   "decision": null,
    "offload": null,
    "why_offload": null,
-   "id": "adopt-pulse-phase-last-v8",
-   "title": "Last_V8 + Last_V8_C128_version: adopt pulse_phase (pphase .42->.96, poff 86->95, aud +.007/+.004) at printed bend 1.44->1.55 and cents 94->93?",
-   "source": "runs.jsonl below-99-last-v8 @7a16cdd",
-   "model": "opus",
-   "effort": "low",
-   "mode": "main",
+   "id": "aud-knucklebusters-1-deficit",
+   "title": "Knucklebusters_1: aud .909 (adsr .929 gated, gate .968, band .977): find the voice and register cause and fix it",
+   "source": "build/fidelity.json at v0.5.704 (lowest non-held aud); user 2026-12-08: fix fidelity, own choices as long as it improves",
+   "model": "sonnet",
+   "effort": "high",
+   "mode": "subtask",
    "lane": "serial",
    "touches": [
-    "r:host:C:/t/below-99-last-v8",
-    "rw:presets.json",
-    "rw:python/tests/test_presets_below_99_last_v8.py"
-   ],
-   "verify": "On adoption: add pulse_phase true to both Last_V8 entries in presets.json plus a pin test; corpus hash moves the two files alone; run test_pulse_phase*, test_skydive*, test_pre_note_wave, test_named_firstwave, test_fidelity; land via land.py.",
-   "why_model": "a single-song diagnosis against traces: Sonnet's job",
-   "why_effort": "a column this far down on one song is either a real defect or a harness artefact; telling them apart is the work",
-   "why_mode": "worktree diagnosis ending in a patch or finding",
-   "why_lane": "writes only its scratch dir and a new test file"
-  },
-  {
-   "mcp": [],
-   "needs_main": false,
-   "needs_main_reason": null,
-   "depends_on": [],
-   "fork": null,
-   "branch": null,
-   "blocked_on": null,
-   "decision": "Apply C:/t/below-99-mozart/final.patch; hash must move Mozart alone; land via land.py.",
-   "offload": null,
-   "why_offload": null,
-   "id": "adopt-mozart-constant-mask-nibble-arp",
-   "title": "Mozart: land the constant-mask nibble arp patch (tiefr .49->.97, cents .93->.99, tie 2.05->1.03, aud +.003) at printed slides 15699->15803 and travel 1.28->1.29?",
-   "source": "runs.jsonl below-99-mozart @7516e50",
-   "model": "opus",
-   "effort": "low",
-   "mode": "main",
-   "lane": "serial",
-   "touches": [
-    "r:host:C:/t/below-99-mozart",
+    "rw:python/h2g/goatwriter",
     "rw:python/h2g/detect.py",
-    "rw:python/h2g/goatwriter/__init__.py",
-    "rw:python/h2g/goatwriter/arpeggio.py",
-    "rw:python/h2g/goatwriter/wavetable.py",
-    "rw:python/tests/test_arp_octave.py",
-    "rw:python/tests/test_mozart_below_99.py"
+    "rw:python/h2g/convert.py",
+    "rw:python/h2g/patterns.py",
+    "rw:python/tests",
+    "rw:C:/t/aud-knucklebusters-1-deficit",
+    "r:host:C:/Users/mit/claude/c64server/SIDM2/SID/Hubbard_Rob",
+    "r:build/fidelity.json",
+    "r:presets.json"
    ],
-   "verify": "On adoption: apply C:/t/below-99-mozart/final.patch; corpus hash moves Mozart alone; test_mozart_below_99 + test_arp_octave pass; land via land.py.",
-   "why_model": "a single-song diagnosis against traces: Sonnet's job",
-   "why_effort": "a column this far down on one song is either a real defect or a harness artefact; telling them apart is the work",
-   "why_mode": "worktree diagnosis ending in a patch or finding",
-   "why_lane": "writes only its scratch dir and a new test file"
+   "verify": "Copy python/tools/siddump-rt/siddump.exe and build/fidelity.json into the worktree first. Before anything, read the finding/evidence of every earlier runs.jsonl/closed.jsonl record naming Knucklebusters_1 and repeat none of their refuted approaches. Locate WHERE Knucklebusters_1's deficit lives: render each voice solo (original vs ours, fidelity --sound machinery, preset options via fidelity._preset_opts) and name the voice and the seconds carrying most of it, then the register difference behind it (siddump -t 180, original at -m1, ours at -m{multiplier}). Known: Knucklebusters_1 has adsr .929 on gated frames (adsr-nf-gated-frame-mismatch-census: Knucklebusters_1 mid-note rewrite 27%), band .977 and route outliers; prior records knucklebusters-1-exact-filter-step-phase, listen-r2-knucklebusters-1 and knucklebusters-start-song-sub-1-cfrm-7275 -- read them; do not redo the classic vibrato rshift. End in one of two ways. (a) A patch derived from the player bytes (no tuned or empirical constant): write C:/t/<id>/final.patch; corpus byte-hash (every non-refused file under its shipped presets) names exactly which files moved; A/B those files with fidelity.py -t 180 --presets ../presets.json --sound --baseline ../build/fidelity.json --ab-output C:/t/<id>/ab.md, and the target's aud (or the named column) rises with no printed column falling on any moved file; a new test python/tests/test_<song>_<topic>.py fails with the change short-circuited and passes restored (show both runs). A new or existing preset key may be proposed in notes with its forced A/B over every file it moves, but presets.json is never written. (b) No such patch: C:/t/<id>/finding.md names the voice, seconds, register cause and why it is out of reach, with the numbers.",
+   "why_model": "diagnosis against traces of a player variant: Sonnet's default class",
+   "why_effort": "a plausible wrong cause is the failure mode; per-voice localisation first",
+   "why_mode": "self-contained in a worktree; conclusion checked by hash + A/B",
+   "why_lane": "both write python/tests (optimistic merge)"
   }
  ],
  "closed_archive": "closed.jsonl",
- "closed_count": 2084,
- "closed": [
-  {
-   "id": "drum-held-variant-tick-clear-proteus-spellbound",
-   "closed_by": "measured:2026-12-06",
-   "reason": "(a) final.patch; adoption is adopt-drum-held-tick-clear-proteus-spellbound (requires-user). Follow-up arpeggio.ticked_nibble_arp_entries tick clear waits on that decision."
-  },
-  {
-   "id": "below-99-star-paws",
-   "closed_by": "measured:2026-12-06",
-   "reason": "(b) first_rows lifts 10 columns, auto-adopted by policy into land-b24"
-  },
-  {
-   "id": "below-99-nineteen",
-   "closed_by": "measured:2026-12-06",
-   "reason": "(b) hold 21% is firstwave $09 frame + slot grid + test-bit rests; nothing fixable"
-  },
-  {
-   "id": "below-99-delta-13",
-   "closed_by": "measured:2026-12-06",
-   "reason": "(b) 45-frame periodic filter; follow-up delta-free-running-filter-loop"
-  },
-  {
-   "id": "below-99-kentilla",
-   "closed_by": "measured:2026-12-06",
-   "reason": "partial final.patch; adoption adopt-kentilla-classic-depth-trim (requires-user); follow-up international-karate-classic-depth-trim"
-  },
-  {
-   "id": "below-99-delta-mix-e-load-loader",
-   "closed_by": "measured:2026-12-06",
-   "reason": "(b) needs an unroll-and-tie build; nothing opened"
-  },
-  {
-   "id": "delta-free-running-filter-loop",
-   "title": "Delta: derive the 45-frame free-running filter loop in the converter (hand-injected proof: Delta_13 cfrm .14 -> 1.00, cut .43 -> 1.00, aud .9485 -> .9585), then widen to subtunes 0, 9, 10",
-   "reason": "partial at 7cd9f0a: loop derived exactly (8997/8997) but build.py was outside touches; re-scoped as delta-filter-loop-wire-build"
-  },
-  {
-   "id": "international-karate-classic-depth-trim",
-   "title": "International_Karate: find a per-record CLASSIC_DEPTH_CMP_TRIM for its classic-vibrato records (cmp x0.8 on all records: bend 1.10 -> 1.04, travel 1.06 -> 1.01, depth 1.08 -> .93, cents 95 -> 96%, nothing printed falls)",
-   "reason": "partial at 7cd9f0a: derived trim on records 5/17 (patch C:/t/ik-classic-depth-trim/final.patch); $2B records refuse (printed depth 1.08 -> .87); adoption is adopt-ik-classic-depth-trim"
-  },
-  {
-   "id": "delta-filter-loop-wire-build",
-   "title": "Delta s12: wire the player-derived 45-frame filter loop through build.py (model == original on 8997/8997 frames; hand-injected proof cfrm .14 -> 1.00, cut .43 -> 1.00, aud .9485 -> .9585)",
-   "reason": "done at 7cd9f0a: patch C:/t/delta-filter-loop-wire-build/final.patch + init_reexport.patch, auto-adopted (land-b25)"
-  },
-  {
-   "id": "below-99-thrust",
-   "title": "Thrust: lowest column 2.56x bend; 10 columns below 99% (bend 2.56x, instr 45%, tiefr 64%, depth 0.71x, cents 73%, travel 0.77x); diagnose the worst one",
-   "reason": "done at 7cd9f0a: rise-only stair ties (patch C:/t/below-99-thrust/final.patch), auto-adopted (land-b25); intro vibrato trade opened as thrust-intro-vibrato-rshift-trade"
-  },
-  {
-   "id": "thundercats-rest-wave-silence-adoption",
-   "title": "Thundercats: adopt rest_wave_silence? (forced: ctrl .868 -> .983, hold .909 -> 1.000, holdn .955 -> 1.000, adsr .979 -> .988, aud flat; tie_ratio .986 -> .975 falls)",
-   "reason": "adopted by the user 2026-12-06; landing in land-b26 (v0.5.702)"
-  },
-  {
-   "id": "adopt-drum-held-tick-clear-proteus-spellbound",
-   "title": "Proteus/Spellbound: adopt the drum tick clear (final.patch ready; gate .909 -> .913 and .926 -> .934; Spellbound aud -.0004 unprinted, loud_ratio 1.008 -> .986)",
-   "reason": "declined by the user 2026-12-06 (decisions.jsonl); patch stays in scratch"
-  },
-  {
-   "id": "adopt-kentilla-classic-depth-trim",
-   "title": "Kentilla: adopt CLASSIC_DEPTH_CMP_TRIM on records 2 and 7 (heard instr 38% -> 76%, depth 1.24 -> .97, tie 1.15 -> .98) at the cost of bend .89 -> 1.18 and travel .982 -> .972",
-   "reason": "adopted by the user 2026-12-06; landing in land-b26 (v0.5.702)"
-  },
-  {
-   "id": "adopt-ik-classic-depth-trim",
-   "title": "International_Karate: adopt the derived CLASSIC_DEPTH_CMP_TRIM 5 on records 5 and 17 (bend 1.10 -> 1.05, travel 1.06 -> 1.00, vib .87 -> .88) at the cost of heard instr .854 -> .851",
-   "reason": "adopted by the user 2026-12-06; landing in land-b26 (v0.5.702)"
-  },
-  {
-   "id": "thrust-intro-vibrato-rshift-trade",
-   "title": "Thrust record $1C (intro vibrato): emit rshift 1 at -S3 -- bend 2.27x -> .89x, tiefr 64.3 -> 70.2%, aud +.0012, but cents 72.95 -> 71.69% and travel .81x -> 1.26x",
-   "reason": "declined by the user 2026-12-06 (decisions.jsonl)"
-  },
-  {
-   "id": "delta-s0-interleaved-filter-model",
-   "title": "Delta s0/s10: model the three-voice last-writer-wins filter interleave from the player bytes (s0 cfrm .13, cut .60, aud .91; s10 cfrm .13, cut .93)",
-   "reason": "runs.jsonl @7a16cdd partial: blocked by the 64-row FTBL; no zero-fall path"
-  },
-  {
-   "id": "below-99-mega-apocalypse",
-   "title": "Mega_Apocalypse: onset-loss patch ready (C:/t/below-99-mega-apocalypse/final.patch) but the gate_off arm still falls cents .9612 -> .9546 and ring 1.42 -> 1.56; find the cents/ring cause or close as a trade",
-   "reason": "runs.jsonl @7a16cdd done: closed as a trade; adoption opened as adopt-mega-apocalypse-gate-off-arm"
-  },
-  {
-   "id": "below-99-pygmies-revenge",
-   "title": "Pygmies_Revenge: lowest column 41% tiefr; 7 columns below 99% (tiefr 41%, bend 0.75x, depth 0.80x, cents 89%, instr 93%, travel 0.96x); diagnose the worst one",
-   "reason": "runs.jsonl @7a16cdd done (b): (b) task figures stale (pre-v0.5.699): re-taken tiefr 60%, bend .80, depth .80, cents 94.75, aud .951. 43% of tie misses are silent-intro ties (scorer blindness"
-  },
-  {
-   "id": "below-99-last-v8",
-   "title": "Last_V8: lowest column 0.42x pphase; 9 columns below 99% (pphase 0.42x, bend 1.44x, tiefr 80%, pspan 0.85x, poff 86%, gate 90%); diagnose the worst one (Last_V8_C128_version reads the same, pphase 0.42x: one tune, judge both)",
-   "reason": "runs.jsonl @7a16cdd done (b): (b) pphase .42 is the free-running pulse accumulator vs our per-attack reload; forcing pulse_phase: pphase .42->.96 on both Last_V8 files, poff 86->95, aud +.00"
-  },
-  {
-   "id": "below-99-knucklebusters-3",
-   "title": "Knucklebusters_3: lowest column 43% holdnf; 14 columns below 99% (holdnf 43%, depth 0.54x, bend 0.60x, travel 0.60x, otime 75%, cfrm 77%); diagnose the worst one",
-   "reason": "runs.jsonl @7a16cdd done: (b) holdnf .43 is a mode-reduction scorer artefact (held lengths within 1 frame, holdn 1.000 over 478 notes); otime/gate/tiefr jitter is the even-spread regrid "
-  },
-  {
-   "id": "below-99-gerry-the-germ",
-   "title": "Gerry_the_Germ: lowest column 0.44x bend; 10 columns below 99% (bend 0.44x, depth 0.54x, gate 86%, tiefr 86%, wave 90%, ctrl 91%); diagnose the worst one",
-   "reason": "runs.jsonl @7a16cdd done: drum_long at -S1 may replace a next-row `4 00` vibrato damp and sizes its chain on the record's own row: Geoff_Capes (ships drum_long) declined rows 16->1, aud "
-  },
-  {
-   "id": "below-99-mozart",
-   "title": "Mozart: lowest column 49% tiefr; 12 columns below 99% (tiefr 49%, ctrl 67%, gate 68%, gatenf 68%, bend 0.75x, travel 1.28x); diagnose the worst one",
-   "reason": "runs.jsonl @7516e50 done (a): patch ready, adoption opened as adopt-mozart-constant-mask-nibble-arp"
-  }
- ]
+ "closed_count": 2087,
+ "closed": []
 }

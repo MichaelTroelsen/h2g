@@ -189,8 +189,12 @@ def _preset_convert(name, monkeypatch):
 # Flash_Gordon and Knucklebusters also split for their bit-7 free notes
 # (`free_note_split_rows`, tests/test_free_note_entry_split.py): one copy of
 # $64 and six of $44/$45 respectively, beside the legato tie's one.
+# Flash_Gordon 2 -> 1 since v0.5.705 ships `pulse_phase` on it: the pulse
+# phase pass already copies the pattern entered holding 2 and 11 once per
+# entry (each copy has its own CMD_SETPULSEPTR and one entry instrument), so
+# only the pattern entered holding 1 and 15 is left to split.
 @pytest.mark.parametrize("name,copied", [("Star_Paws.sid", 1),
-                                         ("Flash_Gordon.sid", 2),
+                                         ("Flash_Gordon.sid", 1),
                                          ("Knucklebusters.sid", 7)])
 def test_no_legato_tie_declines_two_entry_instruments(name, copied,
                                                       monkeypatch):

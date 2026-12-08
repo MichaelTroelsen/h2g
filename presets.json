@@ -1190,6 +1190,7 @@
       "multiplier": 4,
       "two_stage": true,
       "pitch_seq": true,
+      "pulse_phase": true,
       "max_hard_restart": true,
       "drum_gate_off": true
     },
