@@ -1,5 +1,5 @@
 {
-  "generator": "h2g 0.5.704 presets.py",
+  "generator": "h2g 0.5.705 presets.py",
   "corpus": "..\\..\\c64server\\SIDM2\\SID\\Hubbard_Rob",
   "always": {
     "format": "gts5",
@@ -1190,9 +1190,9 @@
       "multiplier": 4,
       "two_stage": true,
       "pitch_seq": true,
-      "pulse_phase": true,
       "max_hard_restart": true,
-      "drum_gate_off": true
+      "drum_gate_off": true,
+      "pulse_phase": true
     },
     "Food_Feud.sid": {
       "max_rows": 94,
