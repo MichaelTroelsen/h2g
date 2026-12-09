@@ -1,5 +1,5 @@
 {
-  "generator": "h2g 0.5.705 presets.py",
+  "generator": "h2g 0.5.706 presets.py",
   "corpus": "..\\..\\c64server\\SIDM2\\SID\\Hubbard_Rob",
   "always": {
     "format": "gts5",
@@ -120,9 +120,9 @@
       "two_stage": true,
       "wave_program": true,
       "max_hard_restart": true,
+      "prev_class_firstwave": true,
       "row_hard_restart": true,
-      "vibrato_phase": true,
-      "prev_class_firstwave": true
+      "vibrato_phase": true
     },
     "Action_Biker.sid": {
       "max_rows": 128,
@@ -865,9 +865,9 @@
       "max_hard_restart": true,
       "drum_gate_off": true,
       "hard_restart_frames": 3,
+      "prev_class_firstwave": true,
       "vibrato_early_delay": true,
-      "vibrato_phase": true,
-      "prev_class_firstwave": true
+      "vibrato_phase": true
     },
     "Delta.sid": {
       "max_rows": 94,
@@ -1101,8 +1101,8 @@
         61,
         62
       ],
-      "pulse_phase": true,
-      "prev_class_firstwave": true
+      "prev_class_firstwave": true,
+      "pulse_phase": true
     },
     "Dragons_Lair_Part_II.sid": {
       "max_rows": 94,
@@ -1211,8 +1211,8 @@
       "max_hard_restart": true,
       "drum_gate_off": true,
       "hard_restart_frames": 3,
-      "pulse_phase": true,
-      "prev_class_firstwave": true
+      "prev_class_firstwave": true,
+      "pulse_phase": true
     },
     "Formula_1_Simulator.sid": {
       "max_rows": 128,
@@ -1743,14 +1743,14 @@
         62
       ],
       "phase_split_over_passes": true,
+      "prev_class_firstwave": true,
       "regrid": true,
       "regrid_full_debt": true,
       "regrid_phase": true,
       "rest_envelope_silence": true,
       "rest_park_twin": true,
       "rest_wave_silence": true,
-      "vibrato_hold": true,
-      "prev_class_firstwave": true
+      "vibrato_hold": true
     },
     "IK_plus.sid": {
       "max_rows": 94,
@@ -2605,8 +2605,8 @@
         62
       ],
       "master_volume": true,
-      "rest_envelope_silence": true,
-      "prev_class_firstwave": true
+      "prev_class_firstwave": true,
+      "rest_envelope_silence": true
     },
     "Monty_on_the_Run.sid": {
       "max_rows": 128,
@@ -2876,11 +2876,11 @@
       "regrid": true,
       "regrid_full_debt": true,
       "regrid_per_play": true,
+      "regrid_phase": true,
       "regrid_unshare_rest": true,
       "rest_envelope_silence": true,
       "sfx_drum_bandpass": true,
-      "vibrato_phase": true,
-      "regrid_phase": true
+      "vibrato_phase": true
     },
     "Ninja.sid": {
       "max_rows": 128,
@@ -2895,10 +2895,10 @@
       "max_hard_restart": true,
       "aligned_firstwave": true,
       "hard_restart_frames": 3,
+      "prev_class_firstwave": true,
       "pulse_phase": true,
       "row_hard_restart": true,
-      "voice_arp": true,
-      "prev_class_firstwave": true
+      "voice_arp": true
     },
     "Off_the_Cuff.sid": {
       "max_rows": 94,
@@ -3102,13 +3102,13 @@
         61,
         62
       ],
+      "prev_class_firstwave": true,
       "regrid": true,
       "regrid_full_debt": true,
       "regrid_phase": true,
       "rest_program_stop": true,
       "row_hard_restart": true,
-      "vibrato_phase": true,
-      "prev_class_firstwave": true
+      "vibrato_phase": true
     },
     "Phantoms_of_the_Asteroid.sid": {
       "max_rows": 94,
@@ -3381,8 +3381,8 @@
       "two_stage": true,
       "wave_program": true,
       "pitch_seq": true,
-      "vibrato_phase": true,
-      "prev_class_firstwave": true
+      "prev_class_firstwave": true,
+      "vibrato_phase": true
     },
     "Samantha_Fox_Strip_Poker.sid": {
       "max_rows": 94,
@@ -3473,10 +3473,10 @@
         62
       ],
       "master_fade": true,
+      "prev_class_firstwave": true,
       "regrid": true,
       "regrid_phase": true,
-      "vibrato_early_delay": true,
-      "prev_class_firstwave": true
+      "vibrato_early_delay": true
     },
     "Shockway_Rider.sid": {
       "max_rows": 94,
@@ -3681,12 +3681,12 @@
         61,
         62
       ],
+      "prev_class_firstwave": true,
       "regrid": true,
       "regrid_full_debt": true,
       "regrid_park": true,
       "regrid_park_shift": 16,
-      "regrid_per_play": true,
-      "prev_class_firstwave": true
+      "regrid_per_play": true
     },
     "Sun_Never_Shines.sid": {
       "max_rows": 94,
@@ -4052,11 +4052,11 @@
         61,
         62
       ],
+      "prev_class_firstwave": true,
       "regrid": true,
       "regrid_phase": true,
       "rest_program_stop": true,
-      "vibrato_phase": true,
-      "prev_class_firstwave": true
+      "vibrato_phase": true
     },
     "W_A_R.sid": {
       "max_rows": 128,
@@ -4118,10 +4118,10 @@
       "two_stage": true,
       "wave_program": true,
       "aligned_firstwave": true,
+      "prev_class_firstwave": true,
       "regrid": true,
       "regrid_phase": true,
-      "row_hard_restart": true,
-      "prev_class_firstwave": true
+      "row_hard_restart": true
     },
     "Zoids.sid": {
       "max_rows": 128,
