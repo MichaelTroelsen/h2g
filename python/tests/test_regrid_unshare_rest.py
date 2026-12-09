@@ -121,6 +121,10 @@ def test_nineteen_pays_into_its_voice_zero_rest():
     doc = json.loads((ROOT / "presets.json").read_text(encoding="utf-8"))
     import fidelity                                         # noqa: PLC0415
     opts = fidelity._preset_opts(doc, "Nineteen.sid")
+    # v0.5.706: Nineteen ships regrid_phase, which pays its deficit itself and
+    # leaves regrid_tempos (and so unshare_rest) nothing to pay on voice 0, so
+    # the option is inert on the shipped build; pin it off to measure the option.
+    opts["regrid_phase"] = False
     opts["regrid_unshare_rest"] = True
     logs = []
     got = convert(str(CORPUS / "Nineteen.sid"), log=logs.append, **opts)
@@ -129,6 +133,19 @@ def test_nineteen_pays_into_its_voice_zero_rest():
     assert got != base
     line = next(m for m in logs if m.startswith("Re-grid"))
     assert " in 47 pattern(s)" in line, line
+
+
+@needs_corpus
+def test_nineteen_shipped_regrid_phase_supersedes_the_option():
+    from h2g.convert import convert
+    doc = json.loads((ROOT / "presets.json").read_text(encoding="utf-8"))
+    import fidelity                                         # noqa: PLC0415
+    opts = fidelity._preset_opts(doc, "Nineteen.sid")
+    assert opts["regrid_phase"] and opts["regrid_unshare_rest"]
+    got = convert(str(CORPUS / "Nineteen.sid"), log=lambda m: None, **opts)
+    opts["regrid_unshare_rest"] = False
+    base = convert(str(CORPUS / "Nineteen.sid"), log=lambda m: None, **opts)
+    assert got == base
 
 
 def test_only_nineteen_ships_the_option():

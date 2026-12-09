@@ -61,8 +61,13 @@ def _convert(name, pulse_only=True, **over):
         NP.free_note_attack_bits = lambda sid, det: None
     try:
         lines = []
+        # v0.5.706: Lightforce and Saboteur_II ship prev_class_firstwave, whose
+        # clones are appended after (and renumber behind) the free-note
+        # variants; this file measures the variants alone, so it is held off
+        # (the free-note log line is the same either way).
         sng = convert(str(CORPUS / name), log=lines.append,
-                      **{**_preset_opts(name), **over})
+                      **{**_preset_opts(name), "prev_class_firstwave": False,
+                         **over})
     finally:
         NP.free_note_attack_bits = real
     return parse_sng(sng), [l for l in lines if l.startswith("Free note")]

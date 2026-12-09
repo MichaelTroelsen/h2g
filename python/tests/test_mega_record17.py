@@ -54,6 +54,10 @@ def _opts():
 def _convert(**override):
     logs = []
     opts = _opts()
+    # v0.5.706: Mega_Apocalypse ships prev_class_firstwave, whose class
+    # clones are appended after the records (31 instruments, not 21); this
+    # file counts the player's records and the legato clones alone.
+    opts["prev_class_firstwave"] = False
     opts.update(override)
     blob = convert(str(SID), log=logs.append, **opts)
     return blob, logs

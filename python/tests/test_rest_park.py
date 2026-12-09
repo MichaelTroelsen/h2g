@@ -264,7 +264,11 @@ def test_nineteen_every_rest_is_parked_by_pointer_under_the_option():
     assert json.loads(PRESETS.read_text(encoding="utf-8"))["songs"][
         "Nineteen.sid"].get("vibrato_phase") is True
     song, at = _park_rows(_convert("Nineteen.sid", rest_wave_silence=True,
-                                   vibrato_phase=False))
+                                   vibrato_phase=False,
+                                   # v0.5.706: Nineteen ships regrid_phase, which
+                                   # splits patterns per tempo phase and renumbers
+                                   # the rows named below.
+                                   regrid_phase=False))
     assert len(at) == 1
     park = at[0]
     kinds = {"pointer": 0, "tempo+hold": 0, "other": []}

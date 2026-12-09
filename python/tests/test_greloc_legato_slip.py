@@ -218,14 +218,26 @@ def test_the_packed_player_slips_only_the_decoy(name, tmp_path):
 
 
 @needs_corpus
-def test_the_decoy_is_a_legato_copy_of_the_instrument_it_is_latched_over():
+@pytest.mark.parametrize("prev_class", [False, True])
+def test_the_decoy_is_a_legato_copy_of_the_instrument_it_is_latched_over(
+        prev_class):
     """Neutral on the rows it holds: gatetimer (gplay.c:345, player.s
-    mt_nonewpatt) and vibrato (gplay.c:408) are the held record's."""
+    mt_nonewpatt) and vibrato (gplay.c:408) are the held record's.
+
+    v0.5.706: Star_Paws ships prev_class_firstwave, which retargets the held
+    row onto a class clone of record 7 whose firstwave is the testbit while
+    the decoy stays the copy of record 7 itself (firstwave 128, the record's
+    own). Shipped (`prev_class=True`) the decoy is therefore compared field by
+    field with the held clone except firstwave, and its firstwave with the
+    non-legato record it copies; with the key off it is the full original
+    comparison against the held record."""
     import fidelity as F
     doc = json.loads((REPO_ROOT / "presets.json").read_text(encoding="utf-8"))
     name = "Star_Paws.sid"
-    song = parse_sng(convert(str(CORPUS / name), log=lambda m: None,
-                             **F._preset_opts(doc, name)))
+    opts = F._preset_opts(doc, name)
+    assert opts["prev_class_firstwave"] is True
+    opts["prev_class_firstwave"] = prev_class
+    song = parse_sng(convert(str(CORPUS / name), log=lambda m: None, **opts))
     legato = [i + 1 for i, ins in enumerate(song.instruments)
               if ins.gatetimer & 0x40]
     decoy = legato[0]
@@ -238,7 +250,12 @@ def test_the_decoy_is_a_legato_copy_of_the_instrument_it_is_latched_over():
     held = next(pat[4 * q + 1] for q in range(r - 1, -1, -1) if pat[4 * q + 1])
     a, b = song.instruments[decoy - 1], song.instruments[held - 1]
     assert a.gatetimer == b.gatetimer | G.GATETIMER_LEGATO
-    assert (a.ad, a.sr, a.wave_ptr, a.pulse_ptr, a.filt_ptr, a.vib_ptr,
-            a.vib_delay, a.firstwave) == (b.ad, b.sr, b.wave_ptr, b.pulse_ptr,
-                                          b.filt_ptr, b.vib_ptr, b.vib_delay,
-                                          b.firstwave)
+    fields = lambda i: (i.ad, i.sr, i.wave_ptr, i.pulse_ptr, i.filt_ptr,
+                        i.vib_ptr, i.vib_delay)
+    assert fields(a) == fields(b)
+    if not prev_class:
+        assert a.firstwave == b.firstwave
+    else:
+        base = next(i for i in song.instruments
+                    if not i.gatetimer & 0x40 and fields(i) == fields(a))
+        assert a.firstwave == base.firstwave

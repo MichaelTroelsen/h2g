@@ -917,9 +917,9 @@ def call_rate_compare(sid: Path, packed: Path, sub: int, our_sub: int,
     if orig is None:
         return {"call_rate": None}
     ours = call_rate.packed_call_period(packed.read_bytes(), our_sub) * max(multiplier, 1)
-    return {"call_rate": orig / ours,
+    return {"call_rate": float(orig / ours),
             "orig_call_hz": round(call_rate.PAL_CLOCK / orig, 3),
-            "our_tick_hz": round(call_rate.PAL_CLOCK / ours, 3)}
+            "our_tick_hz": round(float(call_rate.PAL_CLOCK / ours), 3)}
 
 
 # --------------------------------------------------------------------------
@@ -1559,6 +1559,161 @@ def startup_lag(orig: list[Voice], ours: list[Voice]) -> tuple[int, int]:
         return 0, 0
     raw = min(fu) - min(fo)
     return max(-MAX_STARTUP_LAG, min(MAX_STARTUP_LAG, raw)), raw
+
+
+# ---------------------------------------------------------------------------
+# Where the traces' row 0 falls in RENDERED time, for an RSID original.
+#
+# `sound.align` is handed a prior of `0.02 * startup_lag`: the rows by which our
+# first attack trails the original's, in 20 ms. That puts row 0 of both traces
+# at the same instant of the two renders, which holds while the two sides' play
+# routines first run at the same point after power-on: a PSID is started by
+# the player's own driver, ours always at the same raster line (VICE's trace
+# of every packed file first writes the chip on rasterline 2503, frame 8.02).
+# An RSID original has no driver: the tune's own init sets up the interrupt
+# and the first play call falls wherever that init ends and its raster line
+# next comes round. Neither the header (`play_addr` 0) nor siddump (which
+# calls the play routine once a row, from row 0) can say where, so the prior
+# was `startup_lag` rows late or early by the difference.
+#
+# MEASURED, not argued (v0.5.704, build/audio renders at -t 180; scratch
+# C:/t/sound-align-i-ball-mega-apocalypse). I_Ball and Mega_Apocalypse read
+# `aud` .8710 / .9188 at the prior, .9229 / .9507 at the best hop, which is
+# -15 and +6 hops from it in EVERY 10 s window, in all three solo voices, and
+# `loud` (not the objective) peaks at -14/-15 and +6 as well: a constant
+# offset, not an `aud` reward for a wrong shift. VICE's rasterline trace puts
+# the first gate rise of the original 1188 lines (I_Ball) and 2443 lines
+# (Mega_Apocalypse) before ours -- 26.2 and 53.8 hops against the aud-best
+# 26 and 54 -- where the rows say 41 and 48.
+#
+# The anchor is the first attack `startup_lag` itself reads on each side. Its
+# siddump row r and the rasterline of the same voice's matching gate rise in a
+# VICE trace of that side give where row 0 sits in that side's own emulation,
+# `rise / 312 - r` frames; the difference of the two sides' is the shift the
+# prior lacks. Estimated from two traces, never searched and never scored.
+# ---------------------------------------------------------------------------
+
+def _first_attack_anchor(voices: list[Voice], skip: set[int],
+                         pitched: bool) -> tuple[int, int, int] | None:
+    """(voice, attack index, row) of the first attack `startup_lag` reads.
+
+    The original skips an unmatched opening (`unmatched_openings`), so its
+    anchor on such a voice is the SECOND attack; ours is the voice whose
+    pitched first attack is earliest, anchored on its gate row (the row siddump
+    printed the attack on, which is the one a gate rise in VICE lands in).
+    """
+    best = None
+    for i, v in enumerate(voices):
+        if not v.attack_frames:
+            continue
+        frames = sorted(v.attack_frames)
+        k = 1 if (not pitched and i in skip and len(frames) > 1) else 0
+        key = pitched_attack_frame(v) if pitched else frames[k]
+        if best is None or key < best[0]:
+            best = (key, i, k, frames[k])
+    return None if best is None else (best[1], best[2], best[3])
+
+
+def _vice_origin(samples: list, anchor: tuple[int, int, int]) -> float | None:
+    """Frames from the start of a VICE trace to the trace's row 0, or None."""
+    voice, k, row = anchor
+    rises = _sounding_gate_rises(samples, voice)
+    if k >= len(rises):
+        return None
+    return rises[k] / vicetrace.PAL_LINES_PER_FRAME - row
+
+
+def _sounding_gate_rises(samples: list, voice: int) -> list[int]:
+    """Rasterlines on which `voice` begins a gated note with a waveform.
+
+    Not `vicetrace.gate_edges`, which also counts the gate bit rising under
+    the TEST bit alone (`$09`): GoatTracker's init call writes that to
+    voices it has no note for, a rise siddump never prints as an attack, so
+    anchoring on it put Chimera's row 0 a frame early (shift -20.5 ms, `aud`
+    -.0217). A rise here is the gate bit set with a waveform selected
+    (`ctrl & $F0`) on a line where that was not already so.
+    """
+    out, prev = [], False
+    for i, s in enumerate(samples):
+        if voice < len(s.voices):
+            c = s.voices[voice].ctrl
+            on = bool(c & 1) and bool(c & 0xF0)
+            if on and not prev:
+                out.append(i)
+            prev = on
+    return out
+
+
+def rsid_origin_shift_frames(orig: list[Voice], ours: list[Voice],
+                             vice_orig: list, vice_ours: list) -> float | None:
+    """Frames by which the render-time lag differs from `startup_lag`.
+
+    `vice_orig` / `vice_ours` are the two sides' VICE traces
+    (`vicetrace.run`). None when either side has no anchor attack or its VICE
+    trace holds no matching gate rise -- the caller then keeps the prior it
+    had, which is the harness's behaviour before this existed.
+    """
+    skip = unmatched_openings(orig, ours)
+    ao = _first_attack_anchor(orig, skip, pitched=False)
+    au = _first_attack_anchor(ours, skip, pitched=True)
+    if ao is None or au is None:
+        return None
+    to, tu = _vice_origin(vice_orig, ao), _vice_origin(vice_ours, au)
+    if to is None or tu is None:
+        return None
+    return tu - to
+
+
+# One PAL frame in seconds: 19656 cycles at 985248 Hz.
+PAL_FRAME_S = vicetrace.PAL_CYCLES_PER_FRAME / 985248.0
+
+
+def is_rsid(sid: Path) -> bool:
+    """True for an RSID original, whose first play call is its own init's."""
+    try:
+        return load_sid(str(sid)).magic == "RSID"
+    except Exception:
+        return False
+
+
+def rsid_origin_shift_s(local_orig: Path, packed: Path, sub: int, our_sub: int,
+                        orig: list[Voice], ours: list[Voice], workdir: Path,
+                        seconds: int, exe: str | None = None) -> float | None:
+    """Seconds to add to the sound alignment's prior for an RSID original.
+
+    Runs `vicetrace` over each side for as long as it takes the anchor attack's
+    gate rise to appear (the anchor row plus a margin, doubled until found,
+    up to the row window `seconds`). A machine without VICE, a trace that never shows
+    the rise, or a non-RSID original gives None and the prior stands.
+    """
+    if not is_rsid(local_orig):
+        return None
+    skip = unmatched_openings(orig, ours)
+    ao = _first_attack_anchor(orig, skip, pitched=False)
+    au = _first_attack_anchor(ours, skip, pitched=True)
+    if ao is None or au is None:
+        return None
+    exe = exe or vicetrace.VSID
+
+    def trace(path: Path, st: int, anchor, tag: str):
+        secs = anchor[2] // 50 + 2
+        cap = max(secs, seconds)
+        while True:
+            try:
+                s = vicetrace.run(path, secs, st, exe=exe,
+                                  out=workdir / f"vice_origin_{tag}.txt")
+            except (OSError, subprocess.SubprocessError):
+                return None
+            if _vice_origin(s, anchor) is not None or secs >= cap:
+                return s
+            secs *= 2
+
+    vo = trace(local_orig, sub, ao, "orig")
+    vu = trace(packed, our_sub, au, "ours")
+    if not vo or not vu:
+        return None
+    shift = rsid_origin_shift_frames(orig, ours, vo, vu)
+    return None if shift is None else shift * PAL_FRAME_S
 
 
 # How far two voices' first-attack offsets may differ and still be the same
@@ -9252,6 +9407,24 @@ def measure(sid: Path, workdir: Path, opts: dict, args,
     return row
 
 
+def sound_prior_s(row: dict) -> float:
+    """Seconds `sound.align` takes as the packed player's startup lag.
+
+    `startup_lag` counts trace ROWS (one original play call each), so the
+    seconds are `startup_lag / orig_call_hz`, the tune's own call rate. It was
+    `0.02 * startup_lag`, which is right only for a VBI-timed original
+    (50.125 Hz, 19.95 ms a call): a CIA-timed one (PSID speed bit set, 59.996
+    Hz, 16.67 ms a call) lags 8 rows = 133 ms, not 160 -- Commodore_64_Music_
+    Examples, Human_Race and Confuzion were aligned 26, 26 and 20 ms late and
+    read aud .9189 / .9234 / .9539 against .9678 / .9484 / .9653 at the derived
+    lag (v0.5.704 cache). Falls back to the old 0.02 s where `call_rate`
+    could not read the original's rate (RSID, NTSC-only, unread CIA latch).
+    """
+    lag = row.get("startup_lag", 0)
+    hz = row.get("orig_call_hz")
+    return lag / hz if hz else 0.02 * lag
+
+
 def _measure(sid: Path, workdir: Path, opts: dict, args,
              multiplier: int = 1, pair: tuple[int, int] | None = None) -> dict:
     """One file, end to end: convert -> pack -> trace both -> compare.
@@ -9799,11 +9972,27 @@ def _measure(sid: Path, workdir: Path, opts: dict, args,
         # is fully loaded and the cycle cannot form. Measured at v0.5.453:
         # `import sound` pulls in fidelity plus nine h2g modules.
         import sound  # noqa: PLC0415 -- numpy, harness only; see above
-        prior = 0.02 * row.get("startup_lag", 0)
+        prior = sound_prior_s(row)
         # A multispeed file's real onsets sit at a call of its `-S`, which the
         # frame-grouped trace the prior comes from cannot see: `sound.align`
         # estimates that remainder from the loudness envelopes, inside one frame.
         subframe = (row.get("multiplier") or 1) >= 2
+        # An RSID original's row 0 is not where ours is in the renders; see
+        # `rsid_origin_shift_s`. Added to the prior only where `sound.align`
+        # USES the prior unsearched (one call a frame): a multispeed file's
+        # envelope search already re-estimates the origin inside +-1 frame,
+        # and the shifts it would be given there (8-17 ms on the 8 corpus RSIDs
+        # at -m2..-m6) sit inside that window -- applying them moved `aud` by
+        # -.0022 .. +.0001 and the lag on 4 of 8, for no column that wanted it.
+        shift = None
+        if not subframe:
+            shift = rsid_origin_shift_s(
+                local_orig, packed, sub, row.get("matched_subtune", our_sub),
+                a, best_dump, workdir, seconds,
+                exe=getattr(args, "vice_exe", None))
+        if shift is not None:
+            prior += shift
+            row["sound_origin_shift_ms"] = round(1000.0 * shift, 1)
         got = sound.compare_sids(
             local_orig, packed, seconds, sub,
             row.get("matched_subtune", our_sub), prior_s=prior,

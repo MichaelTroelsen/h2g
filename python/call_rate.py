@@ -27,6 +27,7 @@ against the cycle arithmetic, the same factor, so the ratios are exact.
 """
 from __future__ import annotations
 
+from fractions import Fraction
 from pathlib import Path
 
 PAL_CLOCK = 985248
@@ -95,18 +96,23 @@ def _has_stub(b: bytes) -> bool:
             and all(d[i] == STUB[i] for i in (0, 2, 3, 4, 5, 7, 8, 9)))
 
 
-def packed_call_period(b: bytes, sub: int) -> int:
-    """Cycles between two play calls of a gt2reloc-packed .sid's subtune."""
+def packed_call_period(b: bytes, sub: int) -> "int | Fraction":
+    """Cycles between two play calls of a gt2reloc-packed .sid's subtune (the
+    AVERAGE one, a `Fraction`, where `exact_clock`'s trampoline alternates
+    two latches)."""
     speed = int.from_bytes(b[0x12:0x16], "big")
     if not _speed_bit(speed, sub):
         return PAL_FRAME
     if _has_stub(b):
+        tramp = _trampoline(b)
+        if tramp is not None:
+            return Fraction(tramp[0] * tramp[2] + tramp[1], tramp[2])
         off = int.from_bytes(b[6:8], "big") + 2
         return (b[off + 1] | b[off + 6] << 8) + 1
     return CIA_DEFAULT
 
 
-def retime_packed(b: bytes, periods: list[int | None], multiplier: int) -> bytes:
+def _retime_latch(b: bytes, periods: list[int | None], multiplier: int) -> bytes:
     """`b` with its call rate set so OUR subtune i ticks once per
     `periods[i]` cycles, `multiplier` calls to a tick.
 
@@ -151,3 +157,106 @@ def retime_packed(b: bytes, periods: list[int | None], multiplier: int) -> bytes
     out[0x0A:0x0C] = load.to_bytes(2, "big")
     out[0x12:0x16] = b"\xff\xff\xff\xff"
     return bytes(out[:off]) + bytes([load & 0xFF, load >> 8]) + bytes(code) + b[off + 2:]
+
+
+# --------------------------------------------------------------------------
+# The exact clock: a multiplier that does not divide the original's period.
+#
+# A CIA latch is an integer, so `-S10` on the VBI's 19656 cycles asks for 1965.6
+# and gt2reloc's stub carries 1965 (a 1966-cycle call): every call comes 0.0203%
+# late, and the packed tune falls 36 ms behind the original over 180 s with
+# every siddump column agreeing. Measured on International_Karate at
+# `-t 180 --sound` (v0.5.704): the rendered attacks are 116 ms behind the
+# original's at 0-10 s and 148 ms at 170-180 s, the voice-2 `aud` falls from
+# .93 in the first 10 s to .81 by 140 s, and speeding OUR render up by
+# 1.0002 (the clock ratio) lifts the whole-file `aud` .9100 -> .9229 and
+# `loud` .9644 -> .9724 with no register moved. Seven corpus files carry such a
+# multiplier (-S5: Kings_of_the_Beach_intro, Mr_Meaner, Off_the_Cuff,
+# Spellbound; -S10: International_Karate, Kentilla, Delta_Mix-E-Load_loader);
+# every other file's multiplier divides 19656 and keeps gt2reloc's bytes.
+#
+# The repair is arithmetic: over `multiplier` calls the original spends exactly
+# `period` cycles, so the play entry is pointed at a 45-byte trampoline that
+# rewrites the CIA latch each call, `q + 1` cycles `r` times in `multiplier`
+# calls and `q` the rest (`period = q * multiplier + r`, a Bresenham
+# accumulator in the trampoline's last byte). The latch a handler writes
+# applies to the NEXT underflow, so the sequence is the one it spells and the
+# mean is exact. It is appended after the image, as gt2reloc's own stub is
+# prepended before it; the header's play address is the only existing byte
+# that moves.
+# --------------------------------------------------------------------------
+TRAMPOLINE_LEN = 45
+IMAGE_CEILING = 0xD000       # I/O starts here; the trampoline must end below it
+
+
+def _image_end(b: bytes) -> int:
+    off = int.from_bytes(b[6:8], "big")
+    return (b[off] | b[off + 1] << 8) + len(b) - off - 2
+
+
+def _trampoline(b: bytes):
+    """`(q, r, multiplier)` of the exact-clock trampoline `b`'s play address
+    points at, or None where the play entry is not one."""
+    off = int.from_bytes(b[6:8], "big")
+    load = b[off] | b[off + 1] << 8
+    play = int.from_bytes(b[0x0C:0x0E], "big")
+    f = off + 2 + play - load
+    if play < load or f < off + 2 or f + TRAMPOLINE_LEN > len(b):
+        return None
+    t = b[f:f + TRAMPOLINE_LEN]
+    if (t[0] != 0xAD or t[3] != 0x18 or t[4] != 0x69 or t[6] != 0xC9
+            or t[8] != 0x90 or t[10] != 0xE9):
+        return None
+    return t[16] | t[21] << 8, t[5], t[7]
+
+
+def exact_clock_code(at: int, play: int, period: int, multiplier: int) -> bytes:
+    """The trampoline placed at `at`, jumping on to `play`: `period` cycles
+    over `multiplier` calls, to the cycle."""
+    q, r = divmod(period, multiplier)
+    acc = at + TRAMPOLINE_LEN - 1
+    lo, hi = acc & 0xFF, acc >> 8
+    pl, ph = play & 0xFF, play >> 8
+    long = bytes([0xE9, multiplier,                    # SBC #S  (carry set)
+                  0x8D, lo, hi,                        # STA acc
+                  0xA9, q & 0xFF, 0x8D, 0x04, 0xDC,    # latch q: a q+1 cycle call
+                  0xA9, q >> 8, 0x8D, 0x05, 0xDC,
+                  0x4C, pl, ph])
+    short = bytes([0x8D, lo, hi,                       # STA acc
+                   0xA9, (q - 1) & 0xFF, 0x8D, 0x04, 0xDC,
+                   0xA9, (q - 1) >> 8, 0x8D, 0x05, 0xDC,
+                   0x4C, pl, ph])
+    code = bytes([0xAD, lo, hi, 0x18,                  # LDA acc / CLC
+                  0x69, r, 0xC9, multiplier,           # ADC #r / CMP #S
+                  0x90, len(long)]) + long + short + b"\x00"
+    assert len(code) == TRAMPOLINE_LEN, len(code)
+    return code
+
+
+def exact_clock(b: bytes, periods: list[int | None], multiplier: int) -> bytes:
+    """`b` with the trampoline above where it applies: a stubbed (`-S2` and up)
+    file whose every subtune's original period is KNOWN and the same, and is
+    not a whole number of cycles per call. Anything else is `b` itself."""
+    if multiplier < 2 or not _has_stub(b) or _trampoline(b) is not None:
+        return b
+    songs = int.from_bytes(b[0x0E:0x10], "big")
+    want = [periods[i] if i < len(periods) else None for i in range(songs)]
+    if not want or None in want or len(set(want)) != 1:
+        return b
+    period = want[0]
+    q, r = divmod(period, multiplier)
+    if r == 0 or q < 2:
+        return b
+    at = _image_end(b)
+    if at + TRAMPOLINE_LEN > IMAGE_CEILING:
+        return b
+    out = bytearray(b)
+    out[0x0C:0x0E] = at.to_bytes(2, "big")
+    return bytes(out) + exact_clock_code(
+        at, int.from_bytes(b[0x0C:0x0E], "big"), period, multiplier)
+
+
+def retime_packed(b: bytes, periods: list[int | None], multiplier: int) -> bytes:
+    """`_retime_latch`, then `exact_clock`: see both."""
+    return exact_clock(_retime_latch(b, periods, multiplier), periods,
+                       multiplier)

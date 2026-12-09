@@ -4,6 +4,10 @@ Versioning: the single source of truth is `__version__` in
 `python/h2g/__init__.py`. Bump the patch on every commit with
 `python python/bump_version.py "short description"`.
 
+## 0.5.706 — 2026-12-09
+
+- Exact packed call clock; prev_class_firstwave on 14 songs; regrid_phase on Nineteen; sound alignment by call rate and RSID origin
+
 ## 0.5.705 — 2026-12-08
 
 - Adopt pulse_phase on Flash_Gordon; re-pin its three entry-split tests

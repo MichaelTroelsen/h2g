@@ -64,7 +64,12 @@ def _convert(name, legato=True):
         # ... and vibrato_phase off (Pandora ships it since v0.5.690): its
         # class clones carry their record's name and are appended after
         # these too.
-        opts = dict(_preset_opts(name), vibrato_phase=False)
+        # v0.5.706: ... and prev_class_firstwave off (Pandora ships it): its
+        # previous-class clones are appended after the legato clones and the
+        # record lead byte they take differs; this file measures the legato
+        # clones alone.
+        opts = dict(_preset_opts(name), vibrato_phase=False,
+                    prev_class_firstwave=False)
         sng = convert(str(CORPUS / name), log=lines.append, **opts)
     finally:
         G.note_passes.legato_tie_family = real

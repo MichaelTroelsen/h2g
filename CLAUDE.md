@@ -256,7 +256,12 @@ and numbers (v0.5.698 restage: listen + heard left it at v0.5.694).
   5_Title_Tunes' third subtune packed 1.1969x slow until `call_rate.py`
   retimed them (2026-10-17). **siddump is blind to it** -- it calls both sides
   once a row -- so read the `rate` column, never melody or drift, for a
-  clock. A `.sng` holds no rate at all.
+  clock. A `.sng` holds no rate at all. A multiplier that does not divide
+  the original's period (`-S5`/`-S10` on the VBI's 19656 cycles) leaves an
+  integer CIA latch 0.0203% slow, 36 ms over 180 s, which the `rate` column
+  rounds to 1.00 and `aud` pays for; `call_rate.exact_clock` alternates two
+  latches so the mean is exact (v0.5.706, International_Karate aud .910 ->
+  .923).
 - **A new `convert()` option is inert until it is in three places**: the
   signature, `presets.py`'s `FIXED`, and `fidelity.py`'s `_preset_opts` (`build_sng`
   in `goatwriter/build.py` sees it only if `convert.py` passes it on). `_preset_opts` derives
