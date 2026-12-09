@@ -1,5 +1,5 @@
 {
-  "generator": "h2g 0.5.706 presets.py",
+  "generator": "h2g 0.5.707 presets.py",
   "corpus": "..\\..\\c64server\\SIDM2\\SID\\Hubbard_Rob",
   "always": {
     "format": "gts5",
@@ -3384,8 +3384,8 @@
       "wave_program": true,
       "pitch_seq": true,
       "prev_class_firstwave": true,
-      "vibrato_phase": true,
-      "pulse_tie_hold": true
+      "pulse_tie_hold": true,
+      "vibrato_phase": true
     },
     "Samantha_Fox_Strip_Poker.sid": {
       "max_rows": 94,
@@ -3477,10 +3477,10 @@
       ],
       "master_fade": true,
       "prev_class_firstwave": true,
+      "pulse_tie_hold": true,
       "regrid": true,
       "regrid_phase": true,
-      "vibrato_early_delay": true,
-      "pulse_tie_hold": true
+      "vibrato_early_delay": true
     },
     "Shockway_Rider.sid": {
       "max_rows": 94,
@@ -3864,9 +3864,9 @@
       "two_stage": true,
       "max_hard_restart": true,
       "hard_restart_frames": 4,
+      "pulse_tie_hold": true,
       "vibrato_hold": true,
-      "vibrato_phase": true,
-      "pulse_tie_hold": true
+      "vibrato_phase": true
     },
     "Thing_on_a_Spring.sid": {
       "max_rows": 94,
