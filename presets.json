@@ -1212,7 +1212,8 @@
       "drum_gate_off": true,
       "hard_restart_frames": 3,
       "prev_class_firstwave": true,
-      "pulse_phase": true
+      "pulse_phase": true,
+      "pulse_tie_hold": true
     },
     "Formula_1_Simulator.sid": {
       "max_rows": 128,
@@ -2432,7 +2433,8 @@
       ],
       "hard_restart_frames": 3,
       "phase_split_over_passes": true,
-      "prev_class_firstwave": true
+      "prev_class_firstwave": true,
+      "pulse_tie_hold": true
     },
     "Lion_Heart.sid": {
       "max_rows": 94,
@@ -3382,7 +3384,8 @@
       "wave_program": true,
       "pitch_seq": true,
       "prev_class_firstwave": true,
-      "vibrato_phase": true
+      "vibrato_phase": true,
+      "pulse_tie_hold": true
     },
     "Samantha_Fox_Strip_Poker.sid": {
       "max_rows": 94,
@@ -3476,7 +3479,8 @@
       "prev_class_firstwave": true,
       "regrid": true,
       "regrid_phase": true,
-      "vibrato_early_delay": true
+      "vibrato_early_delay": true,
+      "pulse_tie_hold": true
     },
     "Shockway_Rider.sid": {
       "max_rows": 94,
@@ -3861,7 +3865,8 @@
       "max_hard_restart": true,
       "hard_restart_frames": 4,
       "vibrato_hold": true,
-      "vibrato_phase": true
+      "vibrato_phase": true,
+      "pulse_tie_hold": true
     },
     "Thing_on_a_Spring.sid": {
       "max_rows": 94,

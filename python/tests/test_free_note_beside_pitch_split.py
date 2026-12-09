@@ -75,7 +75,8 @@ def test_the_shipped_conversion_has_no_split_and_keeps_its_free_note_rows():
     respell's own 14 rows -- the baseline the forced conversion is held to.
     Since v0.5.680 the shipped preset IS the forced pair, so the shipped bytes
     equal the forced ones and differ from this baseline."""
-    blob, lines = _food_feud(False, pitch_seq=False, pulse_phase=False)
+    blob, lines = _food_feud(False, pitch_seq=False, pulse_phase=False,
+                           pulse_tie_hold=False)
     shipped, _ = _food_feud(False)
     forced, _ = _food_feud(True)
     assert shipped == forced
@@ -85,4 +86,5 @@ def test_the_shipped_conversion_has_no_split_and_keeps_its_free_note_rows():
     assert free and free[0].split(": ", 1)[1].startswith("14 flagged"), free
     # the unmoved bytes themselves are pinned by tests/test_output_sha.py
     assert blob == _food_feud(False, pitch_seq=False, pulse_phase=False,
+                              pulse_tie_hold=False,
                               phase_split_over_passes=True)[0]

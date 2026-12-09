@@ -7409,7 +7409,8 @@ def collect_pulse_phases(patterns: List[List[int]], tracks: List[List[int]],
                          calls_per_frame: int = 1,
                          tri_start: Optional[list] = None,
                          event_rows: Optional[Dict[int, frozenset]] = None,
-                         parity: frozenset = frozenset()):
+                         parity: frozenset = frozenset(),
+                         tie_hold: int = 0, notes: bool = True):
     """Walk every subtune in play order and plan the phase of every note.
 
     Returns (phases, writes) or None where the plan cannot be trusted:
@@ -7504,6 +7505,26 @@ def collect_pulse_phases(patterns: List[List[int]], tracks: List[List[int]],
     tick sooner than a counter-1 note's. The pair itself, and so `phases`
     and every key built from it, is what it was; `convert` reads the flag.
 
+    `tie_hold` (the bounds engine only; `PULSE_TIE_HOLD_ROWS` rows, 0 = off)
+    is the one-frame hold of the original's sweep on a TIE. A free (bit-7)
+    note's row FETCHES, and the fetch path never reaches the sweep block
+    (`detect.pulse_fetch_skips_sweep`; a program-counter trace of 27 corpus
+    originals, 60 s of the start subtune each, found the sweep block in none
+    of the 16,339 voice-frames in which the gate block ran), so the original's
+    width holds one frame at every tie where Goattracker's free-running table
+    steps through it -- one frame of sweep per row fetch, which is 192 frames
+    apart on Knucklebusters_1's long notes. The sim already models the hold
+    (`run(sim, tempo, skip_first=True)` on every note row); what was missing
+    is the EMISSION, because the tie row's command column is its
+    `CMD_TONEPORTA` and takes no `CMD_SETPULSEPTR`. With `tie_hold` the walk
+    plans, on the first free hold row BEHIND AN EMPTY ROW within that many
+    rows after a tie, the phase the sim has reached there, and the plain
+    phase entry that row names re-aligns the table with the original: the
+    error left is the tie row's own remaining frames (one step of sweep)
+    instead of one step more at every tie for the rest of the note.
+    `notes=False` keeps every other free note unplanned (a file whose
+    `pulse_phase` is off takes the tie resync alone).
+
     `tri_start` is the triangle engine's player state, one entry per group (a
     `(prefetch, voices)` pair: the ticks the player sweeps before its first
     fetch, and per voice X the `(instrument byte, direction, counter)` it
@@ -7592,6 +7613,11 @@ def collect_pulse_phases(patterns: List[List[int]], tracks: List[List[int]],
                 # Our calls not yet turned into a whole frame of the
                 # original's sweep -- see `calls_per_frame`.
                 carry = 0
+                # Rows left in which a free hold row may take the resync
+                # `tie_hold` plans after a tie (0: none pending), and the
+                # command column of the row before the one being read.
+                pending = 0
+                prev_cmd = 0
 
                 def run(sim, calls: int, skip_first: bool = False) -> None:
                     nonlocal carry
@@ -7609,14 +7635,37 @@ def collect_pulse_phases(patterns: List[List[int]], tracks: List[List[int]],
                             patterns[b], live, voice_sims):
                         if instr:
                             live = instr
+                        before, prev_cmd = prev_cmd, patterns[b][4 * r + 2]
                         sim = voice_sims.get(instr)
                         if sim is None:
                             cur = None
+                            pending = 0
                             continue
                         if cur is not None and cur is not sim:
                             sim.width, sim.direction = cur.width, cur.direction
+                            pending = 0
                         known = cur is not None
                         cur = sim
+                        if pending:
+                            row = patterns[b][4 * r:4 * r + 4]
+                            if kind == "note":
+                                pending = 0
+                            elif (row[0] == GT_REST and not row[1] and not row[2]
+                                  and not before):
+                                # Not on the row straight after the tie: a
+                                # CMD_SETPULSEPTR leaves the running command
+                                # alone (gplay.c:441-451 sets only the
+                                # pointer), so on that row the tie's
+                                # CMD_TONEPORTA 00 would keep running --
+                                # `freq = targetfreq; vibtime = 0` every call
+                                # -- where an empty row resets it to the
+                                # instrument's own vibrato (CMD_DONOTHING,
+                                # gplay.c:383-386). The row behind this one
+                                # is empty, so that reset has happened.
+                                out.setdefault(pos, {})[r] = (instr, sim.phase())
+                                pending = 0
+                            else:
+                                pending -= 1
                         if kind == "note":
                             if sim.RESEEDS and not (r in free and known):
                                 sim.reseed()
@@ -7634,8 +7683,10 @@ def collect_pulse_phases(patterns: List[List[int]], tracks: List[List[int]],
                                 # here would only cost a pattern copy with
                                 # nothing written into it -- 21 copies for
                                 # 19 writes on Saboteur_II before this.
-                                pass
-                            elif instr:
+                                # `tie_hold` re-aligns the table on a later
+                                # hold row instead (see the docstring).
+                                pending = tie_hold
+                            elif instr and notes:
                                 out.setdefault(pos, {})[r] = (instr, sim.phase())
                             run(sim, tempo, skip_first=True)
                         else:
@@ -8046,6 +8097,20 @@ def _walk_triangle_group(g: int, patterns: List[List[int]],
                            phases, writes, log)
 
 
+# Pattern slots `apply_pulse_phase` leaves unspent when it writes the tie
+# resyncs (`reserve`): the filter loop `build_sng` places afterwards clones
+# the voice's entry pattern (`filters.place_filter_loop`), and a table the
+# resyncs filled took Delta_13's cutoff loop with it.
+PULSE_TIE_HOLD_RESERVE = 4
+
+# How many rows past a tie `collect_pulse_phases(tie_hold=...)` looks for a
+# free hold row to carry the re-alignment `CMD_SETPULSEPTR`. Each row waited
+# is a row of the original's held frame left uncorrected (one sweep step, on
+# Knucklebusters_1 six frames), so it is short: in the corpus a tie is
+# followed by a bare hold row or by the tempo/ADSR commands the next row or
+# two take.
+PULSE_TIE_HOLD_ROWS = 3
+
 # The window a listener (and `fidelity.py`) judges a conversion in, seconds.
 # `apply_pulse_phase` spends its scarce pattern copies on the notes that
 # sound inside it first.
@@ -8143,7 +8208,8 @@ def apply_pulse_phase(patterns: List[List[int]], tracks: List[List[int]],
                       writes: list, index: dict, log=None,
                       row_seconds: Optional[List[float]] = None,
                       calls_per_frame: Optional[float] = None,
-                      first_group: Optional[int] = None) -> int:
+                      first_group: Optional[int] = None,
+                      reserve: int = 0) -> int:
     """Write the planned CMD_SETPULSEPTR commands, always into copies.
 
     One clone per distinct (pattern, command vector), shared across every
@@ -8171,6 +8237,13 @@ def apply_pulse_phase(patterns: List[List[int]], tracks: List[List[int]],
     A row whose command column is taken serves nothing. Without
     `row_seconds` there is no clock to rank by and the plan order stands.
 
+    **`reserve` pattern slots are left to the passes that run after this
+    one** and make copies of their own (Delta's free-running filter loop
+    clones the voice's entry pattern in `build_sng`: with three tie-resync
+    copies taking the last three slots its loop was "no room for it" and
+    Delta_13's cutoff agreement went 100% -> 14%). 0, the default, is the
+    table's whole `MAX_PATTERNS` as before.
+
     **The start subtune ranks first** (`first_group`, listen-sub99-gremlins).
     The in-window ranking maximises rows over ALL subtunes, which on a file
     whose plan is many times the table's room (Gremlins: 348 clones wanted,
@@ -8180,6 +8253,8 @@ def apply_pulse_phase(patterns: List[List[int]], tracks: List[List[int]],
     clone serving a note row of `first_group` is therefore kept ahead of every
     other, then ranked as above; `None` keeps the global ranking.
     """
+    limit = MAX_PATTERNS - max(0, reserve)
+
     def usable(src: List[int], vector) -> bool:
         return not all(src[4 * r + 2] == CMD_SETPULSEPTR and src[4 * r + 3] == e
                        for r, e in vector)
@@ -8233,7 +8308,7 @@ def apply_pulse_phase(patterns: List[List[int]], tracks: List[List[int]],
             score[key] = (have[0] + inside, have[1] + served)
             if served and first_group is not None and g == first_group:
                 firsts.add(key)
-        room = MAX_PATTERNS - len(patterns)
+        room = limit - len(patterns)
         if len(score) > room:
             ranked = sorted(score, key=lambda k: (k not in firsts,
                                                   -score[k][0], -score[k][1],
@@ -8250,7 +8325,7 @@ def apply_pulse_phase(patterns: List[List[int]], tracks: List[List[int]],
             continue
         key = (target, vector)
         if key not in clones:
-            if len(patterns) >= MAX_PATTERNS or (
+            if len(patterns) >= limit or (
                     keep is not None and key not in keep):
                 if log:
                     log("Pulse phase.............: pattern table full, a "

@@ -176,7 +176,7 @@ def _census(name: str, mult_ok=None):
 
 @needs_corpus
 @pytest.mark.parametrize("name,entries", [("Pandora.sid", 18), ("Sigma_Seven.sid", 10),
-                                           ("Lightforce.sid", 26)])
+                                           ("Lightforce.sid", 30)])
 def test_shipped_tables_of_these_bounds_files_turn_exactly(name, entries):
     exact, within, total = _census(name)
     assert total == 3 * entries and exact == total, (name, exact, within, total)
@@ -184,8 +184,9 @@ def test_shipped_tables_of_these_bounds_files_turn_exactly(name, entries):
 
 @needs_corpus
 def test_saboteur_iis_shipped_table_turns_within_a_speed():
-    """-S3: Saboteur_II's rates do not divide the GT speed, so only 6 of the 39
-    turns are exact, but every turn of every entry is within one GT speed of
-    the player's (26 of 39 were before)."""
+    """-S3: Saboteur_II's rates do not divide the GT speed, so only 44 of the
+    120 turns are exact (6 of 39 before pulse_tie_hold shipped: its tie rows
+    add entries), but every turn of every entry is within one GT speed of
+    the player's."""
     exact, within, total = _census("Saboteur_II.sid")
-    assert total == 39 and within == total, (exact, within, total)
+    assert total == 120 and within == total, (exact, within, total)

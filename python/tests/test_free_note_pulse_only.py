@@ -296,7 +296,9 @@ def test_saboteur_ii_takes_all_nineteen():
     shipped, shipped_lines = _convert("Saboteur_II.sid")
     assert shipped_lines == lines
     assert shipped.instruments != new.instruments
-    assert lines == ["Free note (bit 7).......: 19 flagged note row(s) on 1 "
+    # 19 before pulse_tie_hold shipped on Saboteur_II (v0.5.707): its tie-hold
+    # rows add 14 flagged rows, the pulse-only variant is still the one.
+    assert lines == ["Free note (bit 7).......: 33 flagged note row(s) on 1 "
                      "variant(s) with no attack stage and no pulse reset (1 "
                      "pulse-only: the record has no attack)"]
     # Not the startup-tempo record (instrument 63) the JMP-form gate's call

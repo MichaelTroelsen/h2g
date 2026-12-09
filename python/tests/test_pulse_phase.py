@@ -98,7 +98,10 @@ def test_the_gate_is_lifted_and_the_budget_stands_in_its_place():
         "the pulse_phase multiplier gate is back -- Rasputin packs without "
         "it only because goatwriter budgets the packed size; see this "
         "module's docstring and test_pattern_budget.py")
-    assert ("if (pulse_phase and pulse and group_tempos\n"
+    # `pulse_tie_hold` runs the bounds engine's walk for the ties alone
+    # (`tie_hold_on`, which needs `det.pulse_bounds >= 0`), so the gate admits
+    # `pulse_phase or tie_hold_on`; the two engines it admits are unchanged.
+    assert ("if ((pulse_phase or tie_hold_on) and pulse and group_tempos\n"
             "            and (det.pulse_tri_hi >= 0 or det.pulse_bounds >= 0)):") in src, (
         "the pulse_phase gate is neither the triangle engine's nor the "
         "bounds engine's; see test_the_bounds_engine_has_a_sim_and_a_walk")

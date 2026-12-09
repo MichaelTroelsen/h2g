@@ -7,7 +7,8 @@ from typing import Callable, List, Optional
 from .detect import (Detection, PlayerView, detect, player_view,
                      wave_program_has_jump as _wave_program_has_jump,
                      wave_program_set_stores_wave as _wave_program_set_stores,
-                     rest_wave_rewrite_records, wave_program_rest_bypass)
+                     rest_wave_rewrite_records, wave_program_rest_bypass,
+                     pulse_fetch_skips_sweep)
 from .goatwriter import call_phase as _call_phase
 from .goatwriter import filters as _gw_filters
 from .goatwriter import drum_unit as _gw_drum_unit
@@ -46,7 +47,8 @@ from .patterns import (DEFAULT_TRACK, GT_COMMAND_FLOOR, GT_DEFAULT_ROWS,
                        pattern_references, drop_unplayed_patterns,
                        referenced_patterns, reindex_tracks,
                        collect_pulse_phases, apply_pulse_phase,
-                       inherit_free_rows, inherit_event_rows, IlvArps)
+                       inherit_free_rows, inherit_event_rows, IlvArps,
+                       PULSE_TIE_HOLD_ROWS, PULSE_TIE_HOLD_RESERVE)
 from .ilv_arp_default import ilv_default_arps
 from .master_fade import (park_end_wave as _mf_park_wave,
                           park_end_volume as _mf_park_end,
@@ -366,6 +368,7 @@ def convert(sid_path: str, log: Logger = print,
             tempo: int | str | None = None,
             real_firstwave_instruments: tuple = (),
             pulse_phase: bool = False,
+            pulse_tie_hold: bool = False,
             drop_unnamed_instruments: bool = False,
             ilv_filter_routing: bool = False,
             gate_off_firstwave_instruments: tuple = (),
@@ -615,6 +618,19 @@ def convert(sid_path: str, log: Logger = print,
     inside its 0.009 noise on every mover (historical). No corpus file
     reached the branch before that reading, so off is byte-inert
     everywhere else.
+
+    pulse_tie_hold re-aligns a free-running pulse sweep after every tie on a
+    per-record-bounds player whose fetch path never reaches the sweep
+    (`detect.pulse_fetch_skips_sweep`, 29 corpus files): the original's width
+    holds one frame at each row fetch, a tie included, and a tie row's
+    command column is its `CMD_TONEPORTA`, so the phase the sim holds is
+    written on the first free hold row behind an empty one instead
+    (`patterns.collect_pulse_phases` `tie_hold`; every other note is left to
+    `pulse_phase`). Runs the pulse-phase walk for the ties alone where
+    `pulse_phase` is off. Off by default and per song
+    (presets.EXCLUDED_FROM_ALWAYS); byte-inert where it is off or the player
+    lacks the shape. Costs pattern copies and pulse-table entries, so a file
+    whose pattern table is full keeps its sweep.
 
     tie_late_pitch keeps a plain wavetable program's third entry from
     writing the pitch at a 3-call row. That entry runs on the NEXT row's
@@ -1236,8 +1252,20 @@ def convert(sid_path: str, log: Logger = print,
     # record that sweeps. `pulse_phase_sims` (the triangle engine) returns
     # nothing on these files, and vice versa, so the two never both apply.
     phase_lead = 0 if compact_instruments else 1
+    # `pulse_tie_hold`: the bounds engine's one-frame hold on a tie's row
+    # fetch, re-aligned on a later hold row (`collect_pulse_phases`'
+    # `tie_hold`). It needs the same walk, so it runs it -- and only for
+    # the ties (`notes=False`) where `pulse_phase` is off -- on a player
+    # whose fetch path is read to skip the sweep
+    # (`detect.pulse_fetch_skips_sweep`). A file without that shape takes
+    # exactly the bytes it takes without the option.
+    tie_hold_on = bool(pulse_tie_hold and pulse and det.pulse_bounds >= 0
+                       and det.pulse_tri_hi < 0
+                       and pulse_reseed_gated(sid)
+                       and pulse_fetch_skips_sweep(sid))
     bounds_sims = (pulse_bounds_sims(sid, det, phase_lead)
-                   if pulse_phase and pulse and det.pulse_bounds >= 0
+                   if (pulse_phase or tie_hold_on) and pulse
+                   and det.pulse_bounds >= 0
                    and det.pulse_tri_hi < 0
                    and (pulse_reseed_gated(sid)
                         or det.pattern_dialect == "ilv")
@@ -1772,7 +1800,7 @@ def convert(sid_path: str, log: Logger = print,
     # (`pulse_reseed_gated`), and then this arm is the triangle engine's
     # alone, exactly as before.
     pulse_plan = None
-    if (pulse_phase and pulse and group_tempos
+    if ((pulse_phase or tie_hold_on) and pulse and group_tempos
             and (det.pulse_tri_hi >= 0 or det.pulse_bounds >= 0)):
         lead = phase_lead
         sims = pulse_phase_sims(sid, det, lead) or bounds_sims
@@ -1832,12 +1860,51 @@ def convert(sid_path: str, log: Logger = print,
             event_rows = (inherit_event_rows(new_patterns,
                                              track_index.event_rows, log)
                           if start is not None else None)
-            plan = collect_pulse_phases(
-                new_patterns, tracks, walk_tempos, sims, log,
-                free_rows=free_rows, calls_per_frame=calls_per_frame,
-                tri_start=start, event_rows=event_rows,
-                parity=(parity_records(sid, det, sims, multiplier, lead)
-                        if start is not None else frozenset()))
+            tie_rows = PULSE_TIE_HOLD_ROWS if tie_hold_on and bounds_sims else 0
+
+            def walk(tie: int):
+                return collect_pulse_phases(
+                    new_patterns, tracks, walk_tempos, sims, log,
+                    free_rows=free_rows, calls_per_frame=calls_per_frame,
+                    tri_start=start, event_rows=event_rows,
+                    parity=(parity_records(sid, det, sims, multiplier, lead)
+                            if start is not None else frozenset()),
+                    tie_hold=tie, notes=bool(pulse_phase))
+
+            plan = walk(tie_rows)
+            if plan and tie_rows:
+                # The ties' phases are extra entries in a table that is
+                # already at its limit on some files (Knucklebusters:
+                # 255 rows, one instrument losing its entries): a resync
+                # that costs a record its sweep is no gain, so the plan
+                # stands only where the table keeps every record it keeps
+                # without them -- otherwise the walk is taken again for
+                # `pulse_phase`'s notes alone, or not at all.
+                trial: list = []
+                build_pulse_phase_table(
+                    sid, det, _instruments_used(det, None, lead), pulse,
+                    multiplier, plan[0], trial.append, lead,
+                    prefer_short=(not isinstance(sid, PlayerView)
+                                  and len(det.players) >= 2),
+                    usage=pulse_usage(tracks, new_patterns, lead))
+                if any("LOSE THEIR PHASE ENTRIES" in m for m in trial):
+                    log("Pulse tie hold.........: the pulse table cannot "
+                        "hold the ties' phases without costing a record its "
+                        "sweep; not planned")
+                    tracks[:] = [list(t) for t in snapshot]
+                    tie_rows = 0
+                    plan = walk(0) if pulse_phase else None
+            if plan and tie_rows:
+                # The walk writes out the repeats of every orderlist it
+                # walks, written to or not (playback-neutral, but each is
+                # bytes of a 255-byte list the passes after this one still
+                # grow: Delta's filter loop found no room in the subtune
+                # whose voices the resyncs never touched). Only the voices
+                # with a write keep theirs.
+                written = {ti for (ti, _, _) in plan[1]}
+                for ti, kept in enumerate(snapshot):
+                    if ti not in written:
+                        tracks[ti] = list(kept)
             table = None
             if plan:
                 phases, writes = plan
@@ -1928,7 +1995,8 @@ def convert(sid_path: str, log: Logger = print,
                     calls_per_frame=multiplier,
                     first_group=(max(0, getattr(sid, "start_song", 1) - 1)
                                  if len(tracks) // 3 == subtunes_before
-                                 else 0))
+                                 else 0),
+                    reserve=PULSE_TIE_HOLD_RESERVE if tie_rows else 0)
                 pulse_plan = (entries, starts)
             else:
                 # Nothing shipped: the expansion collect may have made is
@@ -2362,7 +2430,8 @@ def _append_players(sng: bytes, sid: SidFile, det: Detection, multiplier: int,
                      gate_off_firstwave_instruments=(),
                      drop_unnamed_instruments=False, engine=0)
     levels = [("the file's options", base_opts)]
-    for flag, what in (("pulse_phase", "without pulse_phase"),
+    for flag, what in (("pulse_tie_hold", "without pulse_tie_hold"),
+                       ("pulse_phase", "without pulse_phase"),
                        ("pulse", "without pulse sweeps")):
         if levels[-1][1].get(flag):
             levels.append((what, dict(levels[-1][1], **{flag: False})))

@@ -62,8 +62,10 @@ def _food_feud_split():
     try:
         # pulse_phase held off: since v0.5.680 the preset ships it, and its
         # unroll lands before the plan, which would hide the plan's own
+        # (pulse_tie_hold, shipped since v0.5.707, unrolls the same way)
         convert(str(CORPUS / "Food_Feud.sid"), log=lines.append,
-                **_opts("Food_Feud.sid", pitch_seq=True, pulse_phase=False))
+                **_opts("Food_Feud.sid", pitch_seq=True, pulse_phase=False,
+                        pulse_tie_hold=False))
     finally:
         G.arpeggio.pitch_seq_phase_split_plan = real
     return (cap["sid"], cap["det"], cap["tracks"], cap["patterns"],

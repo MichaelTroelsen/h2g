@@ -343,6 +343,18 @@ def main(argv=None) -> int:
              "greloc.c's 256-byte limit. Off by default: it changes "
              "the output bytes")
     parser.add_argument(
+        "--pulse-tie-hold", action="store_true",
+        help="re-align a free-running per-record-bounds pulse sweep after "
+             "every tie. The original's width holds one frame at each row "
+             "fetch (its fetch path never reaches the sweep block, "
+             "detect.pulse_fetch_skips_sweep), a tie included, and a tie "
+             "row's command column is its CMD_TONEPORTA, so the phase the "
+             "sim holds is written as a CMD_SETPULSEPTR on the first free "
+             "row behind an empty one instead. Only on a player with that "
+             "shape; costs pattern copies and pulse-table entries and is "
+             "dropped where the table cannot hold them. Off by default: it "
+             "changes the output bytes")
+    parser.add_argument(
         "--vibrato", action="store_true",
         help="give each instrument the vibrato its player runs. 56 of 95 "
              "corpus players carry it in one record byte (bits 3-6 an "
@@ -1033,6 +1045,7 @@ def main(argv=None) -> int:
                           ("--max-hard-restart", "max_hard_restart"),
                           ("--row-hard-restart", "row_hard_restart"),
                           ("--pulse-phase", "pulse_phase"),
+                          ("--pulse-tie-hold", "pulse_tie_hold"),
                           ("--no-test-restart", "no_test_restart"),
                           ("--rest-keyoff", "rest_keyoff"),
                           ("--rest-wave-silence", "rest_wave_silence"),
@@ -1178,6 +1191,7 @@ def main(argv=None) -> int:
                       gate_off_firstwave_instruments=(
                           gate_off_firstwave_instruments),
                       pulse_phase=args.pulse_phase,
+                      pulse_tie_hold=args.pulse_tie_hold,
                       slides=args.slides, vibrato=args.vibrato,
                       effects=args.effects,
                       status_bit6=args.status_bit6,

@@ -5874,6 +5874,88 @@ def _find_pulse_reseed_gate(sid: SidFile) -> str:
     return ""
 
 
+def _op_length(op: int) -> int:
+    """Byte length of a 6502 instruction from its opcode: the aaabbbcc mode
+    grid, with the handful of implied/absolute outliers spelled out."""
+    if op in (0x00, 0x40, 0x60):                   # BRK, RTI, RTS
+        return 1
+    if op in (0x20, 0x4C, 0x6C):                   # JSR, JMP abs, JMP ind
+        return 3
+    cc, bbb = op & 3, (op >> 2) & 7
+    if cc == 1:
+        return (2, 2, 2, 3, 2, 2, 3, 3)[bbb]
+    # cc 0 and 2: immediate/zp, implied or accumulator, absolute, the
+    # branch (bbb 4 of cc 0, two bytes), zp,X, implied, abs,X
+    return (2, 2, 1, 3, 2, 2, 1, 3)[bbb]
+
+
+#: How far past the gate the fetch path is followed. The note-start code in
+#: every corpus file that carries the gate ends in its `JMP` within 70 bytes
+#: (Knucklebusters `$056B` -> `JMP $0851` at `$05C2`, 87 bytes); a path that
+#: has not ended by here is not read.
+PULSE_FETCH_WINDOW = 0x100
+
+
+def pulse_fetch_skips_sweep(sid: SidFile) -> bool:
+    """Whether the per-record-bounds player's NOTE FETCH never reaches its
+    pulse sweep block -- the shape behind the one-frame hold the original's
+    sweep takes on every row fetch.
+
+    The reseed gate (`LDA note / BMI skip / ... STA $D402,Y`, the
+    `_find_pulse_reseed_gate` "lda_bmi" spelling) sits in the note-start code
+    that a voice runs on the frame it fetches, and that code ends in an
+    unconditional `JMP` to the voice-loop tail (Knucklebusters `$056B ...
+    $05C2 JMP $0851`; Saboteur_II `$F162 ... JMP $F45F`) without ever falling
+    into the effects block that holds the sweep (`PULSE_SWEEP`, Knucklebusters
+    `$06B5`). A frame that fetches therefore writes no sweep step for that
+    voice: the width holds for that frame, whether or not the note reseeds it.
+
+    Read from the bytes: from the gate, follow every fall-through and every
+    forward or backward-in-window branch, treat the first `JMP abs` on a path as
+    that path's end, and answer True only when every path ends in one and none
+    visited the sweep block. A path that returns (`RTS`/`RTI`/`BRK`/`JMP
+    (ind)`), leaves `PULSE_FETCH_WINDOW` bytes, or reaches the sweep answers
+    False -- a refusal to guess, which keeps the file on today's bytes.
+    Checked against a program-counter trace of the original on every
+    corpus file this reads True on: the sweep block never ran in a call in
+    which the gate ran for the same voice (27 files with the engine
+    exercised, 60 s of the start subtune each; tests/test_pulse_hold_on_fetch.py
+    re-counts the population).
+    """
+    d = sid.data
+    gate = search_file(d, PULSE_RESEED_ABS)
+    if gate < 1:
+        gate = search_file(d, PULSE_RESEED_ZP)
+    sweep = search_file(d, PULSE_SWEEP)
+    if gate < 1 or sweep < 1:
+        return False
+    seen: set = set()
+    jumps = 0
+    todo = [gate]
+    while todo:
+        at = todo.pop()
+        while at not in seen:
+            if not 0 <= at < len(d) or abs(at - gate) > PULSE_FETCH_WINDOW:
+                return False
+            seen.add(at)
+            if at == sweep:
+                return False
+            op = d[at]
+            if op == 0x4C:                       # JMP abs: this path's end
+                jumps += 1
+                break
+            if op in (0x00, 0x40, 0x60, 0x6C):   # returns / indirect: not read
+                return False
+            n = _op_length(op)
+            if at + n > len(d):
+                return False
+            if op & 0x1F == 0x10:                # a relative branch
+                off = d[at + 1] - 256 if d[at + 1] >= 0x80 else d[at + 1]
+                todo.append(at + 2 + off)
+            at += n
+    return jumps > 0
+
+
 def _sweep_rate_cell(sid: SidFile, sweep: int) -> int:
     """Address the sweep block loads its per-frame step from.
 

@@ -4,6 +4,10 @@ Versioning: the single source of truth is `__version__` in
 `python/h2g/__init__.py`. Bump the patch on every commit with
 `python python/bump_version.py "short description"`.
 
+## 0.5.707 — 2026-12-09
+
+- Adopt pulse_tie_hold on Sanxion, Thanatos, Lightforce, Saboteur_II, Food_Feud: the original holds pulse on a tied row fetch
+
 ## 0.5.706 — 2026-12-09
 
 - Exact packed call clock; prev_class_firstwave on 14 songs; regrid_phase on Nineteen; sound alignment by call rate and RSID origin

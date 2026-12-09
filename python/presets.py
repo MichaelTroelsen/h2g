@@ -307,6 +307,15 @@ EXCLUDED_FROM_ALWAYS = {
     # hatch -- but it would need all four files listed there, which is
     # hand-recording with extra steps and strictly worse than this.
     "pulse_phase",
+    # Per song, like `pulse_phase` and for the same two reasons: it costs
+    # pattern copies and pulse-table rows (both bounded; a file whose table
+    # cannot hold the ties' phases without costing a record its sweep keeps
+    # its bytes, `convert`'s "Pulse tie hold" line), and `fidelity_better`
+    # scores nothing that sees a duty cycle's phase. It is also an option a
+    # blanket default would only record an assumption for: the forced A/B
+    # (tests/test_pulse_hold_on_fetch.py's docstring has the mechanism)
+    # is what decides a file.
+    "pulse_tie_hold",
     # Per song, and the reason is that NOTHING `fidelity_better` scores can
     # see what it fixes. `--regrid` spends the fractional part of a row the
     # tempo cannot express (Monty's is 384/127 = 3.0236 frames against the 3
