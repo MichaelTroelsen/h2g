@@ -85,6 +85,8 @@ def _forced(name):
     doc = json.load(open(REPO_ROOT / "presets.json"))
     kw = fidelity._preset_opts(doc, name)
     kw["pulse_phase"] = True
+    # v0.5.709: pulse_phase_passes (shipped on this song) unrolls the laps; this test pins the anchored plan.
+    kw["pulse_phase_passes"] = False
     cap = {}
     real = C.build_pulse_phase_table
 

@@ -444,13 +444,18 @@ _EXACT_WIDTHS = [
     ("Game_Killer.sid", 180, None, 0, {0: (563, 563)}),
     ("Rasputin.sid", 180, None, 0, {0: (269, 269)}),
     ("One_Man_and_his_Droid.sid", 260, None, 0, {0: (206, 206)}),
+    # v0.5.709: these two songs ship `pulse_phase_passes`, so the walk plans
+    # every loop pass as its own lap and the note counts grew (5_Title_Tunes
+    # 128/128/192 -> 357/357/563; Gerry 288/54/26/40/90 -> 512/72/52/80/180).
+    # Exact == paired on every row, so each added lap still opens on the
+    # original's width.
     ("5_Title_Tunes.sid", 180, None, 0,
-     {0: (128, 128), 1: (128, 128), 2: (192, 192)}),
-    ("Gerry_the_Germ.sid", 180, 1, 1, {1: (288, 288)}),
-    ("Gerry_the_Germ.sid", 180, 3, 3, {0: (54, 54)}),
-    ("Gerry_the_Germ.sid", 180, 4, 4, {0: (26, 26)}),
-    ("Gerry_the_Germ.sid", 180, 5, 5, {0: (40, 40)}),
-    ("Gerry_the_Germ.sid", 180, 6, 6, {0: (90, 90)}),
+     {0: (357, 357), 1: (357, 357), 2: (563, 563)}),
+    ("Gerry_the_Germ.sid", 180, 1, 1, {1: (512, 512)}),
+    ("Gerry_the_Germ.sid", 180, 3, 3, {0: (72, 72)}),
+    ("Gerry_the_Germ.sid", 180, 4, 4, {0: (52, 52)}),
+    ("Gerry_the_Germ.sid", 180, 5, 5, {0: (80, 80)}),
+    ("Gerry_the_Germ.sid", 180, 6, 6, {0: (180, 180)}),
     ("Crazy_Comets.sid", 180, 0, 0, {2: (41, 41)}),
     ("Zoids.sid", 180, None, 0, {0: (136, 136)}),
     ("Commando.sid", 180, None, 0, {0: (367, 367)}),
@@ -458,11 +463,11 @@ _EXACT_WIDTHS = [
 _WALKS: dict = {}
 
 
-def _first_walk(name: str) -> dict:
+def _first_walk(name: str, passes: bool | None = None) -> dict:
     """The first walk convert() makes on `name` under its presets with
     `pulse_phase` forced: patterns, tracks as walked, and the plan."""
-    if name in _WALKS:
-        return _WALKS[name]
+    if (name, passes) in _WALKS:
+        return _WALKS[(name, passes)]
     import fidelity
     from h2g import convert as C
     corpus, doc = _corpus_and_presets()
@@ -471,6 +476,8 @@ def _first_walk(name: str) -> dict:
         pytest.skip(f"{name} not in the corpus here")
     kwargs = fidelity._preset_opts(doc, name)
     kwargs["pulse_phase"] = True
+    if passes is not None:          # v0.5.709: None = the preset's own value
+        kwargs["pulse_phase_passes"] = passes
     cap: dict = {}
     real = C.collect_pulse_phases
 
@@ -485,7 +492,7 @@ def _first_walk(name: str) -> dict:
     finally:
         C.collect_pulse_phases = real
     assert cap.get("plan"), f"{name}: the walk planned nothing"
-    _WALKS[name] = cap
+    _WALKS[(name, passes)] = cap
     return cap
 
 
@@ -707,7 +714,7 @@ def test_the_bounds_engine_population_and_how_its_players_reseed():
     assert bmi == 29, f"{bmi} players carry the LDA/BMI reseed gate"
 
 
-def _forced_pulse_phase_logs(name: str) -> list[str]:
+def _forced_pulse_phase_logs(name: str, passes: bool = False) -> list[str]:
     """Convert `name` from the corpus under its own preset options, with
     `pulse_phase` forced True, and return only the log lines mentioning the
     pulse-phase table. Import is local so the two skip-guarded tests below
@@ -724,6 +731,8 @@ def _forced_pulse_phase_logs(name: str) -> list[str]:
     doc = json.loads(presets.read_text(encoding="utf-8"))
     kwargs = fidelity._preset_opts(doc, name)
     kwargs["pulse_phase"] = True
+    # v0.5.709: held off unless asked -- the tests on the anchored layout.
+    kwargs["pulse_phase_passes"] = passes
     logs: list[str] = []
     convert(str(path), log=logs.append, **kwargs)
     return [l for l in logs if "PULSE" in l.upper() and "PHASE" in l.upper()]
@@ -742,6 +751,9 @@ def _forced_table_args(name: str) -> tuple:
     from h2g import convert as C
     kwargs = fidelity._preset_opts(doc, name)
     kwargs["pulse_phase"] = True
+    # v0.5.709: pulse_phase_passes (Last_V8's preset) unrolls the laps and adds
+    # phase sets; these tests pin the anchored, un-unrolled layout.
+    kwargs["pulse_phase_passes"] = False
     cap: dict = {}
     real = C.build_pulse_phase_table
 
@@ -1018,7 +1030,7 @@ def test_gerry_the_germ_has_the_least_headroom_that_has_not_yet_overflowed():
     exhaustion instrumentation exists to make visible if a future change
     (more instruments, wider sweeps, `--max-rows`) pushes it over: this test
     is the trip-wire, not a claim that it has tripped."""
-    lines = _forced_pulse_phase_logs("Gerry_the_Germ.sid")
+    lines = _forced_pulse_phase_logs("Gerry_the_Germ.sid", passes=True)
     assert not any("PULSE TABLE FULL UNDER --pulse-phase" in l for l in lines), (
         "Gerry_the_Germ now drops a pulse-phase instrument -- re-read the "
         "PTBL headroom figure in docs/LESSONS.md before treating this as a "

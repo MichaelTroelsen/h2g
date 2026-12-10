@@ -44,7 +44,10 @@ def _doc() -> dict:
 
 def _convert(**kw):
     opts = fidelity._preset_opts(_doc(), GERRY.name)
-    return convert(str(GERRY), log=lambda m: None, **{**opts, **kw})
+    # v0.5.709: held off -- the preset now ships pulse_phase_passes, which adds
+    # pattern copies and renumbers; these tests pin the anchored pattern 122.
+    return convert(str(GERRY), log=lambda m: None,
+                   **{**opts, "pulse_phase_passes": False, **kw})
 
 
 def _heads(blob):

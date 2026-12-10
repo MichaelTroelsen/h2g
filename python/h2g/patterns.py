@@ -7410,7 +7410,8 @@ def collect_pulse_phases(patterns: List[List[int]], tracks: List[List[int]],
                          tri_start: Optional[list] = None,
                          event_rows: Optional[Dict[int, frozenset]] = None,
                          parity: frozenset = frozenset(),
-                         tie_hold: int = 0, notes: bool = True):
+                         tie_hold: int = 0, notes: bool = True,
+                         unroll_passes: bool = False):
     """Walk every subtune in play order and plan the phase of every note.
 
     Returns (phases, writes) or None where the plan cannot be trusted:
@@ -7505,6 +7506,14 @@ def collect_pulse_phases(patterns: List[List[int]], tracks: List[List[int]],
     tick sooner than a counter-1 note's. The pair itself, and so `phases`
     and every key built from it, is what it was; `convert` reads the flag.
 
+    `unroll_passes` (the triangle engine only, default off) plans every later
+    pass of a loop too, instead of anchoring the first (`_anchor_first_pass`):
+    the walk runs `PULSE_PASS_PROBE` passes, finds the smallest period `P`
+    after which the phases come round again, and writes the orderlist out
+    `P` laps long so each lap carries its own `CMD_SETPULSEPTR`s
+    (`_unroll_passes`). Where no period shows within the probe the voice is
+    anchored as before.
+
     `tie_hold` (the bounds engine only; `PULSE_TIE_HOLD_ROWS` rows, 0 = off)
     is the one-frame hold of the original's sweep on a TIE. A free (bit-7)
     note's row FETCHES, and the fetch path never reaches the sweep block
@@ -7579,7 +7588,7 @@ def collect_pulse_phases(patterns: List[List[int]], tracks: List[List[int]],
         if not per_voice:
             _walk_triangle_group(g, patterns, tracks, max(1, tempos[g]), sims,
                                  calls_per_frame, tri_start, phases, writes,
-                                 log, event_rows, parity)
+                                 log, event_rows, parity, unroll_passes)
             continue
         # The bounds engine: a per-voice accumulator, so each voice is
         # walked on its own copy of every record and no voice can move
@@ -7711,10 +7720,15 @@ def _anchor_first_pass(g: int, v: int, ti: int, first: dict, second: dict,
     happens to be, and a per-position command cannot follow that -- so the
     FIRST pass's phases are anchored and every later loop repeats them.
     That is not a shim: the original's own re-entry phase is an accident of
-    arithmetic, not a composed value (5_Title_Tunes' whole 120s trace is a
-    single pass, so no re-entry was ever even observed), and the cost is
-    one width jump at the loop seam against a whole pass of restored
-    phasing. Logged so a reader knows which kind of file this is."""
+    arithmetic, not a composed value, and the cost is one width jump at the
+    loop seam against a whole pass of restored phasing. Logged so a reader
+    knows which kind of file this is.
+
+    RETRACTED: "5_Title_Tunes' whole 120s trace is a single pass, so no
+    re-entry was ever even observed". The original repeats every 3072 frames
+    (61.3 s), so a 180 s window holds three passes, and its pulse registers
+    agree with the anchored plan on 2-9% of frames at every sweep from the
+    second. `unroll_passes` (`_unroll_passes`) plans those passes instead."""
     stable = all(second.get(pos, first[pos]) == first[pos]
                  for pos in first if pos >= restart)
     if not stable and log:
@@ -7725,6 +7739,100 @@ def _anchor_first_pass(g: int, v: int, ti: int, first: dict, second: dict,
         writes.append((ti, pos, rows))
         for (num, ph) in rows.values():
             phases.setdefault(num, set()).add(ph)
+
+
+# Passes of a loop the unrolling walk (`unroll_passes`) plays before it judges
+# the phases periodic: a period `P` is believed when `P` and the passes after
+# the first agree for every pass the probe reaches, so the probe holds two
+# periods of the longest one the walk will write out and one to compare
+# against (`PULSE_PASS_PERIOD_MAX` = 4 -> 9).
+PULSE_PASS_PERIOD_MAX = 4
+PULSE_PASS_PROBE = 2 * PULSE_PASS_PERIOD_MAX + 1
+
+
+def _pass_signature(rows_by_pos: dict, restart: int) -> dict:
+    """One loop pass's plan as a comparable value: {position: {row: (record,
+    width, direction, counter0)}} over the positions the loop replays.
+    `Counter0Phase` compares equal to the plain pair, so its flag is read out."""
+    return {pos: {r: (num, tuple(ph), bool(getattr(ph, "counter0", False)))
+                  for r, (num, ph) in rows.items()}
+            for pos, rows in rows_by_pos.items() if pos >= restart and rows}
+
+
+def _unroll_passes(g: int, v: int, tracks: List[List[int]], per_pass: list,
+                   restart: int, ends: list, phases: dict, writes: list,
+                   log) -> bool:
+    """Write one voice's loop out `P` laps long when its phases repeat every
+    `P` passes, so each lap's notes carry the phase the original reaches
+    there, and record every lap's phases as writes. False (nothing touched,
+    the caller anchors the first pass) where the voice does not loop, the
+    second pass already agrees with the first, no period of at most
+    `PULSE_PASS_PERIOD_MAX` laps shows within the probe, or the longer
+    orderlist would not fit.
+
+    The original's sweep is one accumulator per record that steps only while
+    the record sounds, so a loop whose sweeping notes take `n` ticks leaves
+    the next pass `n` ticks further round the triangle: 5_Title_Tunes' lead
+    sweeps 1024 frames a pass of 3072 against a 96-frame triangle, 64 frames
+    further on a pass, and the third pass is back where the first began.
+    The anchored plan plays the first pass's phases for ever; at the second
+    pass's sweeps the pulse registers agree on 2-4% of frames
+    (`tests/test_pulse_unroll.py`)."""
+    ti = 3 * g + v
+    track = tracks[ti]
+    songlen = next((k for k, b in enumerate(track) if b == GT_ORDER_RESTART),
+                   len(track))
+    body = songlen - restart
+    if body <= 0 or songlen + 1 >= len(track) or len(per_pass) < 3:
+        return False
+    sigs = [_pass_signature(m, restart) for m in per_pass]
+    if sigs[1] == sigs[0]:
+        return False
+    period = None
+    for p in range(1, PULSE_PASS_PERIOD_MAX + 1):
+        if all(sigs[k + p] == sigs[k] for k in range(1, len(sigs) - p)):
+            period = p
+            break
+    # Laps that cover the listening window (`PULSE_PHASE_WINDOW_SECONDS`):
+    # where the phases show no period inside the probe, every pass the
+    # window reaches still gets its own and the loop returns to the first
+    # pass's after it -- no worse past the window than the anchored plan.
+    reach = PULSE_PHASE_WINDOW_SECONDS * PULSE_PHASE_FRAMES_PER_SECOND
+    need = next((k + 1 for k, t in enumerate(ends[:len(sigs)]) if t >= reach),
+                None)
+    if period is not None and (need is None or period <= need):
+        # The first pass's body is the loop's own where it already agrees
+        # with the pass a period on; otherwise the loop re-enters one lap
+        # further.
+        folded = sigs[period] == sigs[0]
+        laps = period - 1 if folded else period
+    elif need is not None and need >= 2:
+        period, folded, laps = None, True, need - 1
+    else:
+        return False
+    if songlen + laps * body + 2 > MAX_TRACK_LEN - 1:
+        return False
+    new_restart = restart if folded else restart + body
+    track[:] = (track[:songlen] + track[restart:songlen] * laps
+                + [GT_ORDER_RESTART, new_restart] + track[songlen + 2:])
+    for pos, rows in per_pass[0].items():
+        writes.append((ti, pos, rows))
+        for (num, ph) in rows.values():
+            phases.setdefault(num, set()).add(ph)
+    for k in range(1, laps + 1):
+        for pos, rows in per_pass[k].items():
+            if pos < restart or not rows:
+                continue
+            writes.append((ti, pos + k * body, rows))
+            for (num, ph) in rows.values():
+                phases.setdefault(num, set()).add(ph)
+    if log:
+        log(f"Pulse phase.............: subtune {g} voice {v} "
+            + (f"loops its sweep every {period} pass(es); " if period else
+               "has no sweep period inside the probe; ")
+            + f"the orderlist is written out {laps + (1 if folded else 0)} "
+            "lap(s) long so each carries its own phases")
+    return True
 
 
 def _triangle_rows(track: List[int], songlen: int, restart: int,
@@ -7945,7 +8053,8 @@ def _walk_triangle_group(g: int, patterns: List[List[int]],
                          calls_per_frame: int, tri_start: Optional[list],
                          phases: dict, writes: list, log,
                          event_rows: Optional[Dict[int, frozenset]] = None,
-                         parity: frozenset = frozenset()) -> None:
+                         parity: frozenset = frozenset(),
+                         unroll: bool = False) -> None:
     """The triangle engine's walk of one group: its three voices in
     LOCKSTEP, tick by tick, X = 2, 1, 0 within each tick -- the player's
     own loop order.
@@ -8019,12 +8128,14 @@ def _walk_triangle_group(g: int, patterns: List[List[int]],
         restarts[v] = track[songlen + 1] if songlen + 1 < len(track) else 0
         rows[v] = _triangle_rows(track, songlen, restarts[v], patterns,
                                  event_rows)
-    passes = {v: ({}, {}) for v in planned}
+    npasses = PULSE_PASS_PROBE if unroll else 2
+    ends: list = [[], [], []]          # tick each voice's pass k ended at
+    passes = {v: [{} for _ in range(npasses)] for v in planned}
     cur = [next(rows[x], None) for x in range(3)]
     carry = 0
     now = 0                          # original ticks walked in this group
     open_holds: dict = {}
-    while any(cur[v] is not None and cur[v][0] < 2 for v in planned):
+    while any(cur[v] is not None and cur[v][0] < npasses for v in planned):
         total = carry + tempo
         carry = total % calls_per_frame
         ticks = total // calls_per_frame
@@ -8052,7 +8163,8 @@ def _walk_triangle_group(g: int, patterns: List[List[int]],
                     if hold is not None and ((kind == "note" and not tie)
                                              or hold.sim is not sim):
                         _close_hold(open_holds.pop(x))
-                    if kind == "note" and instr and x in passes and npass < 2:
+                    if (kind == "note" and instr and x in passes
+                            and npass < npasses):
                         held = _triangle_hold(x, sim, recs, cells, cur, lead)
                         slot = passes[x][npass].setdefault(pos, {})
                         if held is not None:
@@ -8087,12 +8199,20 @@ def _walk_triangle_group(g: int, patterns: List[List[int]],
                                        cells[x].direction, cells[x].counter))
                     hold.pending = None
             now += 1
-        cur = [next(rows[x], None) if cur[x] is not None else None
-               for x in range(3)]
+        after = [next(rows[x], None) if cur[x] is not None else None
+                 for x in range(3)]
+        for x in range(3):
+            if (cur[x] is not None and after[x] is not None
+                    and after[x][0] != cur[x][0]):
+                ends[x].append(now)
+        cur = after
     for hold in open_holds.values():
         _close_hold(hold)
     for v in planned:
-        first, second = passes[v]
+        if unroll and _unroll_passes(g, v, tracks, passes[v], restarts[v],
+                                     ends[v], phases, writes, log):
+            continue
+        first, second = passes[v][:2]
         _anchor_first_pass(g, v, 3 * g + v, first, second, restarts[v],
                            phases, writes, log)
 

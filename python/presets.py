@@ -513,6 +513,11 @@ EXCLUDED_FROM_ALWAYS = {
     # held back (`attack._wave_alternate_entries(sweep_headroom=)`), for
     # W_A_R_Preview's record, whose short per-record budget declined the fall.
     "drum_alt_sweep",
+    # Per song and never a default: the triangle engine's pulse phase planned
+    # for every pass of the loop, the orderlist written out as many laps as the
+    # sweep's phases take to come round (`patterns._unroll_passes`). Needs
+    # `pulse_phase`. Proposed for 5_Title_Tunes.
+    "pulse_phase_passes",
     # Per song and never a default: a `--rest-wave-silence` rest on one
     # instrument with a looping wavetable program points at a silent stepping
     # twin of the loop (`goatwriter.rest_park.twin_loops`), keeping the pitch

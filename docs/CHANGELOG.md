@@ -4,6 +4,10 @@ Versioning: the single source of truth is `__version__` in
 `python/h2g/__init__.py`. Bump the patch on every commit with
 `python python/bump_version.py "short description"`.
 
+## 0.5.709 — 2026-12-10
+
+- pulse_phase_passes: each loop pass carries its own pulse phase (5_Title_Tunes aud .952 -> .975)
+
 ## 0.5.708 — 2026-12-10
 
 - Adopt release_row + hard_restart_frames 3 on Lion_Heart: the original's 3-frame gate-off

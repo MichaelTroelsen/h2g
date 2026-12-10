@@ -84,7 +84,10 @@ def _converted(name, **extra):
     doc = json.loads((PYTHON_ROOT.parent / "presets.json").read_text())
     lines = []
     sng = C.convert(str(CORPUS / f"{name}.sid"), log=lines.append,
-                    **{**fidelity._preset_opts(doc, f"{name}.sid"), **extra})
+                    **{**fidelity._preset_opts(doc, f"{name}.sid"),
+                       # v0.5.709: held off; the preset ships pulse_phase_passes
+                       # on some songs and these tests pin the anchored layout.
+                       "pulse_phase_passes": False, **extra})
     return sng, lines
 
 

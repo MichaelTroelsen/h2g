@@ -420,7 +420,8 @@ def convert(sid_path: str, log: Logger = print,
             phase_split_over_passes: bool = False,
             drum_alt_fall: bool = False,
             ilv_start_cutoff: bool = False,
-            drum_alt_sweep: bool = False) -> bytes:
+            drum_alt_sweep: bool = False,
+            pulse_phase_passes: bool = False) -> bytes:
     """Convert a .sid to .sng bytes.
 
     max_rows is the pattern-slicing length. It defaults to 94 (what the
@@ -949,6 +950,13 @@ def convert(sid_path: str, log: Logger = print,
     other filtered records, which reload their own start at every note, keep
     the full ping-pong sweep rather than the one-row first leg a `$87` file
     otherwise gets. Per song and off by default.
+
+    pulse_phase_passes plans every later pass of the triangle engine's loop
+    instead of anchoring the first (`patterns.collect_pulse_phases`
+    `unroll_passes`): the orderlist is written out as many laps as the
+    record's phases take to come round, each lap's notes carrying the
+    phase the original reaches there. Needs `pulse_phase`. Per song and off
+    by default (5_Title_Tunes).
 
     phase_split_over_passes lets bit $10's per-note phase clones
     (`arpeggio.pitch_seq_phase_split_plan`) run on a file where the
@@ -1869,7 +1877,8 @@ def convert(sid_path: str, log: Logger = print,
                     tri_start=start, event_rows=event_rows,
                     parity=(parity_records(sid, det, sims, multiplier, lead)
                             if start is not None else frozenset()),
-                    tie_hold=tie, notes=bool(pulse_phase))
+                    tie_hold=tie, notes=bool(pulse_phase),
+                    unroll_passes=bool(pulse_phase and pulse_phase_passes))
 
             plan = walk(tie_rows)
             if plan and tie_rows:

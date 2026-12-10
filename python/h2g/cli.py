@@ -293,6 +293,12 @@ def main(argv=None) -> int:
              "original keeps stepping through a rest keeps stepping "
              "(I_Ball's instrument 3). Per song. Off by default")
     parser.add_argument(
+        "--pulse-phase-passes", action="store_true",
+        help="--pulse-phase for every pass of the loop, not the first alone: "
+             "the orderlist is written out as many laps as the sweep's "
+             "phases take to come round (5_Title_Tunes: 3). Triangle engine "
+             "only. Per song. Off by default")
+    parser.add_argument(
         "--drum-alt-sweep", action="store_true",
         help="--drum-alt-fall with no wavetable headroom held back, for a "
              "record whose short per-record budget declined it "
@@ -1036,6 +1042,7 @@ def main(argv=None) -> int:
                           ("--drum-alt-fall", "drum_alt_fall"),
                           ("--ilv-start-cutoff", "ilv_start_cutoff"),
                           ("--drum-alt-sweep", "drum_alt_sweep"),
+                          ("--pulse-phase-passes", "pulse_phase_passes"),
                           ("--rest-park-twin", "rest_park_twin"),
                           ("--fold-transpose", "fold_transpose"),
                           ("--initial-instrument", "initial_instrument"),
@@ -1185,6 +1192,7 @@ def main(argv=None) -> int:
                       drum_alt_fall=args.drum_alt_fall,
                       ilv_start_cutoff=args.ilv_start_cutoff,
                       drum_alt_sweep=args.drum_alt_sweep,
+                      pulse_phase_passes=args.pulse_phase_passes,
                       rest_park_twin=args.rest_park_twin,
                       skip_gate=args.skip_gate,
                       real_firstwave_instruments=real_firstwave_instruments,

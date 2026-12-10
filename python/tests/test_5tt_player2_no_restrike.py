@@ -48,6 +48,8 @@ def _player_notes():
     doc = json.loads(presets.read_text(encoding="utf-8"))
     kwargs = fidelity._preset_opts(doc, NAME)
     kwargs["pulse_phase"] = True
+    # v0.5.709: pulse_phase_passes (shipped on this song) unrolls the laps; this test pins the anchored plan.
+    kwargs["pulse_phase_passes"] = False
     calls: list = []
     real = C.collect_pulse_phases
 

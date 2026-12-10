@@ -116,7 +116,7 @@ def _pairs(name: str) -> dict:
     `_exact_widths`."""
     import fidelity as F
     from h2g import patterns as P
-    cap = _first_walk(name)
+    cap = _first_walk(name, passes=False)   # v0.5.709: the anchored plan
     trace = _trace(name)
     nf = _SECONDS * 50
     planned = {(ti, pos, r): ph for ti, pos, rows in cap["plan"][1]

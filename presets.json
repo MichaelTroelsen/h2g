@@ -106,7 +106,8 @@
         62
       ],
       "hard_restart_frames": 3,
-      "pulse_phase": true
+      "pulse_phase": true,
+      "pulse_phase_passes": true
     },
     "ACE_II.sid": {
       "max_rows": 128,
@@ -1396,7 +1397,8 @@
       "rows": 32302,
       "multiplier": 1,
       "drum_gate_off": true,
-      "pulse_phase": true
+      "pulse_phase": true,
+      "pulse_phase_passes": true
     },
     "Go_Go_Dash.sid": {
       "max_rows": 94,
@@ -2272,7 +2274,8 @@
       ],
       "pre_note_wave": true,
       "prev_class_firstwave": true,
-      "pulse_phase": true
+      "pulse_phase": true,
+      "pulse_phase_passes": true
     },
     "Last_V8_C128_version.sid": {
       "max_rows": 94,
@@ -2351,7 +2354,8 @@
       ],
       "pre_note_wave": true,
       "prev_class_firstwave": true,
-      "pulse_phase": true
+      "pulse_phase": true,
+      "pulse_phase_passes": true
     },
     "Lightforce.sid": {
       "max_rows": 94,
