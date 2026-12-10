@@ -1,5 +1,5 @@
 {
-  "generator": "h2g 0.5.711 presets.py",
+  "generator": "h2g 0.5.712 presets.py",
   "corpus": "..\\..\\c64server\\SIDM2\\SID\\Hubbard_Rob",
   "always": {
     "format": "gts5",
@@ -1195,9 +1195,9 @@
       "two_stage": true,
       "pitch_seq": true,
       "max_hard_restart": true,
+      "aligned_firstwave": true,
       "drum_gate_off": true,
-      "pulse_phase": true,
-      "aligned_firstwave": true
+      "pulse_phase": true
     },
     "Food_Feud.sid": {
       "max_rows": 94,
@@ -4104,10 +4104,10 @@
       "two_stage": true,
       "pitch_seq": true,
       "max_hard_restart": true,
+      "aligned_firstwave": true,
       "drum_alt_sweep": true,
       "drum_gate_off": true,
-      "rest_wave_restart": true,
-      "aligned_firstwave": true
+      "rest_wave_restart": true
     },
     "Warhawk.sid": {
       "max_rows": 94,
