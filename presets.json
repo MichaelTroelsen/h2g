@@ -1,5 +1,5 @@
 {
-  "generator": "h2g 0.5.707 presets.py",
+  "generator": "h2g 0.5.708 presets.py",
   "corpus": "..\\..\\c64server\\SIDM2\\SID\\Hubbard_Rob",
   "always": {
     "format": "gts5",
@@ -2449,10 +2449,10 @@
       "wave_program": true,
       "max_hard_restart": true,
       "arpeggio": true,
+      "hard_restart_frames": 3,
       "ilv_filter_resume": true,
-      "row_hard_restart": true,
       "release_row": true,
-      "hard_restart_frames": 3
+      "row_hard_restart": true
     },
     "Master_of_Magic.sid": {
       "max_rows": 94,
