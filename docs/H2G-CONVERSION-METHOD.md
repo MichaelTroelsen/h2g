@@ -17717,3 +17717,23 @@ Pandora's sfx drum fire block writes `$D418` band-pass and `$D416` = `$60` for o
 ### 7.NEW The filter's routing byte lands one frame after the strike: `filter_strike_lag` adopted on four songs
 
 Saboteur_II's `STA $D417` ($F433) sits in the effects section, which a note's fetch call jumps over (`$F097` ... `JMP $F480`), exactly as the cutoff accumulator's write does. So a filter record's resonance/routing byte reaches the chip a frame after the strike: the filter circuit opens a frame late on a filtered note and closes a frame late on an unfiltered follower's clearing record. Traced on the original (siddump, 12585 frames): all 400 routing edges stand exactly one frame after the voice's gate-on edge (300 of 300 on each side checked); ours wrote the params row on the strike call. `goatwriter.filters._strike_lag_head` spends the strike frame's `m` calls holding (a held-calls row writes no register) and writes the params on the first call of the next frame, wherever in the frame the strike fell. Forced A/B at v0.5.711 (`-t 180 --presets --sound`, `C:/t/land-b36/ab.md`): Saboteur_II aud .9432 -> .9534, band 88 -> 100%, res and route 88 -> 100%, cfrm 86 -> 91%, cut 1.05 -> 1.08 (an accepted trade); Sanxion band 97 -> 100%, res/route 97 -> 100%, cfrm 82 -> 84%, aud .94 -> .95; Food_Feud res 93 -> 98%, band 97 -> 98%, cfrm 83 -> 84%; Knucklebusters band/res/route 98-100 -> 100%, cfrm 79 -> 81% (subtune 1); no printed column falls on any of the four. Default off; corpus byte-hash with the key added moves exactly these four beside Pandora (v0.5.710's key). Pinned by `tests/test_filter_strike_lag.py` and `tests/test_presets_below_99_round24.py`.
+
+### 7.NEW `aligned_firstwave` adopted on W_A_R_Preview and Flash_Gordon
+
+The shipped conversion opens every note on firstwave `$09` (test bit + gate) for one play call. At `-S4` that is a 5 ms pulse of held oscillator and reset noise register on each note which the original (waveform straight onto the first frame) does not have. siddump samples the last call of a frame, so no register column sees it; the rendered sound does. `aligned_firstwave` writes the record's first waveform gate and test CLEAR (W_A_R_Preview: 8 of 8 instruments `$09` -> `$10`/`$40`) and trims the gatetimer `$88` -> `$87`. Forced A/B at v0.5.711 (`-t 180 --presets --sound`, `C:/t/land-b37/ab.md`): W_A_R_Preview aud .9464 -> .9567, loud .9843 -> .9867; Flash_Gordon aud +.0040, loud +.0011; no other printed column moves on either (Flash_Gordon's pulse columns included). Corpus byte-hash moves exactly these two beside the v0.5.711 filter_strike_lag songs.
+
+Cross-song (forced, a used instrument opens on `$09` under the shipped presets, 16 files):
+
+| song | result | adopted |
+|---|---|---|
+| W_A_R_Preview (-S4) | aud +.0103 | yes |
+| Flash_Gordon | aud +.0040, loud +.0011, nothing else | yes |
+| Lion_Heart | aud +.0020, but hold/holdnf 100 -> 92% | no |
+| Thanatos | aud +.0030, but gate -.25 | no |
+| Rasputin | aud -.0019 | no |
+| Ricochet, Skate_or_Die_intro | +.0003 / +.0000, held DIGI | no |
+| 5_Title_Tunes, Chimera, Gerry_the_Germ, One_on_One, Zoids (-S1) | -.0182, -.0039, -.0147, -.0143, -.0483 | no |
+| Nineteen, Mega_Apocalypse (-S1) | +.0016 (pitch -.005), +.0002 (gate -.149) | no |
+| BMX_Kidz, Commando | held / fixture | no |
+
+At `-S1` the one-call pulse is 20 ms and the option loses. Multispeed songs that already convert gate-clear (call-phase rebuild) only gain the gatetimer trim and lose gate (W_A_R -.0092, Samantha_Fox -.0065), so the key is adopted only where the shipped opening is `$09`. Pinned by `tests/test_w_a_r_preview_aligned_firstwave.py` and `tests/test_presets_below_99_round25.py`.

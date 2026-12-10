@@ -1196,7 +1196,8 @@
       "pitch_seq": true,
       "max_hard_restart": true,
       "drum_gate_off": true,
-      "pulse_phase": true
+      "pulse_phase": true,
+      "aligned_firstwave": true
     },
     "Food_Feud.sid": {
       "max_rows": 94,
@@ -4105,7 +4106,8 @@
       "max_hard_restart": true,
       "drum_alt_sweep": true,
       "drum_gate_off": true,
-      "rest_wave_restart": true
+      "rest_wave_restart": true,
+      "aligned_firstwave": true
     },
     "Warhawk.sid": {
       "max_rows": 94,

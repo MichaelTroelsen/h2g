@@ -4,6 +4,10 @@ Versioning: the single source of truth is `__version__` in
 `python/h2g/__init__.py`. Bump the patch on every commit with
 `python python/bump_version.py "short description"`.
 
+## 0.5.712 — 2026-12-10
+
+- aligned_firstwave on W_A_R_Preview and Flash_Gordon: no test-bit pulse before each note
+
 ## 0.5.711 — 2026-12-10
 
 - filter_strike_lag: the filter's routing lands one frame after the strike (Saboteur_II aud .943 -> .953)
