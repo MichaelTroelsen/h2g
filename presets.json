@@ -1,5 +1,5 @@
 {
-  "generator": "h2g 0.5.710 presets.py",
+  "generator": "h2g 0.5.711 presets.py",
   "corpus": "..\\..\\c64server\\SIDM2\\SID\\Hubbard_Rob",
   "always": {
     "format": "gts5",
@@ -1211,11 +1211,11 @@
       "pitch_seq": true,
       "max_hard_restart": true,
       "drum_gate_off": true,
+      "filter_strike_lag": true,
       "hard_restart_frames": 3,
       "prev_class_firstwave": true,
       "pulse_phase": true,
-      "pulse_tie_hold": true,
-      "filter_strike_lag": true
+      "pulse_tie_hold": true
     },
     "Formula_1_Simulator.sid": {
       "max_rows": 128,
@@ -1971,6 +1971,7 @@
       "two_stage": true,
       "max_hard_restart": true,
       "drum_gate_off": true,
+      "filter_strike_lag": true,
       "first_rows": true,
       "gate_off_firstwave_instruments": [
         1,
@@ -2039,8 +2040,7 @@
       "regrid": true,
       "regrid_floored": true,
       "row_hard_restart": true,
-      "vibrato_phase": true,
-      "filter_strike_lag": true
+      "vibrato_phase": true
     },
     "Lakers_vs_Celtics.sid": {
       "max_rows": 94,
@@ -3392,10 +3392,10 @@
       "two_stage": true,
       "wave_program": true,
       "pitch_seq": true,
+      "filter_strike_lag": true,
       "prev_class_firstwave": true,
       "pulse_tie_hold": true,
-      "vibrato_phase": true,
-      "filter_strike_lag": true
+      "vibrato_phase": true
     },
     "Samantha_Fox_Strip_Poker.sid": {
       "max_rows": 94,
@@ -3421,6 +3421,7 @@
       "multiplier": 1,
       "two_stage": true,
       "drum_gate_off": true,
+      "filter_strike_lag": true,
       "gate_off_firstwave_instruments": [
         1,
         2,
@@ -3490,8 +3491,7 @@
       "pulse_tie_hold": true,
       "regrid": true,
       "regrid_phase": true,
-      "vibrato_early_delay": true,
-      "filter_strike_lag": true
+      "vibrato_early_delay": true
     },
     "Shockway_Rider.sid": {
       "max_rows": 94,
