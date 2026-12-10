@@ -4,6 +4,10 @@ Versioning: the single source of truth is `__version__` in
 `python/h2g/__init__.py`. Bump the patch on every commit with
 `python python/bump_version.py "short description"`.
 
+## 0.5.708 — 2026-12-10
+
+- Adopt release_row + hard_restart_frames 3 on Lion_Heart: the original's 3-frame gate-off
+
 ## 0.5.707 — 2026-12-09
 
 - Adopt pulse_tie_hold on Sanxion, Thanatos, Lightforce, Saboteur_II, Food_Feud: the original holds pulse on a tied row fetch

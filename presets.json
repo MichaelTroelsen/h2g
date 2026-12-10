@@ -2450,7 +2450,9 @@
       "max_hard_restart": true,
       "arpeggio": true,
       "ilv_filter_resume": true,
-      "row_hard_restart": true
+      "row_hard_restart": true,
+      "release_row": true,
+      "hard_restart_frames": 3
     },
     "Master_of_Magic.sid": {
       "max_rows": 94,
