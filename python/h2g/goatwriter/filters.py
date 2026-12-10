@@ -2063,6 +2063,67 @@ def _sfx_bandpass_block(passband: int, blip: int, resctl: int, cutoff: int,
     return block
 
 
+def _sfx_bandpass_exact_block(passband: int, blip: int, resctl: int,
+                              cutoff: int, step: int, period: int,
+                              first_hit: int, at: int, blip_cutoff: int,
+                              limit: int) -> Optional[List[tuple]]:
+    """The drum record's filter program frame for frame at -S1, or None.
+
+    `_sfx_bandpass_block` leaves two things wrong where the sweep is the
+    classic accumulator (Pandora, traced with `siddump` against the original,
+    `-t 180`, `$D416` / `$D418` per frame):
+
+    * it opens `[params][set start cutoff]`, which writes the note's START
+      cutoff on the first call -- the player never does (`_classic_sweep_block`:
+      the fetch resets the accumulator without writing the chip, the first
+      value the chip sees is `cutoff + step` a frame after the strike), and
+    * it spreads the period's travel over the calls its params rows leave
+      free, so every call but the hit's steps `-6` where the player steps `-4`
+      and the sweep runs two steps behind for the rest of the note.
+
+    The player's frames are simple: the accumulator steps every frame and the
+    drum's fire block overwrites ONE of them -- `$D416 <- blip_cutoff` and the
+    blip passband -- without touching the accumulator, so the frame after the
+    hit shows `cutoff + n * step` for the hit's call `n`. A params row
+    followed by a set-cutoff row is ONE call (gplay.c:265-275), so a hit is
+    `[params blip][set blip_cutoff]`, the restore is `[params passband][set
+    cutoff + n * step]`, and the rest of the period's calls are modulation.
+    The restore value differs at every hit, so the hits are unrolled over the
+    accumulator's cycle: it is back where it started after
+    `256 / gcd(256, period * step)` hits, and a `$FF` jump closes the loop
+    (it takes no call, gplay.c:256-260). None where `limit` rows do not hold
+    one cycle, or where the shape's own premises fail (`period` under 3).
+
+    Derived from the player's bytes alone: `period`, `step`, `cutoff`, the
+    blip's passband and its `$D416` immediate are all read off the file.
+    """
+    from math import gcd
+    if period < 3 or first_hit < 1:
+        return None
+    signed = step - 256 if step >= 0x80 else step
+    travel = (period * signed) & 0xFF
+    cycle = 256 // gcd(256, travel) if travel else 1
+    hold = (FILT_SET_PARAMS | passband, resctl)
+    block: List[tuple] = [hold]
+    if first_hit > 1:
+        # The first swept value is not hidden by a hit: it is set outright
+        # on call 2, then the run to the first hit.
+        block += [hold, (FILT_SET_CUTOFF, (cutoff + signed) & 0xFF)]
+        block += _run_length_rows([step] * (first_hit - 2))
+    loop_at = at + len(block)
+    for k in range(cycle):
+        call = first_hit + 1 + k * period      # the hit's call; the strike is 0
+        block += [(FILT_SET_PARAMS | blip, resctl),
+                  (FILT_SET_CUTOFF, blip_cutoff & 0xFF),
+                  (FILT_SET_PARAMS | passband, resctl),
+                  (FILT_SET_CUTOFF, (cutoff + call * signed) & 0xFF)]
+        block += _run_length_rows([step] * (period - 2))
+        if len(block) + 1 > limit:
+            return None
+    block.append((FILT_STOP, loop_at))
+    return block
+
+
 def sfx_bandpass_plan(sid: SidFile, det: Detection, filter_ptrs: dict,
                       wave_entries: List[tuple], wave_starts: List[int],
                       lead: int, multiplier: int) -> dict:
@@ -3012,6 +3073,7 @@ def _filter_entries_once(sid: SidFile, det: Detection, instr_used: int,
     entries: List[tuple] = []
     pointers: dict = {}
     shared: dict = {}
+    exact_at: dict = {}
     overflowed = False
     for i in range(max(instr_used - 1, 0)):
         base = filt.offset + i * det.instr_stride
@@ -3040,10 +3102,28 @@ def _filter_entries_once(sid: SidFile, det: Detection, instr_used: int,
         block = None
         if sfx_blips and i in sfx_blips and resctl & 0x0F:
             blip, first_hit = sfx_blips[i]
-            block = _sfx_bandpass_block(
-                filt.passband, blip, resctl, filt.cutoff, step, multiplier,
-                det.sfx_period, first_hit, len(entries) + 1,
-                find_sfx_drum_shadow_spike(sid))
+            spike = find_sfx_drum_shadow_spike(sid)
+            block = None
+            if multiplier == 1 and spike < 0:
+                # One looping program serves every drum record that asks for
+                # the same one: the pointer is the table's, not the record's.
+                key = (blip, first_hit, resctl, step)
+                if key in exact_at:
+                    pointers[i] = exact_at[key]
+                    continue
+                block = _sfx_bandpass_exact_block(
+                    filt.passband, blip, resctl, filt.cutoff, step,
+                    det.sfx_period, first_hit, len(entries) + 1,
+                    find_sfx_drum_bandpass(sid)[1],
+                    GT_MAX_FILT - len(entries)
+                    - (loop.size if loop else 0))
+                if block is not None:
+                    exact_at[key] = len(entries) + 1
+            if block is None:
+                block = _sfx_bandpass_block(
+                    filt.passband, blip, resctl, filt.cutoff, step,
+                    multiplier, det.sfx_period, first_hit, len(entries) + 1,
+                    spike)
             if len(entries) + len(block) > GT_MAX_FILT:
                 block = None        # the blip does not fit: keep the sweep
         if block is not None:

@@ -325,7 +325,8 @@ def test_the_drum_blocks_that_set_a_passband_are_these_files():
 # Songs whose shipped preset turns the option on (`tests/test_nineteen_hat_toggle.py`
 # holds the measurement). Every other test here compares ON against the
 # option's own OFF, so `_opts` pins the flag off whatever the preset says.
-ADOPTED = {"Nineteen"}
+# v0.5.710: Pandora joined (exact filter program, tests/test_presets_below_99_round23.py).
+ADOPTED = {"Nineteen", "Pandora"}
 
 
 def _shipped(stem):

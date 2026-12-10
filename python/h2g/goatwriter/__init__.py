@@ -247,7 +247,8 @@ from .filters import (_clamp_frames, _clamped_block, _free_running_block,
                       _marker_note, START_CUTOFF_ENABLED,
                       _ilv_first_leg_fractional,
                       _instruments_named_per_voice, _run_length_rows,
-                      _sfx_bandpass_block, sfx_bandpass_plan,
+                      _sfx_bandpass_block, _sfx_bandpass_exact_block,
+                      sfx_bandpass_plan,
                       sfx_drum_hit_lattice, _write_filtertable)  # noqa: F401
 from .classic_filter_stop import (apply_stops, classic_filter_stops,
                                     SweepLengths, _stop_row)  # noqa: F401

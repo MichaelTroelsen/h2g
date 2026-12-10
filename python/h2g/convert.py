@@ -1013,9 +1013,13 @@ def convert(sid_path: str, log: Logger = print,
     block sets (`detect.find_sfx_drum_bandpass`) into the filter program of
     each drum record that also carries a filter: the program becomes a loop
     of [blip, restore, sweep] on the drum's own period, so the sweep runs
-    through it (`goatwriter.sfx_bandpass_plan`). The drum's `$D416` cutoff
-    write is not carried. Needs `sfx_drum`, `filters` and gts5. Off by
-    default: it moves the bytes of the sfx-drum files that filter.
+    through it (`goatwriter.sfx_bandpass_plan`). At -S1, where the accumulator's
+    cycle fits the filter table, the program is written frame for frame
+    instead and carries the drum's `$D416` write too
+    (`goatwriter.filters._sfx_bandpass_exact_block`: Pandora, one record of
+    I_Ball); elsewhere the `$D416` write is not carried. Needs `sfx_drum`,
+    `filters` and gts5. Off by default: it moves the bytes of the sfx-drum
+    files that filter.
 
     regrid_full_debt makes `regrid`'s budget pay the whole debt: it counts
     every PLAY of a voice-0 pattern, packed `$D0+n` repeats included, and
