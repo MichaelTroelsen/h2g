@@ -421,7 +421,8 @@ def convert(sid_path: str, log: Logger = print,
             drum_alt_fall: bool = False,
             ilv_start_cutoff: bool = False,
             drum_alt_sweep: bool = False,
-            pulse_phase_passes: bool = False) -> bytes:
+            pulse_phase_passes: bool = False,
+            filter_strike_lag: bool = False) -> bytes:
     """Convert a .sid to .sng bytes.
 
     max_rows is the pattern-slicing length. It defaults to 94 (what the
@@ -951,6 +952,13 @@ def convert(sid_path: str, log: Logger = print,
     the full ping-pong sweep rather than the one-row first leg a `$87` file
     otherwise gets. Per song and off by default.
 
+    filter_strike_lag writes a classic filter record's resonance/routing byte
+    ($D417) a frame after the strike instead of on it
+    (`goatwriter.filters._strike_lag_head`): the player's store sits in the
+    effects section a fetch frame jumps over, so the original's filter opens
+    and closes one frame after the note (Saboteur_II: every one of 400 edges).
+    Per song and off by default.
+
     pulse_phase_passes plans every later pass of the triangle engine's loop
     instead of anchoring the first (`patterns.collect_pulse_phases`
     `unroll_passes`): the orderlist is written out as many laps as the
@@ -1142,6 +1150,7 @@ def convert(sid_path: str, log: Logger = print,
     det.drum_split_tick = drum_split_tick
     det.wobble_copy_depth = wobble_copy_depth
     det.phase_split_over_passes = phase_split_over_passes
+    det.filter_strike_lag = filter_strike_lag
     det.drum_alt_fall = drum_alt_fall
     det.drum_alt_sweep = drum_alt_sweep
     if not voice_arp:

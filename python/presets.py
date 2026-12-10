@@ -518,6 +518,10 @@ EXCLUDED_FROM_ALWAYS = {
     # sweep's phases take to come round (`patterns._unroll_passes`). Needs
     # `pulse_phase`. Proposed for 5_Title_Tunes.
     "pulse_phase_passes",
+    # Per song and never a default: a classic filter record's resonance/routing
+    # byte written a frame after the strike, where the player's own store runs
+    # (`goatwriter.filters._strike_lag_head`). Proposed for Saboteur_II.
+    "filter_strike_lag",
     # Per song and never a default: a `--rest-wave-silence` rest on one
     # instrument with a looping wavetable program points at a silent stepping
     # twin of the loop (`goatwriter.rest_park.twin_loops`), keeping the pitch

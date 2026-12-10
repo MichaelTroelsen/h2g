@@ -297,9 +297,14 @@ def test_a_clearing_record_gets_a_block_that_routes_nothing(stem, monkeypatch):
                                      clearing_instruments=CLASSIC_CLEARS[stem])
     for i in CLASSIC_CLEARS[stem]:
         assert i not in without and i in with_
-        left, right = entries[with_[i] - 1]
+        # v0.5.711: `filter_strike_lag` songs open with a held-calls row
+        # (the params land a frame after the strike); read the params row past it.
+        k = with_[i] - 1
+        if not entries[k][0] & FILT_SET_PARAMS and entries[k][0] < 0x80:
+            k += 1
+        left, right = entries[k]
         assert left & FILT_SET_PARAMS and not right & 0x0F
-        assert entries[with_[i]][0] in (FILT_SET_CUTOFF, FILT_STOP)
+        assert entries[k + 1][0] in (FILT_SET_CUTOFF, FILT_STOP)
 
 
 # --- ilv_filter_routing: the per-voice union as CMD_SETFILTERCTRL -----------

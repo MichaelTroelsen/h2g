@@ -293,6 +293,12 @@ def main(argv=None) -> int:
              "original keeps stepping through a rest keeps stepping "
              "(I_Ball's instrument 3). Per song. Off by default")
     parser.add_argument(
+        "--filter-strike-lag", action="store_true",
+        help="classic filter: write a record's resonance/routing byte a "
+             "frame after the strike, as the player does (its store sits in "
+             "the effects section a fetch frame skips). Saboteur_II: all 400 "
+             "routing edges. Per song. Off by default")
+    parser.add_argument(
         "--pulse-phase-passes", action="store_true",
         help="--pulse-phase for every pass of the loop, not the first alone: "
              "the orderlist is written out as many laps as the sweep's "
@@ -1043,6 +1049,7 @@ def main(argv=None) -> int:
                           ("--ilv-start-cutoff", "ilv_start_cutoff"),
                           ("--drum-alt-sweep", "drum_alt_sweep"),
                           ("--pulse-phase-passes", "pulse_phase_passes"),
+                          ("--filter-strike-lag", "filter_strike_lag"),
                           ("--rest-park-twin", "rest_park_twin"),
                           ("--fold-transpose", "fold_transpose"),
                           ("--initial-instrument", "initial_instrument"),
@@ -1193,6 +1200,7 @@ def main(argv=None) -> int:
                       ilv_start_cutoff=args.ilv_start_cutoff,
                       drum_alt_sweep=args.drum_alt_sweep,
                       pulse_phase_passes=args.pulse_phase_passes,
+                      filter_strike_lag=args.filter_strike_lag,
                       rest_park_twin=args.rest_park_twin,
                       skip_gate=args.skip_gate,
                       real_firstwave_instruments=real_firstwave_instruments,

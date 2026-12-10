@@ -1730,12 +1730,33 @@ def _fractional_period_rows(step: int, multiplier: int) -> List[tuple]:
     return _run_length_rows([x & 0xFF for x in steps])
 
 
+def _strike_lag_head(passband: int, resctl: int, m: int) -> List[tuple]:
+    """`m` held calls, then the params row: `filter_strike_lag`'s head.
+
+    **THE PLAYER'S $D417 WRITE SITS IN THE EFFECTS SECTION TOO, SO A STRIKE
+    FRAME LEAVES THE ROUTING WHERE IT WAS.** Saboteur_II's store
+    (`STA $D417` at $F433) is reached by the same non-fetch path as the
+    cutoff accumulator's: a note's fetch call jumps over it (`$F097` ...
+    `JMP $F480`), so the record's resonance/routing byte reaches the chip a
+    frame after the strike -- the filter circuit opens a frame late on a
+    filtered note and closes a frame late on an unfiltered follower's
+    clearing record. Traced on the original (siddump, 12585 frames): all 400
+    routing edges stand exactly one frame after the voice's gate-on edge
+    (300 of 300 on each side checked), where ours wrote the params ON the
+    strike call (0 calls). A held-calls row writes no register, so the head
+    spends the strike frame's `m` calls holding and writes the params on the
+    first call of the next frame, wherever in the frame the strike fell
+    (`3 <= phase + m <= 5` for every phase of `m = 3`)."""
+    return [(m, 0x00), (FILT_SET_PARAMS | passband, resctl)]
+
+
 def _classic_sweep_block(passband: int, resctl: int, cutoff: int,
                          per_call: int, multiplier: int,
                          calls: Optional[int],
                          step: Optional[int] = None,
                          window: int = 0,
-                         loop_at: Optional[int] = None) -> List[tuple]:
+                         loop_at: Optional[int] = None,
+                         lag: bool = False) -> List[tuple]:
     """Set params, hold the strike frame, set the FIRST swept value, modulate.
 
     **THE PLAYER NEVER WRITES A NOTE'S START CUTOFF TO $D416.** A fetch frame
@@ -1774,6 +1795,8 @@ def _classic_sweep_block(passband: int, resctl: int, cutoff: int,
     length)."""
     m = max(1, multiplier)
     block = [(FILT_SET_PARAMS | passband, resctl)] * (m + 1)
+    if lag:
+        block = _strike_lag_head(passband, resctl, m)
     if window and step and calls and exact_step.fractional(step, m):
         # The multiplier does not divide the player's per-frame step: the
         # first swept value is one whole frame's step and the rows after it
@@ -3069,6 +3092,7 @@ def _filter_entries_once(sid: SidFile, det: Detection, instr_used: int,
     filt = det.filter
     if filt is None:
         return [], {}, False
+    lag = bool(getattr(det, "filter_strike_lag", False))
     data = sid.data
     entries: List[tuple] = []
     pointers: dict = {}
@@ -3148,10 +3172,13 @@ def _filter_entries_once(sid: SidFile, det: Detection, instr_used: int,
                     exact_window if exact_step.wanted(
                         sweep_calls, i, step, multiplier, per_call) else 0,
                     len(entries) + 1
-                    if i in getattr(sweep_calls, "free", ()) else None)
+                    if i in getattr(sweep_calls, "free", ()) else None,
+                    lag=lag)
             else:
                 block = [(FILT_SET_PARAMS | filt.passband, resctl),
                          (FILT_SET_CUTOFF, filt.cutoff), (FILT_STOP, 0x00)]
+                if lag:
+                    block = ([(max(1, multiplier), 0x00)] + block)
         if len(entries) + len(block) > GT_MAX_FILT - (loop.size if loop else 0):
             overflowed = True
             break

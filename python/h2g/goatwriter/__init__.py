@@ -224,7 +224,7 @@ from .filters import (DELTA_FILTER_LOOP, DELTA_LOOP_FRAMES,  # noqa: F401
 from .filters import (_clamp_frames, _clamped_block, _free_running_block,
                       _frame_staircase, STAIRCASE_MAX_FRAMES,
                       _best_sweep_length, _classic_sweep_block, _filter_entries_once,
-                      _sweep_rows, _fit_sized_sweeps, _lift_free_sweeps,
+                      _strike_lag_head, _sweep_rows, _fit_sized_sweeps, _lift_free_sweeps,
                       classic_sweep_calls,
                       free_running_start, _pattern_bytes, _entry_position,
                       _classic_clearing_instruments, _filter_entries,

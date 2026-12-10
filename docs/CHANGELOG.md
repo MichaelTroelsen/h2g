@@ -4,6 +4,10 @@ Versioning: the single source of truth is `__version__` in
 `python/h2g/__init__.py`. Bump the patch on every commit with
 `python python/bump_version.py "short description"`.
 
+## 0.5.711 — 2026-12-10
+
+- filter_strike_lag: the filter's routing lands one frame after the strike (Saboteur_II aud .943 -> .953)
+
 ## 0.5.710 — 2026-12-10
 
 - Exact sfx-drum band-pass filter program; sfx_drum_bandpass on Pandora
