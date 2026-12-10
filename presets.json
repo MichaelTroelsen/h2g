@@ -1,5 +1,5 @@
 {
-  "generator": "h2g 0.5.709 presets.py",
+  "generator": "h2g 0.5.710 presets.py",
   "corpus": "..\\..\\c64server\\SIDM2\\SID\\Hubbard_Rob",
   "always": {
     "format": "gts5",
@@ -3043,7 +3043,6 @@
       "multiplier": 1,
       "two_stage": true,
       "sfx_drum": true,
-      "sfx_drum_bandpass": true,
       "wave_program": true,
       "pitch_seq": true,
       "max_hard_restart": false,
@@ -3117,6 +3116,7 @@
       "regrid_phase": true,
       "rest_program_stop": true,
       "row_hard_restart": true,
+      "sfx_drum_bandpass": true,
       "vibrato_phase": true
     },
     "Phantoms_of_the_Asteroid.sid": {
