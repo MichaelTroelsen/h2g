@@ -1,5 +1,5 @@
 {
-  "generator": "h2g 0.5.713 presets.py",
+  "generator": "h2g 0.5.714 presets.py",
   "corpus": "..\\..\\c64server\\SIDM2\\SID\\Hubbard_Rob",
   "always": {
     "format": "gts5",
@@ -4138,8 +4138,8 @@
       "regrid": true,
       "regrid_phase": true,
       "rest_program_stop": true,
-      "vibrato_phase": true,
-      "sfx_drum_bandpass": true
+      "sfx_drum_bandpass": true,
+      "vibrato_phase": true
     },
     "W_A_R.sid": {
       "max_rows": 128,
