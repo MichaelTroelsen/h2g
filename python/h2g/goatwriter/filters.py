@@ -2147,6 +2147,74 @@ def _sfx_bandpass_exact_block(passband: int, blip: int, resctl: int,
     return block
 
 
+def _sfx_bandpass_prefix_block(passband: int, blip: int, resctl: int,
+                               cutoff: int, step: int, period: int,
+                               first_hit: int, at: int, blip_cutoff: int,
+                               limit: int) -> Optional[List[tuple]]:
+    """The exact program for as many hits as the table holds, then a loop.
+
+    `_sfx_bandpass_exact_block` needs the accumulator's whole cycle in rows,
+    `256 / gcd(256, period * step)` hits at five rows each: Trans-Atlantic's
+    -8 a frame over a 6-frame period is 16 hits, 80 rows, against the 58 its
+    table has left; Nineteen's two records are 32 and 128 hits, I_Ball's 128.
+    Those fell back to `_sfx_bandpass_block`, whose spread loop steps every
+    call by the average and so puts the cutoff on the wrong value on most
+    frames of a note (Trans-Atlantic `cutoff_frame` .867 -> .661 with the
+    option on), while its band-pass frame was right (`passband_agree` .848 ->
+    .998).
+
+    A note is only as long as the program runs from its strike, and the
+    player's drum counts hits from that strike, so the first hits are the
+    ones every note reaches. They are written exactly, as
+    `_sfx_bandpass_exact_block` writes them, for as many as `limit` holds with
+    the closing loop; the loop then continues the hits that are left with the
+    one thing that needs no absolute cutoff, the call's own step:
+
+        [params blip]        the hit's call: band-pass, cutoff as it stands
+        [params passband]    the restore call: the same cutoff, passband back
+        [modulate 1 x 3*step]  the first swept call: acc(m+2) = acc(m-1) + 3*step
+        [modulate period-3 x step]
+        [$FF jump to the loop]
+
+    Neither params row modulates (gplay.c:265-275), so those two calls hold
+    the cutoff of the call before; every other call of the period is the
+    player's own value and the period ends where the player's does, with no
+    absolute row to differ at each hit. The two held calls differ from the
+    player's cutoff (the drum's `blip_cutoff`, the restore's accumulator), and
+    `blip_cutoff` is not carried in the loop, which no absolute-free row can.
+
+    None where no hit fits (the loop alone would start from the strike's
+    unknown cutoff), or `period` is under 3.
+    """
+    if period < 3 or first_hit < 1:
+        return None
+    signed = step - 256 if step >= 0x80 else step
+    hold = (FILT_SET_PARAMS | passband, resctl)
+    block: List[tuple] = [hold]
+    if first_hit > 1:
+        block += [hold, (FILT_SET_CUTOFF, (cutoff + signed) & 0xFF)]
+        block += _run_length_rows([step] * (first_hit - 2))
+    run = _run_length_rows([step] * (period - 2))
+    tail = [(FILT_SET_PARAMS | blip, resctl), (FILT_SET_PARAMS | passband, resctl),
+            (1, (3 * step) & 0xFF)]
+    tail += _run_length_rows([step] * (period - 3))
+    hits = 0
+    while len(block) + 4 + len(run) + len(tail) + 1 <= limit:
+        call = first_hit + 1 + hits * period    # the hit's call; the strike is 0
+        block += [(FILT_SET_PARAMS | blip, resctl),
+                  (FILT_SET_CUTOFF, blip_cutoff & 0xFF),
+                  (FILT_SET_PARAMS | passband, resctl),
+                  (FILT_SET_CUTOFF, (cutoff + call * signed) & 0xFF)]
+        block += run
+        hits += 1
+    if not hits:
+        return None
+    loop_at = at + len(block)
+    block += tail
+    block.append((FILT_STOP, loop_at))
+    return block
+
+
 def sfx_bandpass_plan(sid: SidFile, det: Detection, filter_ptrs: dict,
                       wave_entries: List[tuple], wave_starts: List[int],
                       lead: int, multiplier: int) -> dict:
@@ -3060,14 +3128,45 @@ def _fit_sized_sweeps(sid: SidFile, det: Detection, instr_used: int,
             sizes = None
 
 
+def _plain_rows_after(sid: SidFile, det: Detection, instr_used: int,
+                      lead: int, multiplier: int,
+                      clearing_instruments: set | None,
+                      sfx_blips: dict | None,
+                      sweep_calls: dict | None, share: bool,
+                      exact_window: int, loop: Optional["FilterLoop"],
+                      record: int) -> int:
+    """Rows the records AFTER `record` take in the table without the prefix.
+
+    The table is written in record order, so a block that may use whatever is
+    left (`_sfx_bandpass_prefix_block`) must leave the rows the later records
+    need, or the last of them overflows and is dropped or loses its blip
+    (`_filter_entries`). Read off the same build with the prefix switched off,
+    which is what each later record would write otherwise (its own sweep, or
+    the exact or spread blip block): the rows from the next block's pointer
+    on. Zero when the record is not in it.
+    """
+    entries, pointers, _ = _filter_entries_once(
+        sid, det, instr_used, lead, multiplier, clearing_instruments,
+        sfx_blips, sweep_calls, share=share, exact_window=exact_window,
+        loop=loop, prefix=False)
+    if record not in pointers:
+        return 0
+    later = [p for p in pointers.values() if p > pointers[record]]
+    return len(entries) + 1 - min(later) if later else 0
+
+
 def _filter_entries_once(sid: SidFile, det: Detection, instr_used: int,
                          lead: int, multiplier: int,
                          clearing_instruments: set | None,
                          sfx_blips: dict | None,
                          sweep_calls: dict | None, share: bool = False,
                          exact_window: int = 0,
-                         loop: Optional["FilterLoop"] = None):
+                         loop: Optional["FilterLoop"] = None,
+                         prefix: bool = True):
     """(entries, pointers, overflowed): `_filter_entries`' one build.
+
+    `prefix` allows `_sfx_bandpass_prefix_block` where the exact block's cycle
+    does not fit; `_plain_rows_after` builds without it.
 
     `loop` (`delta_filter_loop_plan`): its record's own block is left out
     (the loop is started by a pattern command, so the record's pointer stays
@@ -3143,6 +3242,26 @@ def _filter_entries_once(sid: SidFile, det: Detection, instr_used: int,
                     - (loop.size if loop else 0))
                 if block is not None:
                     exact_at[key] = len(entries) + 1
+                elif prefix:
+                    # The cycle does not fit: the exact hits that do, then
+                    # the loop (`_sfx_bandpass_prefix_block`), in the rows
+                    # the records after this one do not need.
+                    key = ("prefix", blip, first_hit, resctl, step)
+                    if key in exact_at:
+                        pointers[i] = exact_at[key]
+                        continue
+                    reserve = _plain_rows_after(
+                        sid, det, instr_used, lead, multiplier,
+                        clearing_instruments, sfx_blips, sweep_calls, share,
+                        exact_window, loop, i)
+                    block = _sfx_bandpass_prefix_block(
+                        filt.passband, blip, resctl, filt.cutoff, step,
+                        det.sfx_period, first_hit, len(entries) + 1,
+                        find_sfx_drum_bandpass(sid)[1],
+                        GT_MAX_FILT - len(entries) - reserve
+                        - (loop.size if loop else 0))
+                    if block is not None:
+                        exact_at[key] = len(entries) + 1
             if block is None:
                 block = _sfx_bandpass_block(
                     filt.passband, blip, resctl, filt.cutoff, step,

@@ -62,15 +62,23 @@ def test_the_shipped_preset_turns_the_toggle_on():
 @needs_presets
 def test_the_shipped_conversion_carries_a_bandpass_row_in_the_drum_programs():
     """SABOTAGE TARGET: `sfx_bandpass_plan` (short-circuit it to `{}` and the
-    table has no band-pass row). Two drum records filter in Nineteen, each a
-    loop [set][blip][restore][sweep][jump]."""
+    table has no band-pass row). Two drum records filter in Nineteen. The
+    first is the exact hits that fit, then a loop (`_sfx_bandpass_prefix_block`:
+    the cycle does not fit the table); the second is the spread loop
+    `[set][blip][restore][sweep][jump]`, which gets the rows the first leaves
+    it. Both close on a blip row, and a blip is followed by the drum's own
+    cutoff (an exact hit) or by the passband restored (a loop)."""
     rows = _ftbl(_shipped())
     blips = [i for i, (l, _r) in enumerate(rows)
              if l == FILT_SET_PARAMS | BP]
-    assert len(blips) == 2, rows
+    assert len(blips) >= 2, rows
     for i in blips:
         assert rows[i - 1][0] != FILT_SET_PARAMS | BP
-        assert rows[i + 1][0] == FILT_SET_PARAMS | LP      # restored next call
+        assert (rows[i + 1][0] == 0                        # an exact hit: set $D416
+                or rows[i + 1][0] == FILT_SET_PARAMS | LP), rows[i:i + 2]
+    jumps = [r for r in rows if r[0] == 0xFF and r[1]]
+    assert len(jumps) == 2, jumps
+    assert all(rows[r - 1][0] == FILT_SET_PARAMS | BP for _l, r in jumps)
     assert len(rows) <= 64
 
 
@@ -100,7 +108,7 @@ def test_the_program_is_bandpass_once_a_period_and_lowpass_between():
         modes = [t for t, _c, _k in seen]
         assert modes.count(BP) == 12, modes
         assert [k for k, m in enumerate(modes) if m == BP] == list(range(0, 72, 6))
-    assert checked == 2
+    assert checked == len([1 for l, _r in rows if l == FILT_SET_PARAMS | BP]) >= 2
 
 
 @needs_corpus

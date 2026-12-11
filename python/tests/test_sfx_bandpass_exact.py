@@ -166,6 +166,9 @@ def test_a_table_too_small_for_the_cycle_keeps_the_spread_loop(monkeypatch):
     old = _filters._sfx_bandpass_exact_block
     monkeypatch.setattr(_filters, "_sfx_bandpass_exact_block",
                         lambda *a, **k: None)
+    # the prefix block (test_sfx_bandpass_prefix.py) is the next fallback
+    monkeypatch.setattr(_filters, "_sfx_bandpass_prefix_block",
+                        lambda *a, **k: None)
     rows_old, _ = _filter_entries(sid, det, det.instr_used, 1, 1, set(),
                                   sfx_blips=plan)
     assert (FILT_SET_CUTOFF, BLIP) not in rows_old

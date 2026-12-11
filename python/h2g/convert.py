@@ -1025,7 +1025,11 @@ def convert(sid_path: str, log: Logger = print,
     cycle fits the filter table, the program is written frame for frame
     instead and carries the drum's `$D416` write too
     (`goatwriter.filters._sfx_bandpass_exact_block`: Pandora, one record of
-    I_Ball); elsewhere the `$D416` write is not carried. Needs `sfx_drum`,
+    I_Ball). Where the cycle does not fit, the first hits are written that
+    way and a relative loop continues them
+    (`_sfx_bandpass_prefix_block`: Trans-Atlantic, Nineteen, I_Ball), in the
+    rows the later records leave; elsewhere the `$D416` write is not
+    carried. Needs `sfx_drum`,
     `filters` and gts5. Off by default: it moves the bytes of the sfx-drum
     files that filter.
 
