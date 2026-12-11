@@ -4,6 +4,10 @@ Versioning: the single source of truth is `__version__` in
 `python/h2g/__init__.py`. Bump the patch on every commit with
 `python python/bump_version.py "short description"`.
 
+## 0.5.713 — 2026-12-11
+
+- Nineteen: gate-off firstwave on every instrument; the gate opens on the original's attack frame (aud .929 -> .936)
+
 ## 0.5.712 — 2026-12-10
 
 - aligned_firstwave on W_A_R_Preview and Flash_Gordon: no test-bit pulse before each note
