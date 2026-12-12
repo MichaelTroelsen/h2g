@@ -2956,7 +2956,8 @@
       "regrid_unshare_rest": true,
       "rest_envelope_silence": true,
       "sfx_drum_bandpass": true,
-      "vibrato_phase": true
+      "vibrato_phase": true,
+      "sfx_bandpass_share": true
     },
     "Ninja.sid": {
       "max_rows": 128,

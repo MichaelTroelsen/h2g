@@ -744,6 +744,11 @@ EXCLUDED_FROM_ALWAYS = {
     # column is bnote: 0.95-1.00 with the option on, four of the five; 0.000
     # with it off).
     "sfx_drum_bandpass",
+    # Per song: `sfx_bandpass_share` splits the filter table's prefix rows
+    # between the drum programs that need them (Nineteen's second drum record
+    # was left the spread loop). Inert without `sfx_drum_bandpass`; hand-
+    # recorded, as `sfx_drum_bandpass` is not searched with it.
+    "sfx_bandpass_share",
     # Per song: holds the attack waveform a bit-$04 record sets for its stage
     # frames after the sfx drum's hit (convert's `sfx_drum_stage`), the second
     # noise frame of IK_plus' pulse+drum records. Moves Pandora's bytes too

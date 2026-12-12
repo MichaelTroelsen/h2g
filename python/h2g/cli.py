@@ -885,6 +885,12 @@ def main(argv=None) -> int:
              "record that also filters, as a loop on the drum's period. Needs "
              "--sfx-drum, --filter and --format gts5. Off by default")
     parser.add_argument(
+        "--sfx-bandpass-share", action="store_true",
+        help="with --sfx-drum-bandpass, split the filter-table rows the "
+             "prefix blocks use evenly between the drum programs that need "
+             "them, instead of the first taking all the later records leave "
+             "(Nineteen). Per song. Off by default")
+    parser.add_argument(
         "--sfx-drum-stage", action="store_true",
         help="with --sfx-drum, hold the attack waveform a bit-$04 record sets "
              "for its stage frames after the drum's hit (IK_plus' pulse+drum "
@@ -1069,6 +1075,7 @@ def main(argv=None) -> int:
                           ("--voice-two-stage", "voice_two_stage"),
                           ("--sfx-drum", "sfx_drum"),
                           ("--sfx-drum-bandpass", "sfx_drum_bandpass"),
+                          ("--sfx-bandpass-share", "sfx_bandpass_share"),
                           ("--sfx-drum-stage", "sfx_drum_stage"),
                           ("--wave-program", "wave_program"),
                           ("--vibrato-command", "vibrato_command"),
@@ -1234,6 +1241,7 @@ def main(argv=None) -> int:
                       voice_two_stage=args.voice_two_stage,
                       sfx_drum=args.sfx_drum,
                       sfx_drum_bandpass=args.sfx_drum_bandpass,
+                      sfx_bandpass_share=args.sfx_bandpass_share,
                       sfx_drum_stage=args.sfx_drum_stage,
                       wave_program=args.wave_program,
                       vibrato_command=args.vibrato_command,

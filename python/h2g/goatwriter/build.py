@@ -613,6 +613,7 @@ def _build_sng(sid: SidFile, det: Detection, tracks: List[List[int]],
               tie_late_pitch: bool = False,
               wave_reserve: int = 0,
               sfx_drum_bandpass: bool = False,
+              sfx_bandpass_share: bool = False,
               drum_fall: bool = False,
               named_firstwave: bool = False,
               pitch_tie_phase: bool = False,
@@ -1557,7 +1558,8 @@ def _build_sng(sid: SidFile, det: Detection, tracks: List[List[int]],
             and filter_ptrs and ilv_routing is None
             and fmt == FORMAT_GTS5):
         blips = sfx_bandpass_plan(sid, det, filter_ptrs, wave_entries,
-                                  wave_starts, lead, multiplier)
+                                  wave_starts, lead, multiplier,
+                                  share=sfx_bandpass_share)
         if blips:
             rebuilt, rebuilt_ptrs = _filter_entries(
                 sid, det, instr_used, lead, multiplier, classic_clearing,

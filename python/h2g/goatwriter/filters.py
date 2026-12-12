@@ -2215,9 +2215,19 @@ def _sfx_bandpass_prefix_block(passband: int, blip: int, resctl: int,
     return block
 
 
+class SfxBlips(dict):
+    """`sfx_bandpass_plan`'s {record: (blip passband, first hit call)}, plus
+    the one switch the table builder reads off it: `share` splits the rows
+    the prefix blocks may use evenly between them (`_prefix_share_pool`).
+    An attribute rather than a parameter for the reason `SweepLengths` carries
+    its own: `_filter_entries` has six callers that thread the plan through."""
+    share = False
+
+
 def sfx_bandpass_plan(sid: SidFile, det: Detection, filter_ptrs: dict,
                       wave_entries: List[tuple], wave_starts: List[int],
-                      lead: int, multiplier: int) -> dict:
+                      lead: int, multiplier: int,
+                      share: bool = False) -> dict:
     """{record index: (blip passband, first hit call)} for the drum records.
 
     A record qualifies when all of: the file's drum block sets a passband for
@@ -2238,7 +2248,8 @@ def sfx_bandpass_plan(sid: SidFile, det: Detection, filter_ptrs: dict,
     if blip < 0 or blip == filt.passband:
         return {}
     data = sid.data
-    plan: dict = {}
+    plan = SfxBlips()
+    plan.share = share
     for i in sorted(filter_ptrs):
         eff_at = det.instr_start + i * det.instr_stride + 7
         if eff_at >= len(data) or not data[eff_at] & 0x80:
@@ -3155,6 +3166,44 @@ def _plain_rows_after(sid: SidFile, det: Detection, instr_used: int,
     return len(entries) + 1 - min(later) if later else 0
 
 
+def _prefix_share_pool(sid: SidFile, det: Detection, instr_used: int,
+                       lead: int, multiplier: int,
+                       clearing_instruments: set | None,
+                       sfx_blips: dict | None,
+                       sweep_calls: dict | None, share: bool,
+                       exact_window: int, loop: Optional["FilterLoop"]):
+    """(rows the prefix blocks may share, how many distinct blocks) or None.
+
+    **`_sfx_bandpass_prefix_block` TAKES EVERYTHING THE LATER RECORDS DO NOT
+    NEED, SO THE FIRST DRUM RECORD EATS THE TABLE.** Nineteen's two drum
+    programs both overflow the exact block (128 and 32 hits). The step -4 hat
+    is first in the table and took 41 rows, eight hits; the step -3 record
+    behind it was left the 7 rows of `_sfx_bandpass_block`, the spread loop
+    that writes the note's start cutoff on its first call, which the player
+    never does -- 64 where the original shows its drum's `$D416` and then
+    58 55 52 49 on the sweep's own steps. That record's notes run six frames,
+    one hit, so the hat's eighth hit was rows no note reaches and the second
+    program's first one was rows it could not have.
+
+    Read off a build without the prefix, which is what each prefix record
+    would write otherwise: the pool is the table less every row that build
+    spends on anything but those records' spread blocks, and the count is the
+    DISTINCT programs (records sharing a key share one block, the first
+    one's). None when no record takes the prefix path.
+    """
+    stats: dict = {}
+    _filter_entries_once(
+        sid, det, instr_used, lead, multiplier, clearing_instruments,
+        sfx_blips, sweep_calls, share=share, exact_window=exact_window,
+        loop=loop, prefix=False, stats=stats)
+    spread = stats.get("spread", [])
+    if not spread:
+        return None
+    others = stats["rows"] - sum(rows for _key, rows in spread)
+    pool = GT_MAX_FILT - (loop.size if loop else 0) - others
+    return pool, len({key for key, _rows in spread})
+
+
 def _filter_entries_once(sid: SidFile, det: Detection, instr_used: int,
                          lead: int, multiplier: int,
                          clearing_instruments: set | None,
@@ -3162,11 +3211,17 @@ def _filter_entries_once(sid: SidFile, det: Detection, instr_used: int,
                          sweep_calls: dict | None, share: bool = False,
                          exact_window: int = 0,
                          loop: Optional["FilterLoop"] = None,
-                         prefix: bool = True):
+                         prefix: bool = True,
+                         stats: Optional[dict] = None):
     """(entries, pointers, overflowed): `_filter_entries`' one build.
 
     `prefix` allows `_sfx_bandpass_prefix_block` where the exact block's cycle
     does not fit; `_plain_rows_after` builds without it.
+
+    `stats` (a prefix-less build only) is filled with the rows the build took
+    (`rows`) and, per drum record that fell to the spread block where the
+    prefix would have been tried, its key and rows (`spread`): the input of
+    `_prefix_share_pool`. `sfx_blips.share` splits the prefix budget with it.
 
     `loop` (`delta_filter_loop_plan`): its record's own block is left out
     (the loop is started by a pattern command, so the record's pointer stays
@@ -3198,6 +3253,8 @@ def _filter_entries_once(sid: SidFile, det: Detection, instr_used: int,
     shared: dict = {}
     exact_at: dict = {}
     overflowed = False
+    sharing = prefix and bool(getattr(sfx_blips, "share", False))
+    pool_left = None            # [rows, blocks left] once a prefix record asks
     for i in range(max(instr_used - 1, 0)):
         base = filt.offset + i * det.instr_stride
         if base + 1 >= len(data):
@@ -3223,6 +3280,7 @@ def _filter_entries_once(sid: SidFile, det: Detection, instr_used: int,
             continue
         per_call = _filter_step_per_call(step, multiplier)
         block = None
+        spread_key = None
         if sfx_blips and i in sfx_blips and resctl & 0x0F:
             blip, first_hit = sfx_blips[i]
             spike = find_sfx_drum_shadow_spike(sid)
@@ -3254,19 +3312,38 @@ def _filter_entries_once(sid: SidFile, det: Detection, instr_used: int,
                         sid, det, instr_used, lead, multiplier,
                         clearing_instruments, sfx_blips, sweep_calls, share,
                         exact_window, loop, i)
-                    block = _sfx_bandpass_prefix_block(
-                        filt.passband, blip, resctl, filt.cutoff, step,
-                        det.sfx_period, first_hit, len(entries) + 1,
-                        find_sfx_drum_bandpass(sid)[1],
-                        GT_MAX_FILT - len(entries) - reserve
-                        - (loop.size if loop else 0))
+                    room = (GT_MAX_FILT - len(entries) - reserve
+                            - (loop.size if loop else 0))
+                    fair = room
+                    if sharing:
+                        if pool_left is None:
+                            got = _prefix_share_pool(
+                                sid, det, instr_used, lead, multiplier,
+                                clearing_instruments, sfx_blips, sweep_calls,
+                                share, exact_window, loop)
+                            pool_left = list(got) if got else [room, 1]
+                        fair = min(room, pool_left[0] // pool_left[1])
+                    for limit in (fair, room):
+                        block = _sfx_bandpass_prefix_block(
+                            filt.passband, blip, resctl, filt.cutoff, step,
+                            det.sfx_period, first_hit, len(entries) + 1,
+                            find_sfx_drum_bandpass(sid)[1], limit)
+                        if block is not None or fair == room:
+                            break
                     if block is not None:
                         exact_at[key] = len(entries) + 1
+                        if pool_left is not None:
+                            pool_left[0] -= len(block)
+                            pool_left[1] = max(1, pool_left[1] - 1)
+                elif stats is not None:
+                    spread_key = ("prefix", blip, first_hit, resctl, step)
             if block is None:
                 block = _sfx_bandpass_block(
                     filt.passband, blip, resctl, filt.cutoff, step,
                     multiplier, det.sfx_period, first_hit, len(entries) + 1,
                     spike)
+            if spread_key is not None and block is not None:
+                stats.setdefault("spread", []).append((spread_key, len(block)))
             if len(entries) + len(block) > GT_MAX_FILT:
                 block = None        # the blip does not fit: keep the sweep
         if block is not None:
@@ -3311,6 +3388,8 @@ def _filter_entries_once(sid: SidFile, det: Detection, instr_used: int,
             shared[key] = len(entries) + 1
         pointers[i] = len(entries) + 1  # table steps are 1-based
         entries += block
+    if stats is not None:
+        stats["rows"] = len(entries)
     return entries, pointers, overflowed
 
 

@@ -4,6 +4,10 @@ Versioning: the single source of truth is `__version__` in
 `python/h2g/__init__.py`. Bump the patch on every commit with
 `python python/bump_version.py "short description"`.
 
+## 0.5.715 — 2026-12-12
+
+- Share the band-pass prefix table between two drum programs; sfx_bandpass_share on Nineteen (aud .939 -> .942)
+
 ## 0.5.714 — 2026-12-11
 
 - Band-pass drum program that fits the table: exact hits then a relative loop; sfx_drum_bandpass on Trans-Atlantic (aud .945 -> .957)

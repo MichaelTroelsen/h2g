@@ -374,6 +374,7 @@ def convert(sid_path: str, log: Logger = print,
             gate_off_firstwave_instruments: tuple = (),
             tie_restart: bool = False,
             sfx_drum_bandpass: bool = False,
+            sfx_bandpass_share: bool = False,
             sfx_drum_stage: bool = False,
             regrid_full_debt: bool = False,
             regrid_per_play: bool = False,
@@ -1032,6 +1033,16 @@ def convert(sid_path: str, log: Logger = print,
     carried. Needs `sfx_drum`,
     `filters` and gts5. Off by default: it moves the bytes of the sfx-drum
     files that filter.
+
+    sfx_bandpass_share splits the filter-table rows the prefix blocks may use
+    evenly between the drum programs that need them, where each otherwise
+    takes every row the later records leave and the first in the table eats it
+    (`goatwriter.filters._prefix_share_pool`). Nineteen's step -4 hat took 41
+    rows and left the step -3 record behind it the spread loop, which writes
+    the note's start cutoff on its first call; shared, each gets four exact
+    hits and the relative loop. Needs `sfx_drum_bandpass`; inert without it
+    and on a file whose drum records fit the exact block or number one.
+    Off by default; per song.
 
     regrid_full_debt makes `regrid`'s budget pay the whole debt: it counts
     every PLAY of a voice-0 pattern, packed `$D0+n` repeats included, and
@@ -2154,6 +2165,7 @@ def convert(sid_path: str, log: Logger = print,
                          wave_reserve=reserve,
                          drop_dead_blocks=drop_unnamed_instruments,
                          sfx_drum_bandpass=sfx_drum_bandpass,
+                         sfx_bandpass_share=sfx_bandpass_share,
                          master_volume=master_volume,
                          pre_note_wave=pre_note_wave,
                          rest_wave_restart=rest_wave_restart,
