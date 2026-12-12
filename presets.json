@@ -1,5 +1,5 @@
 {
-  "generator": "h2g 0.5.714 presets.py",
+  "generator": "h2g 0.5.715 presets.py",
   "corpus": "..\\..\\c64server\\SIDM2\\SID\\Hubbard_Rob",
   "always": {
     "format": "gts5",
@@ -2955,9 +2955,9 @@
       "regrid_phase": true,
       "regrid_unshare_rest": true,
       "rest_envelope_silence": true,
+      "sfx_bandpass_share": true,
       "sfx_drum_bandpass": true,
-      "vibrato_phase": true,
-      "sfx_bandpass_share": true
+      "vibrato_phase": true
     },
     "Ninja.sid": {
       "max_rows": 128,
