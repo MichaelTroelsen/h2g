@@ -201,6 +201,15 @@ def main(argv=None) -> int:
              "calls) between one row and two, which no gatetimer reaches "
              "alone. Per song. Off by default")
     parser.add_argument(
+        "--pre-note-hr", action="store_true",
+        help="write the player's pre-note hard restart: its constant AD/SR "
+             "pair, 2 frames before each note of seven frames or more "
+             "(CMD_SETWAVEPTR on the rest row before the note, pointing at "
+             "a wavetable program that waits and writes the pair). Reaches "
+             "the six interleaved-classic files; a note whose wavetable "
+             "program is still running on its last row is left alone. Per "
+             "song. Off by default")
+    parser.add_argument(
         "--master-fade", action="store_true",
         help="reproduce a $D418 volume the player derives from a voice's "
              "orderlist position (Sanxion's fade to silence): one pattern "
@@ -1038,6 +1047,7 @@ def main(argv=None) -> int:
                           ("--pre-note-wave", "pre_note_wave"),
                           ("--rest-wave-restart", "rest_wave_restart"),
                           ("--release-row", "release_row"),
+                          ("--pre-note-hr", "pre_note_hr"),
                           ("--master-fade", "master_fade"),
                           ("--park-wave", "park_wave"),
                           ("--keep-hard-restart", "keep_hard_restart"),
@@ -1192,6 +1202,7 @@ def main(argv=None) -> int:
                       pre_note_wave=args.pre_note_wave,
                       rest_wave_restart=args.rest_wave_restart,
                       release_row=args.release_row,
+                      pre_note_hr=args.pre_note_hr,
                       master_fade=args.master_fade,
                       park_wave=args.park_wave,
                       keep_hard_restart=args.keep_hard_restart,

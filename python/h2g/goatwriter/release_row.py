@@ -118,12 +118,18 @@ def _release_walk(pattern: List[int], instr: int, ok) -> tuple:
 
 def release_row_plan(tracks: List[List[int]], patterns: List[List[int]],
                      eligible: Dict[int, int], track_rows: List[int],
-                     row_calls: int, lead_calls: int) -> dict:
+                     row_calls: int, lead_calls: int, walker=None) -> dict:
     """{(track, orderlist position): frozenset of rows to KEYOFF}, only the
     rows every visit of the position agrees on. Walked as
     `rest_reseed._rest_reseed_plan` walks (instrument 1 before any row,
     transposes skipped, a repeat is that many visits, the restart lapped
-    once)."""
+    once).
+
+    `walker`, where given, replaces the per-pattern walk AND the
+    instrument/lead eligibility test: `walker(calls)` returns a function
+    `(pattern, instr, ok) -> (rows, instr, last_row, first_note)` for a track
+    whose rows are `calls` play calls (`pre_note_hr` plans its rows the same
+    way, for any instrument)."""
     plan: dict = {}
     for ti, track in enumerate(tracks):
         end = track.index(0xFF) if 0xFF in track else len(track)
@@ -132,7 +138,7 @@ def release_row_plan(tracks: List[List[int]], patterns: List[List[int]],
         if restart is not None and restart < end:
             laps.append(range(restart, end))
         calls = track_rows[ti // 3] if ti // 3 < len(track_rows) else row_calls
-        if not release_ticks(lead_calls, calls):
+        if walker is None and not release_ticks(lead_calls, calls):
             # Nothing to write, but every position is named so that a
             # pattern patched in place for another track is not patched here.
             for lap in laps:
@@ -143,6 +149,8 @@ def release_row_plan(tracks: List[List[int]], patterns: List[List[int]],
 
         def ok(instr, calls=calls):
             return eligible.get(instr) == lead_calls - calls
+
+        walk = _release_walk if walker is None else walker(calls)
 
         visits: list = []
         instr = 1
@@ -162,8 +170,8 @@ def release_row_plan(tracks: List[List[int]], patterns: List[List[int]],
                     repeat = 1
                     continue
                 for _ in range(repeat):
-                    want, instr, last, first_note = _release_walk(patterns[b], instr,
-                                                          ok)
+                    want, instr, last, first_note = walk(patterns[b], instr,
+                                                         ok)
                     visits.append([(ti, pos), want, last, first_note])
                 repeat = 1
         pairs = list(zip(visits, visits[1:]))

@@ -4,6 +4,10 @@ Versioning: the single source of truth is `__version__` in
 `python/h2g/__init__.py`. Bump the patch on every commit with
 `python python/bump_version.py "short description"`.
 
+## 0.5.716 — 2026-12-12
+
+- pre_note_hr: the hard restart two frames before each note; on Go_Go_Dash and Lion_Heart (aud .934 -> .935, .938 -> .940)
+
 ## 0.5.715 — 2026-12-12
 
 - Share the band-pass prefix table between two drum programs; sfx_bandpass_share on Nineteen (aud .939 -> .942)

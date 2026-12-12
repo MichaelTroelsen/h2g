@@ -315,6 +315,11 @@ from .rest_reseed import (_rest_reseed_pattern, _rest_reseed_plan,
 from .release_row import (instrument_release_ticks, release_calls,  # noqa: F401
                           release_row_keyoffs, release_row_plan,
                           release_ticks, _release_walk)
+from .pre_note_hr import (HR_LEAD_FRAMES, HR_MIN_NOTE_FRAMES,  # noqa: F401
+                          delay_rows, find_hr_pair, hr_block, min_note_rows,
+                          onset_calls, program_calls, write_pre_note_hr,
+                          WAVE_CMD_SETAD, WAVE_CMD_SETSR, _FIRSTWAVE,
+                          _ONSET_SHIFT, _PAIR_AD_SR, _PAIR_SR_AD, _walker)
 from .rest_wave_restart import (ALTERNATE_BIT, REST_RESTART_DELAY,
                                 alternating_records, restart_block,
                                 rest_wave_restarts)  # noqa: F401

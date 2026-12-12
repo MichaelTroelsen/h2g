@@ -1417,7 +1417,8 @@
       "arpeggio": false,
       "arpeggio_default": true,
       "hard_restart_frames": 4,
-      "pulse_phase": true
+      "pulse_phase": true,
+      "pre_note_hr": true
     },
     "Gremlins.sid": {
       "max_rows": 94,
@@ -2459,7 +2460,8 @@
       "hard_restart_frames": 3,
       "ilv_filter_resume": true,
       "release_row": true,
-      "row_hard_restart": true
+      "row_hard_restart": true,
+      "pre_note_hr": true
     },
     "Master_of_Magic.sid": {
       "max_rows": 94,

@@ -179,6 +179,20 @@ def test_lion_heart_arp_blocks_are_residue_invariant_in_the_converted_song():
                    for i in range(0, len(pat), 4)
                    if pat[i + 2] == 8 and pat[i + 3]})
     assert len(ptrs) >= 5, ptrs
+    # v0.5.716: Lion_Heart ships `pre_note_hr`, whose rest-row pointers target
+    # the shared hard-restart program (delay rows, `F6 SR`, `F5 AD`, `FF 00`),
+    # not an arpeggio block; audit the arpeggio blocks and pin those apart.
+    def _is_hr(p):
+        i = p - 1
+        while i < len(table) and table[i][0] != 0xFF:
+            if table[i][0] == 0xF6:
+                return True
+            i += 1
+        return False
+    hr = [p for p in ptrs if _is_hr(p)]
+    assert hr, "pre_note_hr shipped on Lion_Heart but no hard-restart program found"
+    ptrs = [p for p in ptrs if p not in hr]
+    assert len(ptrs) >= 5, ptrs
     bad = [p for p in ptrs
            if residues_disagree(*_rebased(table, p), 3, first=1) != []]
     assert bad == []

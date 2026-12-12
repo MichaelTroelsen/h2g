@@ -460,6 +460,11 @@ EXCLUDED_FROM_ALWAYS = {
     # plus a short gatetimer, for a gate lead between one row and two
     # (`goatwriter/release_row.py`); the lead is `hard_restart_frames`.
     "release_row",
+    # Per song and never a default: a `CMD_SETWAVEPTR` on the rest row before
+    # each note of seven frames or more, pointing at a wavetable program that
+    # writes the player's own constant AD/SR pair 2 frames before the attack
+    # (`goatwriter/pre_note_hr.py`). Reaches the six interleaved-classic files.
+    "pre_note_hr",
     # Per song and never a default: reproduces a $D418 volume the player
     # derives from a voice's orderlist position (`detect.find_master_fade`),
     # one pattern copy per fading position. Reaches Sanxion.sid alone.

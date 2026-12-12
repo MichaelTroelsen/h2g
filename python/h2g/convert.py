@@ -68,6 +68,9 @@ from .goatwriter.release_row import (
     release_calls as _release_calls,
     release_row_keyoffs as _release_row_keyoffs)
 from .goatwriter.hard_restart import _hard_restart_ticks
+from .goatwriter.pre_note_hr import (
+    find_hr_pair as _find_hr_pair,
+    write_pre_note_hr as _pre_note_hr_pass)
 from . import past_table_wave as _past_table_wave
 from .past_table_wave import pin_past_table_wave_notes, wave_rows_short
 from .sidfile import SidFile, load_sid
@@ -408,6 +411,7 @@ def convert(sid_path: str, log: Logger = print,
             pre_note_wave: bool = False,
             rest_wave_restart: bool = False,
             release_row: bool = False,
+            pre_note_hr: bool = False,
             master_fade: bool = False,
             park_wave: bool = False,
             keep_hard_restart: bool = False,
@@ -871,6 +875,16 @@ def convert(sid_path: str, log: Logger = print,
     no gatetimer reaches alone (`gplay.c:334`). W_A_R: the original clears the
     gate 3 frames before every note, ours 2 (gate 77%). Per song, off by
     default: set it with `hard_restart_frames` the original's lead.
+
+    pre_note_hr writes the player's pre-note hard restart: the six
+    interleaved-classic players write a constant attack/decay and
+    sustain/release pair exactly 2 frames before every gate-on of a note of
+    seven frames or more (`goatwriter/pre_note_hr.py`). Goattracker has one
+    event before a note, welded to the gate-off, so this puts a
+    `CMD_SETWAVEPTR` on the rest row before the note, pointing at a wavetable
+    program that waits and writes the pair at that distance. The pair is read
+    from the player's bytes; a file with none is left alone. Per song, off by
+    default.
 
     master_fade reproduces a volume the play routine derives from a voice's
     orderlist POSITION (`LDA #base / SEC / SBC pos / ... STA $D418`,
@@ -2286,6 +2300,12 @@ def convert(sid_path: str, log: Logger = print,
             sng = _release_row_keyoffs(
                 sng, group_tempos,
                 _release_calls(multiplier, hard_restart_frames), log)
+        if pre_note_hr:
+            # After release_row: it keys rows by pattern number too, and its
+            # KEYOFFs sit on the same rest rows (the note column), this one
+            # on the command column (goatwriter.pre_note_hr).
+            sng = _pre_note_hr_pass(sng, group_tempos, multiplier,
+                                    _find_hr_pair(sid.data), log)
         return sng
 
     sng = _assemble(tracks, new_patterns,
