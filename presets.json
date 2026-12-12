@@ -1,5 +1,5 @@
 {
-  "generator": "h2g 0.5.715 presets.py",
+  "generator": "h2g 0.5.716 presets.py",
   "corpus": "..\\..\\c64server\\SIDM2\\SID\\Hubbard_Rob",
   "always": {
     "format": "gts5",
@@ -1417,8 +1417,8 @@
       "arpeggio": false,
       "arpeggio_default": true,
       "hard_restart_frames": 4,
-      "pulse_phase": true,
-      "pre_note_hr": true
+      "pre_note_hr": true,
+      "pulse_phase": true
     },
     "Gremlins.sid": {
       "max_rows": 94,
@@ -2459,9 +2459,9 @@
       "arpeggio": true,
       "hard_restart_frames": 3,
       "ilv_filter_resume": true,
+      "pre_note_hr": true,
       "release_row": true,
-      "row_hard_restart": true,
-      "pre_note_hr": true
+      "row_hard_restart": true
     },
     "Master_of_Magic.sid": {
       "max_rows": 94,
