@@ -133,8 +133,13 @@ def test_tie_pulse_restart_is_what_respells_a_tie_into_a_sweeping_record():
     Off (the default) they keep CMD_TONEPORTA; on, the ones whose landing
     replays only the pulse restart are respelled, so fewer are kept and the
     bytes move."""
-    off, kept_off = _convert_logged("International_Karate.sid")
-    on, kept_on = _convert_logged("International_Karate.sid",
-                                  tie_pulse_restart=True)
+    # v0.5.717: International_Karate ships the key, so the shipped
+    # conversion is the "on" side and "off" is forced.
+    off, kept_off = _convert_logged("International_Karate.sid",
+                                    tie_pulse_restart=False)
+    on, kept_on = _convert_logged("International_Karate.sid")
+    shipped, _ = _convert_logged("International_Karate.sid",
+                                 tie_pulse_restart=True)
+    assert on == shipped
     assert off != on
     assert kept_on < kept_off

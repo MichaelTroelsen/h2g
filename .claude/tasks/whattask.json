@@ -155,11 +155,13 @@
    "mcp": [],
    "needs_main": false,
    "needs_main_reason": null,
-   "depends_on": [],
+   "depends_on": [
+    "land-v0-5-716-pre-note-hr"
+   ],
    "fork": null,
    "branch": null,
-   "blocked_on": "user decision: accept the bend/travel fall for +.005 aud on International_Karate",
-   "decision": null,
+   "blocked_on": null,
+   "decision": "Adopt (user 2026-12-14): add tie_pulse_restart: true to International_Karate.sid in presets.json, pin it in a round test, and land through land.py after v0.5.716 is pushed.",
    "offload": null,
    "why_offload": null,
    "lane": "serial",
@@ -170,7 +172,7 @@
    "why_model": "requires-user: no model runs until answered",
    "effort": "low",
    "why_effort": "preset-only landing once answered",
-   "mode": "requires-user",
+   "mode": "main",
    "why_mode": "a trade with a printed column falling: the user's call",
    "touches": [
     "rw:presets.json",

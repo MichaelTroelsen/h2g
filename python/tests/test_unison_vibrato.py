@@ -38,10 +38,15 @@ needs_tools = pytest.mark.skipif(
     reason="no siddump-rt or gt2reloc on this machine")
 
 
-def _opts(name, on):
+def _opts(name, on, **over):
     import json
     doc = json.loads(PRESETS.read_text())
-    return dict(fidelity._preset_opts(doc, name), unison_vibrato_phase=on)
+    # v0.5.717: International_Karate ships `tie_pulse_restart`, whose per-tie
+    # clones share the record's name and split its doubled notes over two
+    # records; the counts below are pinned on the pre-adoption spelling, and
+    # test_the_shipped_tie_clones_get_their_own_lagging_clone pins the shipped one.
+    over.setdefault("tie_pulse_restart", False)
+    return dict(fidelity._preset_opts(doc, name), unison_vibrato_phase=on, **over)
 
 
 def _sid(name):
@@ -198,3 +203,32 @@ def test_the_doubled_passage_is_a_chorus(tmp_path):
     late = sum(abs(sides[True][2][f + 5] - sides[True][0][f + 3]) <= 0x30
                for f in range(440, 500))
     assert late >= 50
+
+
+@needs_corpus
+def test_the_shipped_tie_clones_get_their_own_lagging_clone():
+    """Under the shipped presets (`tie_pulse_restart` on) every doubled note
+    on voice 3 still lags by two updates, on the base record or its tie
+    clone, and each of the two gets a vibdelay clone 21 calls later."""
+    import json
+    doc = json.loads(PRESETS.read_text())
+    assert fidelity._preset_opts(doc, IK).get("tie_pulse_restart") is True
+    sid, det = _sid(IK)
+    off = convert(str(CORPUS / IK), log=lambda m: None,
+                  **_opts(IK, False, tie_pulse_restart=True))
+    got = uv.doubled_note_delays(off, sid, det)
+    assert len(got) > 7
+    assert {k[0] for k in got} == {2}
+    assert {v[1] for v in got.values()} == {2}
+    a = songview.parse_sng(off)
+    base = a.instruments[6]
+    twins = [i for i in a.instruments if i.name == base.name]
+    assert len(twins) == 2 and {i.vib_delay for i in twins} == {11}
+    on = convert(str(CORPUS / IK), log=lambda m: None,
+                 **_opts(IK, True, tie_pulse_restart=True))
+    b = songview.parse_sng(on)
+    late = [i for i in b.instruments
+            if i.name == base.name and i.vib_delay == base.vib_delay + 21]
+    assert len(late) == 2
+    assert b.tracks[0] == a.tracks[0]
+    assert b.tracks[2] != a.tracks[2]

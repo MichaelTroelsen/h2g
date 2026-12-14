@@ -1855,7 +1855,8 @@
       "max_hard_restart": true,
       "drum_gate_off": true,
       "drum_held": true,
-      "hard_restart_frames": 3
+      "hard_restart_frames": 3,
+      "tie_pulse_restart": true
     },
     "Kentilla.sid": {
       "max_rows": 94,
