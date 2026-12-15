@@ -17799,3 +17799,17 @@ Results: Thanatos now phases 229 of 253 notes, with voice-2 first-direction agre
 - Zoolook: aud .93916 -> .93918, bend .82 -> .95, slides 6190 -> 5866 (original 5743).
 
 Slides move toward the original's count on three of the four, and vib moves toward 1.0. Two small moves go the other way, read as noise: Thanatos slides 16319 -> 16283 (original 16444) and Zoolook noise frames 4272 -> 4263 (original 4336), each 0.2%. Pinned by `tests/test_vibrato_phase_room.py`, with the capped figures kept in `tests/test_vibrato_phase_multisubtune.py`.
+
+### 7.NEW The zero-page nibble gate starts at 0 (Samantha_Fox_Strip_Poker)
+
+Samantha_Fox_Strip_Poker's octave arpeggio is gated twice. The outer gate (`$EA`: `DEC / BPL / LDA #4 / STA`) runs nothing on one frame in five. Behind it, the nibble counter `$E8` (one `INC`, never stored to) is masked with `#$02`, so each half of the octave lasts 2 or 3 frames on a 3,2,3,2 lattice. Both cells are in zero page, so `nibble_gate_byte` and `nibble_arp_counter_test` read nothing from the image. The clone-per-residue arp (`nibble_gate_phases`, as used for Kentilla, Las_Vegas and Formula_1) therefore declined. Ours split every half evenly, so the voice 1 and voice 2 octave flips came 0, 2 or 4 calls early depending on the lattice phase.
+
+`arpeggio.nibble_gate_start` now reads the gate's start value as 0 when `call_phase.zp_entry_gate` holds, because the gate's own `DEC` and reload are its only accesses. A zero-page counter that nothing stores to (`_zp_cell_untouched`) also starts at 0. The first fetch falls back to `call_phase.zp_speed_first_fetch`. `nibble_gate_byte` itself is unchanged.
+
+Checked against the original's siddump trace: over 90 s, 409 notes, 3344 frames agree and 0 disagree. The corpus byte-hash moves Samantha_Fox_Strip_Poker alone. A/B at d89e954 (`-t 180 --presets --sound`, `C:/t/land-b44/ab.md`):
+
+- aud .9451 -> .9531;
+- tie agreement .908 -> .938, with each side's misses down (orig-only 248 -> 150, ours-only 258 -> 186);
+- cents agreement .926 -> .934.
+
+Our tie count moved 5237 -> 5263 against the original's ~5235 (0.5%), and reversals moved 4760 -> 4750; both are read as noise. Pinned by `tests/test_zp_nibble_gate.py`.

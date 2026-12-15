@@ -1979,12 +1979,15 @@ from h2g.goatwriter import (BNE, nibble_arp_counter_test,     # noqa: E402
 
 # name -> (base, branch) of the nibble counter: the reset reads 0, Thrust and
 # Las_Vegas_Video_Poker store nothing (the file's byte plus one), and
-# Samantha_Fox_Strip_Poker's zero-page counter has no byte in the file.
+# Samantha_Fox_Strip_Poker's zero-page counter `$E8`, which nothing stores to,
+# starts at 0 so its first read after the `INC` is 1 (`_zp_cell_untouched`,
+# tests/test_zp_nibble_gate.py).
 NIBBLE_COUNTER_TESTS = {
     "Warhawk": (0, BNE), "International_Karate": (0, BNE),
     "Thrust": (192, BNE), "Bump_Set_Spike": (0, BNE),
     "Spellbound": (0, BNE), "Kentilla": (0, BNE),
-    "Las_Vegas_Video_Poker": (146, BNE), "Samantha_Fox_Strip_Poker": None,
+    "Las_Vegas_Video_Poker": (146, BNE),
+    "Samantha_Fox_Strip_Poker": (1, BNE),
     "Proteus": (0, BNE), "Chicken_Song": (0, BNE),
     "Hollywood_or_Bust": (0, BNE), "Formula_1_Simulator": (0, BNE),
 }

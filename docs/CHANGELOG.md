@@ -4,6 +4,10 @@ Versioning: the single source of truth is `__version__` in
 `python/h2g/__init__.py`. Bump the patch on every commit with
 `python python/bump_version.py "short description"`.
 
+## 0.5.722 — 2026-12-15
+
+- Zero-page nibble gate starts at 0: Samantha_Fox's octave arp keeps the 4-in-5 lattice (aud .945 -> .953)
+
 ## 0.5.721 — 2026-12-15
 
 - Early vibrato classes take the room there is: EARLY_MAX_CLONES uncapped (Thanatos aud .957 -> .961)

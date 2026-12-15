@@ -234,6 +234,9 @@ def nibble_arp_first_fetch(sid: SidFile, det: Detection) -> Optional[int]:
     per = det.arp_nibble_period
     if first is None and per is not None and per.interval < 0:
         return 0
+    if first is None and per is not None:
+        from .call_phase import zp_speed_first_fetch
+        return zp_speed_first_fetch(sid, det)
     return first
 
 
@@ -2989,6 +2992,22 @@ def _half_cycle(half_calls) -> tuple:
     return tuple(half_calls)
 
 
+def _zp_cell_untouched(data: bytes, cell: int, inc: bytes) -> bool:
+    """True where a zero-page cell is stored to by nothing and stepped by one `INC`.
+
+    Such a cell holds 0 when the song starts (as the zero-page outer gate's
+    cell does, `call_phase.zp_entry_gate`), so its first read after the
+    `INC` is 1. Nothing is read through an indirect pointer here -- a
+    reading the census of the converted song against the original holds to
+    account (tests/test_zp_nibble_gate.py).
+    """
+    zp_stores = sum(data.count(bytes([op, cell]))
+                    for op in (0x85, 0x84, 0x86, 0x95))
+    abs_stores = sum(data.count(bytes([op, cell, 0]))
+                     for op in (0x8D, 0x8C, 0x8E, 0x9D, 0x99))
+    return zp_stores == 0 and abs_stores == 0 and data.count(inc) == 1
+
+
 def nibble_arp_counter_test(sid: SidFile,
                             per: NibbleArpPeriod) -> Optional[tuple]:
     """(base, branch) of the nibble block's counter, or None.
@@ -3021,6 +3040,8 @@ def nibble_arp_counter_test(sid: SidFile,
         base = 0
     elif c >= 0x100 and 0 <= sid.to_offset(c) < len(data):
         base = data[sid.to_offset(c)] + 1
+    elif c < 0x100 and _zp_cell_untouched(data, c, inc):
+        base = 1                             # starts at 0, the INC is the first access
     else:
         return None
     branches = set()
@@ -3264,6 +3285,26 @@ def nibble_gate_byte(sid: SidFile) -> Optional[int]:
     return data[off]
 
 
+def nibble_gate_start(sid: SidFile) -> Optional[int]:
+    """`nibble_gate_byte` where the gate's cell is zero page too: 0.
+
+    The zero-page entry gate (`call_phase.zp_entry_gate`, Spellbound `$C2`,
+    Samantha_Fox `$EA`) has no byte in the image, so `nibble_gate_byte`
+    stays None for it -- and `entry_gate` False, which the vibrato and
+    voice-arp code take as read. The gated nibble arp's frame model
+    (`nibble_gate_phases`, `_nibble_gate_shape`) is the one reader that
+    wants the cell's value rather than its spelling, and `zp_entry_gate`
+    has already established that the gate's own `DEC` and reload `STA` are
+    the file's only accesses to it, so it starts at 0 (siddump's RAM, as
+    `call_phase.startup_phase` reads it).
+    """
+    byte = nibble_gate_byte(sid)
+    if byte is not None:
+        return byte
+    from .call_phase import zp_entry_gate
+    return 0 if zp_entry_gate(sid) else None
+
+
 def nibble_gate_frames(residue: int, mask: int, branch: int, skip_at: int,
                        gate: int, frames: int) -> List[bool]:
     """Whether the interval sounds on each of frames 1..`frames` after an attack.
@@ -3372,7 +3413,7 @@ def nibble_gate_phases(sid: SidFile, det: Detection, tracks: List[List[int]],
     per = det.arp_nibble_period
     if per is None or not gate or not nibble_arp_counter_gated(sid, per):
         return {}
-    if nibble_gate_byte(sid) is None:
+    if nibble_gate_start(sid) is None:
         return {}
     test = nibble_arp_counter_test(sid, per)
     first = nibble_arp_first_fetch(sid, det)
@@ -3440,7 +3481,7 @@ def nibble_gate_note_residues(sid: SidFile, det: Detection,
     per = det.arp_nibble_period
     if per is None or not gate or not nibble_arp_counter_gated(sid, per):
         return None
-    if nibble_gate_byte(sid) is None:
+    if nibble_gate_start(sid) is None:
         return None
     test = nibble_arp_counter_test(sid, per)
     first = nibble_arp_first_fetch(sid, det)
@@ -3589,7 +3630,7 @@ def _nibble_gate_shape(sid: SidFile, det: Detection, nibble: int,
     if per is None or gate_phase is None or not gate_skip:
         return None
     test = nibble_arp_counter_test(sid, per)
-    g0 = nibble_gate_byte(sid)
+    g0 = nibble_gate_start(sid)
     if test is None or g0 is None or not nibble_arp_counter_gated(sid, per):
         return None
     runs = nibble_gate_runs(gate_phase, per.half(nibble), test[1],

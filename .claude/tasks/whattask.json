@@ -1,14 +1,14 @@
 {
  "generated_from": {
-  "head": "57542a7",
-  "focus": "round 27: after v0.5.718 (pulse_lo_phase) and v0.5.719 (pulse_tri_first_step); next unattributed replay-floor gaps",
+  "head": "d89e954",
+  "focus": "round 28: after v0.5.720 (two-stage outlasts) and v0.5.721 (EARLY_MAX_CLONES uncapped); next unattributed replay-floor gaps",
   "date": "2026-12-15",
   "sources": [
    "runs.jsonl (whole file)",
    "decisions.jsonl",
-   "previous plan (fe0acca)",
+   "previous plan (57542a7)",
    "C:/t/aud-replay-floor-ranking-refresh/ranking.md",
-   "build/fidelity.json at 57542a7",
+   "build/fidelity.json at d89e954",
    "closed.jsonl",
    "gh: no open issues or PRs"
   ],
@@ -47,9 +47,9 @@
    "offload": null,
    "why_offload": null,
    "lane": "serial",
-   "id": "aud-gap-dragons-lair-part-ii",
-   "title": "Dragons_Lair_Part_II: replay-floor gap +.0188 (ours .9516, floor .9704), unattributed: attribute by hybrid replay and fix",
-   "source": "C:/t/aud-replay-floor-ranking-refresh/ranking.md (d61b0ad) rank 19; ours re-read from build/fidelity.json at 57542a7",
+   "id": "aud-gap-samantha-fox-strip-poker",
+   "title": "Samantha_Fox_Strip_Poker: replay-floor gap +.0167 (ours .9451, floor .9618): attribute by hybrid replay and fix",
+   "source": "C:/t/aud-replay-floor-ranking-refresh/ranking.md (d61b0ad) rank 21; ours re-read from build/fidelity.json at d89e954",
    "model": "sonnet",
    "why_model": "diagnosis against a trace, default tier",
    "effort": "high",
@@ -68,16 +68,16 @@
     "r:host:C:/Users/mit/claude/c64server/SIDM2/SID/Hubbard_Rob",
     "r:build/fidelity.json",
     "r:presets.json",
-    "rw:C:/t/aud-gap-dragons-lair-part-ii"
+    "rw:C:/t/aud-gap-samantha-fox-strip-poker"
    ],
-   "verify": "Base = 57542a7 (v0.5.719). Copy python/tools/siddump-rt/siddump.exe and build/fidelity.json into the worktree first. Replay-floor tools: C:/t/aud-gap-chicken-song/floor.py + floorlib.py + hybrid.py (latest working copies; per-call emu10.py/arms2.py in C:/t/aud-gap-master-of-magic) (copy to C:/t/<id>/, repoint W and SCR); hybrid replays as in C:/t/aud-gap-nineteen/hybrid.py (frame-rate songs) or C:/t/aud-gap-go-go-dash (emu10.py, arms4.py, warp.py; multispeed, per call) attribute the gap to a voice and register family. Read every runs.jsonl/closed.jsonl record naming Dragons_Lair_Part_II first and repeat none of their refuted approaches. End (a) C:/t/<id>/final.patch (or a preset-only lever), derived from player bytes, no tuned constant: corpus byte-hash naming exactly the moved files, A/B fidelity.py -t 180 --presets <scratch copy> --sound --jobs 2 --baseline ../build/fidelity.json --ab-output C:/t/<id>/ab.md with the target aud up and every printed column on every moved file either unchanged or named as a trade, and any new test python/tests/test_<topic>.py shown failing with the change short-circuited and passing restored; presets.json never written; or (b) C:/t/<id>/finding.md naming voice, register family and why it is out of reach, with the hybrid numbers. --jobs 2."
+   "verify": "Base = d89e954 (v0.5.721). Copy python/tools/siddump-rt/siddump.exe and build/fidelity.json into the worktree first. Replay-floor tools: C:/t/aud-gap-chicken-song/floor.py + floorlib.py + hybrid.py (latest working copies; per-call emu10.py/arms2.py in C:/t/aud-gap-master-of-magic) (copy to C:/t/<id>/, repoint W and SCR); hybrid replays as in C:/t/aud-gap-nineteen/hybrid.py (frame-rate songs) or C:/t/aud-gap-go-go-dash (emu10.py, arms4.py, warp.py; multispeed, per call) attribute the gap to a voice and register family. Read every runs.jsonl/closed.jsonl record naming Samantha_Fox_Strip_Poker first and repeat none of their refuted approaches. End (a) C:/t/<id>/final.patch (or a preset-only lever), derived from player bytes, no tuned constant: corpus byte-hash naming exactly the moved files, A/B fidelity.py -t 180 --presets <scratch copy> --sound --jobs 2 --baseline ../build/fidelity.json --ab-output C:/t/<id>/ab.md with the target aud up and every printed column on every moved file either unchanged or named as a trade, and any new test python/tests/test_<topic>.py shown failing with the change short-circuited and passing restored; presets.json never written; or (b) C:/t/<id>/finding.md naming voice, register family and why it is out of reach, with the hybrid numbers. --jobs 2. Prior work to build on, not repeat: listen-r2-samantha-fox-strip-poker (3503f19) attributed aud cost to freq (voice 2 octave-arpeggio flips, -.025) then adsr (-.011), the zero-page outer gate ticking the original on a 4-in-5 frame lattice; adopt-samantha-fox-vibrato-stretch was DECLINED by the user (score-picked per-record cmp trim) -- do not re-propose it; samantha-fox-plain-repitch-s4-fall and samantha-fox-pre-note-wave-timed-setwave are done. Re-take the hybrid at d89e954 first; the earlier attribution predates many landings."
   },
   {
    "mcp": [],
    "needs_main": false,
    "needs_main_reason": null,
    "depends_on": [
-    "aud-gap-dragons-lair-part-ii"
+    "aud-gap-samantha-fox-strip-poker"
    ],
    "fork": null,
    "branch": null,
@@ -86,9 +86,9 @@
    "offload": null,
    "why_offload": null,
    "lane": "serial",
-   "id": "aud-gap-thanatos",
-   "title": "Thanatos: replay-floor gap +.0182 (ours .9573, floor .9755), unattributed: attribute by hybrid replay and fix",
-   "source": "C:/t/aud-replay-floor-ranking-refresh/ranking.md (d61b0ad) rank 20; ours re-read from build/fidelity.json at 57542a7",
+   "id": "aud-gap-pygmies-revenge",
+   "title": "Pygmies_Revenge: replay-floor gap +.0165 (ours .9512, floor .9678): attribute by hybrid replay and fix",
+   "source": "C:/t/aud-replay-floor-ranking-refresh/ranking.md (d61b0ad) rank 22; ours re-read from build/fidelity.json at d89e954",
    "model": "sonnet",
    "why_model": "diagnosis against a trace, default tier",
    "effort": "high",
@@ -107,9 +107,9 @@
     "r:host:C:/Users/mit/claude/c64server/SIDM2/SID/Hubbard_Rob",
     "r:build/fidelity.json",
     "r:presets.json",
-    "rw:C:/t/aud-gap-thanatos"
+    "rw:C:/t/aud-gap-pygmies-revenge"
    ],
-   "verify": "Base = 57542a7 (v0.5.719). Copy python/tools/siddump-rt/siddump.exe and build/fidelity.json into the worktree first. Replay-floor tools: C:/t/aud-gap-chicken-song/floor.py + floorlib.py + hybrid.py (latest working copies; per-call emu10.py/arms2.py in C:/t/aud-gap-master-of-magic) (copy to C:/t/<id>/, repoint W and SCR); hybrid replays as in C:/t/aud-gap-nineteen/hybrid.py (frame-rate songs) or C:/t/aud-gap-go-go-dash (emu10.py, arms4.py, warp.py; multispeed, per call) attribute the gap to a voice and register family. Read every runs.jsonl/closed.jsonl record naming Thanatos first and repeat none of their refuted approaches. End (a) C:/t/<id>/final.patch (or a preset-only lever), derived from player bytes, no tuned constant: corpus byte-hash naming exactly the moved files, A/B fidelity.py -t 180 --presets <scratch copy> --sound --jobs 2 --baseline ../build/fidelity.json --ab-output C:/t/<id>/ab.md with the target aud up and every printed column on every moved file either unchanged or named as a trade, and any new test python/tests/test_<topic>.py shown failing with the change short-circuited and passing restored; presets.json never written; or (b) C:/t/<id>/finding.md naming voice, register family and why it is out of reach, with the hybrid numbers. --jobs 2."
+   "verify": "Base = d89e954 (v0.5.721). Copy python/tools/siddump-rt/siddump.exe and build/fidelity.json into the worktree first. Replay-floor tools: C:/t/aud-gap-chicken-song/floor.py + floorlib.py + hybrid.py (latest working copies; per-call emu10.py/arms2.py in C:/t/aud-gap-master-of-magic) (copy to C:/t/<id>/, repoint W and SCR); hybrid replays as in C:/t/aud-gap-nineteen/hybrid.py (frame-rate songs) or C:/t/aud-gap-go-go-dash (emu10.py, arms4.py, warp.py; multispeed, per call) attribute the gap to a voice and register family. Read every runs.jsonl/closed.jsonl record naming Pygmies_Revenge first and repeat none of their refuted approaches. End (a) C:/t/<id>/final.patch (or a preset-only lever), derived from player bytes, no tuned constant: corpus byte-hash naming exactly the moved files, A/B fidelity.py -t 180 --presets <scratch copy> --sound --jobs 2 --baseline ../build/fidelity.json --ab-output C:/t/<id>/ab.md with the target aud up and every printed column on every moved file either unchanged or named as a trade, and any new test python/tests/test_<topic>.py shown failing with the change short-circuited and passing restored; presets.json never written; or (b) C:/t/<id>/finding.md naming voice, register family and why it is out of reach, with the hybrid numbers. --jobs 2. Pygmies_Revenge drives a fourth (digi) voice but is NOT on hold (hold.RELEASED). Prior: pygmies-revenge-vibrato-clock-read-for-vibrato-phase landed v0.5.699; below-99-pygmies-revenge (7a16cdd) is a finding -- read both."
   }
  ],
  "closed_archive": "closed.jsonl",

@@ -190,7 +190,14 @@ def test_samantha_fox_voice_one_carries_instrument_sevens_envelope_on_the_tied_c
     for ins in song.instruments[lead:]:
         if ins.wave_ptr == 0:
             continue
-        ad, sr = record_envelope(sid.data, det, ins.number - lead - 1,
+        # A phase clone (`gate phase split`, tests/test_zp_nibble_gate.py) is
+        # numbered after the records and named for the record it copies: the
+        # name's first byte is the player's own record number, which is the
+        # instrument's number plus one under compact_instruments.
+        index = ins.number - lead - 1
+        if lead == 0 and ins.name[:2]:
+            index = int(ins.name[:2], 16) - 2
+        ad, sr = record_envelope(sid.data, det, index,
                                  opts["sustain_exact"], opts["cut_release"])
         assert (ins.ad, ins.sr) == (ad, sr), ins
     seven = song.instruments[7 - 1]
