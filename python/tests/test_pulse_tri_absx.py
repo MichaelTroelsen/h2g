@@ -94,7 +94,10 @@ def test_the_command_table_spelling_halves_the_step_and_reads_voice_bounds():
     assert det.pulse_tri_per_voice and det.pulse_tri_step_shift == 1
     assert (det.pulse_tri_lo, det.pulse_tri_hi) == (8, 0x0F)
     entries, _loop = _pulse_tri_program(sid, det, 0, 1)
-    assert entries[0] == (0x80, 0x00)
+    # The fetch call steps once (`det.pulse_tri_first_step`, tests/
+    # test_pulse_first_step.py), so the record's $000 seed opens as $040.
+    assert det.pulse_tri_first_step
+    assert entries[0] == (0x80, 0x40)
     assert entries[1][1] == 0x40
 
 

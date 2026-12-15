@@ -430,6 +430,10 @@ class Detection:
     # `(rate & step_mask) >> step_shift` is the step: 1 in the command-table
     # engine's spelling (PULSE_TRI_CMD_SHAPE's `AND #$F0 / LSR`), else 0.
     pulse_tri_step_shift: int = 0
+    # The command-table engine's NOTE FETCH zeroes the sweep's delay counter
+    # and falls through into the sweep in the same call, so a note's first
+    # width is the seed PLUS one step (`_pulse_tri_cmd_first_step`).
+    pulse_tri_first_step: bool = False
     # The command-table engine's turnaround cells are PER VOICE
     # (PULSE_TRI_CMD_SHAPE): `((lo, hi), ...)` for voices 0..2 where they
     # disagree (Chicken_Song), else `()`. `pulse_tri_lo/hi` then hold the
@@ -2526,6 +2530,9 @@ def detect(sid: SidFile, log: Logger, engine: int = 0) -> Detection:
                 (det.pulse_tri_lo, det.pulse_tri_hi, det.pulse_tri_gated,
                  det.pulse_tri_step_mask, det.pulse_tri_delay_mask) = zp
                 det.pulse_tri_per_voice = True
+                if det.pulse_tri_step_shift:
+                    det.pulse_tri_first_step = _pulse_tri_cmd_first_step(
+                        sid, det)
             else:
                 # The free-running triangle in two spellings
                 # PULSE_TRI_SHAPE does not match (Mozart, Commodore_64_Music_
@@ -2544,6 +2551,8 @@ def detect(sid: SidFile, log: Logger, engine: int = 0) -> Detection:
                 f"delay & ${det.pulse_tri_delay_mask:02X})"
                 + (", per-voice accumulator reseeded at note"
                    if det.pulse_tri_per_voice else "")
+                + (" and stepped once in the fetch call"
+                   if det.pulse_tri_first_step else "")
                 + ("" if det.pulse_tri_gated
                    else " -- every record, no bit $08 test"))
 
@@ -7802,8 +7811,8 @@ PULSE_TRI_CMD_SHAPE = (
 
 
 def _read_pulse_tri_cmd(sid: SidFile, det: Detection):
-    """(gated, step_mask, delay_mask, lo_cell, hi_cell) for
-    PULSE_TRI_CMD_SHAPE, or None: every cross-check
+    """(gated, step_mask, delay_mask, lo_cell, hi_cell, dir_cell,
+    counter_cell) for PULSE_TRI_CMD_SHAPE, or None: every cross-check
     `_find_pulse_tri_absx` makes, and not yet the bounds."""
     d = sid.data
     off = search_file(d, PULSE_TRI_CMD_SHAPE)
@@ -7844,7 +7853,7 @@ def _read_pulse_tri_cmd(sid: SidFile, det: Detection):
     if not _seeded_from_record(sid, det, acc_lo, acc_hi):
         return None
     return (_tri_gated(d, entry, head), step_mask, delay_mask,
-            lo_cell, hi_cell)
+            lo_cell, hi_cell, dir_cell, w(head + 3))
 
 
 def _pulse_tri_cmd_cells(sid: SidFile, lo_cell: int, hi_cell: int):
@@ -7866,6 +7875,85 @@ def _pulse_tri_cmd_cells(sid: SidFile, lo_cell: int, hi_cell: int):
     return out
 
 
+#: How far past the counter's zeroing the fetch path is followed for the
+#: sweep (Chicken_Song `$1155` -> `$1298`, 323 bytes; Hollywood_or_Bust
+#: `$0565` -> `$06B2`, 333).
+PULSE_TRI_FIRST_STEP_WINDOW = 0x200
+
+
+def _pulse_tri_cmd_first_step(sid: SidFile, det: Detection) -> bool:
+    """Whether the command-table triangle's note fetch STEPS the sweep in the
+    call that fetches, so a note's first width is the seed plus one step.
+
+    Read from the bytes. The fetch tail zeroes the direction and the delay
+    counter (`LDA #$00 / STA dir,X / STA counter,X`, Chicken_Song `$1150`)
+    and the sweep opens `DEC counter,X / BPL done`: a zero counter goes
+    negative on its first decrement, so the first call that RUNS the sweep
+    steps. Whether that is the fetching call depends on the fetch path
+    falling into the sweep rather than jumping past it to the voice-loop
+    tail -- Bump_Set_Spike's per-voice triangle does the second -- so this
+    follows the path: every fall-through, both arms of every branch, a
+    forward `JMP abs` (a backward one is the loop to the voice tail and ends
+    the path), a `JSR` stepped over, and answers True only when it reaches
+    that `DEC counter,X`.
+
+    Measured on the originals' traces (first 70 s, every gate-rising frame
+    whose width is a record seed or a seed plus a step): Chicken_Song 138
+    attacks on seed+step only and none on seed only, Hollywood_or_Bust
+    365 / 139; the eight per-voice files whose fetch jumps past the sweep
+    open on the seed alone (Bump_Set_Spike 732 / 0, Las_Vegas_Video_Poker
+    696 / 0, Warhawk 598 / 0, Proteus 718 / 0, Spellbound 487 / 0,
+    Formula_1_Simulator 336 / 0, Kentilla 193 / 0, Thrust 193 / 0).
+    """
+    read = _read_pulse_tri_cmd(sid, det)
+    if read is None:
+        return False
+    return pulse_tri_fetch_reaches_sweep(sid, read[5], read[6])
+
+
+def pulse_tri_fetch_reaches_sweep(sid: SidFile, dir_cell: int,
+                                  ctr_cell: int) -> bool:
+    """The walk `_pulse_tri_cmd_first_step` describes, for a per-voice
+    triangle whose direction and delay-counter cells are given: whether the
+    note fetch that zeroes them (`LDA #$00 / STA dir,X / STA counter,X`)
+    reaches the sweep's `DEC counter,X`."""
+    d = sid.data
+    zero = bytes([0xA9, 0x00, 0x9D, dir_cell & 0xFF, dir_cell >> 8,
+                  0x9D, ctr_cell & 0xFF, ctr_cell >> 8])
+    dec = bytes([0xDE, ctr_cell & 0xFF, ctr_cell >> 8])
+    sweep = d.find(dec)
+    start = d.find(zero)
+    if sweep < 0 or start < 0 or d.find(dec, sweep + 1) >= 0:
+        return False
+    start += len(zero)
+    seen: set = set()
+    todo = [start]
+    while todo:
+        at = todo.pop()
+        while at not in seen:
+            if not 0 <= at < len(d) or abs(at - start) > PULSE_TRI_FIRST_STEP_WINDOW:
+                break
+            seen.add(at)
+            if at == sweep:
+                return True
+            op = d[at]
+            if op in (0x00, 0x40, 0x60, 0x6C):   # returns / indirect: path ends
+                break
+            n = _op_length(op)
+            if at + n > len(d):
+                break
+            if op == 0x4C:                       # JMP abs: forward only
+                target = sid.to_offset(d[at + 1] | d[at + 2] << 8)
+                if target > at:
+                    todo.append(target)
+                break
+            if op & 0x1F == 0x10:                # a relative branch: both arms
+                off = d[at + 1] - 256 if d[at + 1] >= 0x80 else d[at + 1]
+                todo.append(at + 2 + off)
+            at += n
+    return False
+
+
 def _find_pulse_tri_cmd(sid: SidFile, det: Detection):
     """(lo, hi, gated, step_mask, delay_mask) for PULSE_TRI_CMD_SHAPE, or
     None. Cross-checked as `_find_pulse_tri_absx` is, and declined where the
@@ -7873,7 +7961,7 @@ def _find_pulse_tri_cmd(sid: SidFile, det: Detection):
     read = _read_pulse_tri_cmd(sid, det)
     if read is None:
         return None
-    gated, step_mask, delay_mask, lo_cell, hi_cell = read
+    gated, step_mask, delay_mask, lo_cell, hi_cell = read[:5]
     bounds = _pulse_tri_cmd_cells(sid, lo_cell, hi_cell)
     if bounds is None or len(set(bounds)) != 1:
         return None
@@ -7896,7 +7984,7 @@ def _find_pulse_tri_cmd_voices(sid: SidFile, det: Detection):
     read = _read_pulse_tri_cmd(sid, det)
     if read is None:
         return None
-    gated, step_mask, delay_mask, lo_cell, hi_cell = read
+    gated, step_mask, delay_mask, lo_cell, hi_cell = read[:5]
     bounds = _pulse_tri_cmd_cells(sid, lo_cell, hi_cell)
     if bounds is None or len(set(bounds)) == 1:
         return None

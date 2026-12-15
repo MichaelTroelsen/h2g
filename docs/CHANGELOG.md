@@ -4,6 +4,10 @@ Versioning: the single source of truth is `__version__` in
 `python/h2g/__init__.py`. Bump the patch on every commit with
 `python python/bump_version.py "short description"`.
 
+## 0.5.719 — 2026-12-15
+
+- The note fetch already steps the pulse triangle: first width is seed + step (Chicken_Song aud .944 -> .949)
+
 ## 0.5.718 — 2026-12-15
 
 - pulse_lo_phase: the pulse low byte lives in the record; adopted on Master_of_Magic, Gerry_the_Germ, Zoids (aud .944 -> .951)

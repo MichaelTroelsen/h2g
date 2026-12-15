@@ -1047,6 +1047,15 @@ def _pulse_tri_program(sid: SidFile, det: Detection, i: int,
     gate = outer_gate_skip(sid)
     speed = _tri_table_speed(step, delay, multiplier, gate, tick_ratio)
     width = ((data[rec + 1] & 0x0F) << 8) | data[rec]
+    if det.pulse_tri_first_step:
+        # The fetch call's own step: the player seeds the accumulator and
+        # sweeps in the same call (`Detection.pulse_tri_first_step`), so the
+        # note's first width is the seed plus one step and the program opens
+        # there. A step that turns the sweep at once keeps the seed.
+        first = PulsePhaseSim(width, step, 1, bound_lo, bound_hi)
+        first.advance(1)
+        if first.direction > 0:
+            width = first.width
     if stair and tick_ratio is None:
         # Calls the player holds a width for: `delay` ticks of our calls.
         calls = round(delay / _tri_call_speed_ratio(multiplier, gate))

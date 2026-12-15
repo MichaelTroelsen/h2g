@@ -17763,3 +17763,16 @@ Master_of_Magic's effect-`$08` pulse block (`$C216`: `LDA $C427,Y / ADC $C40E / 
 - Zoids: aud .9423 -> .9431, poff 91 -> 95%.
 
 No printed column falls beyond noise; Zoids pul goes 12130 -> 12128. The corpus byte-hash with the keys moves exactly these three. Pinned by `tests/test_pulse_lo_phase.py` and `tests/test_presets_below_99_round31.py`.
+
+### 7.NEW The note fetch already steps the pulse triangle: the first width is seed + step on Chicken_Song and Hollywood_or_Bust
+
+In the command-table pulse-triangle dialect (`PULSE_TRI_CMD_SHAPE`), Chicken_Song's note fetch (`$1142`-`$1155`) writes the record's seed to `$D402/$D403`. It then zeroes the direction and delay-counter cells (`LDA #$00 / STA $15AA,X / STA $15A7,X`) and falls through into the sweep at `$128E` (`DEC $15A7,X / BPL`). The zeroed counter goes negative, so the fetch call already steps, and a note's first width is seed + one step (record 2: `$050` -> `$080`). Ours opened on the seed and ran one frame behind for the whole first leg.
+
+`detect.pulse_tri_fetch_reaches_sweep` walks the fetch path from the zeroing store to the sweep's `DEC counter,X` (forward JMPs, both branch arms) and sets `Detection.pulse_tri_first_step`. `_pulse_tri_program` then opens on the width after one step. The walk is True for Chicken_Song and Hollywood_or_Bust only; the absolute-dialect triangles jump past the sweep. Census of attack widths on the original: Chicken_Song 0 seed-only / 138 stepped; the absolute-dialect files are all seed-only.
+
+There is no option. The corpus byte-hash moves exactly these two files. A/B at 92137f2 (`-t 180 --presets --sound`, `C:/t/land-b41/ab.md`):
+
+- Chicken_Song: aud .9438 -> .9494, loud .9852 -> .9865; pspan .9525 -> .9500, which prints .95 on both sides.
+- Hollywood_or_Bust: aud .9454 -> .9478; pul 14446 -> 14447.
+
+Pinned by `tests/test_pulse_first_step.py`.
