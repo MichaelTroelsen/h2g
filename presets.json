@@ -1,5 +1,5 @@
 {
-  "generator": "h2g 0.5.717 presets.py",
+  "generator": "h2g 0.5.718 presets.py",
   "corpus": "..\\..\\c64server\\SIDM2\\SID\\Hubbard_Rob",
   "always": {
     "format": "gts5",
@@ -1399,9 +1399,9 @@
       "rows": 32302,
       "multiplier": 1,
       "drum_gate_off": true,
+      "pulse_lo_phase": true,
       "pulse_phase": true,
-      "pulse_phase_passes": true,
-      "pulse_lo_phase": true
+      "pulse_phase_passes": true
     },
     "Go_Go_Dash.sid": {
       "max_rows": 94,
@@ -2540,8 +2540,8 @@
         62
       ],
       "pre_note_wave": true,
-      "pulse_phase": true,
-      "pulse_lo_phase": true
+      "pulse_lo_phase": true,
+      "pulse_phase": true
     },
     "Mega_Apocalypse.sid": {
       "max_rows": 94,
@@ -4223,8 +4223,8 @@
       "rows": 18105,
       "multiplier": 1,
       "drum_gate_off": true,
-      "pulse_phase": true,
-      "pulse_lo_phase": true
+      "pulse_lo_phase": true,
+      "pulse_phase": true
     },
     "Zoolook.sid": {
       "max_rows": 128,
