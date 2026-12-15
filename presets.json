@@ -1400,7 +1400,8 @@
       "multiplier": 1,
       "drum_gate_off": true,
       "pulse_phase": true,
-      "pulse_phase_passes": true
+      "pulse_phase_passes": true,
+      "pulse_lo_phase": true
     },
     "Go_Go_Dash.sid": {
       "max_rows": 94,
@@ -2539,7 +2540,8 @@
         62
       ],
       "pre_note_wave": true,
-      "pulse_phase": true
+      "pulse_phase": true,
+      "pulse_lo_phase": true
     },
     "Mega_Apocalypse.sid": {
       "max_rows": 94,
@@ -4221,7 +4223,8 @@
       "rows": 18105,
       "multiplier": 1,
       "drum_gate_off": true,
-      "pulse_phase": true
+      "pulse_phase": true,
+      "pulse_lo_phase": true
     },
     "Zoolook.sid": {
       "max_rows": 128,

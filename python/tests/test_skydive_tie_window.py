@@ -118,6 +118,9 @@ def _converted(name, **extra):
     doc = json.loads((PYTHON_ROOT.parent / "presets.json").read_text())
     lines = []
     opts = fidelity._preset_opts(doc, f"{name}.sid")
+    # v0.5.718: Zoids ships pulse_lo_phase; held off (override with `extra`)
+    # so these pins measure the skydive programs on the table they were built for.
+    opts["pulse_lo_phase"] = False
     opts.update(extra)
     sng = C.convert(str(CORPUS / f"{name}.sid"), log=lines.append, **opts)
     return sng, lines

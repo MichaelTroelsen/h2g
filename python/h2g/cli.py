@@ -314,6 +314,14 @@ def main(argv=None) -> int:
              "phases take to come round (5_Title_Tunes: 3). Triangle engine "
              "only. Per song. Off by default")
     parser.add_argument(
+        "--pulse-lo-phase", action="store_true",
+        help="--pulse-phase for the plain accumulate pulse engine "
+             "(`lo = (lo + rate) & $FF` kept in the instrument record, never "
+             "reseeded): each note opens on the width the last one left plus "
+             "the ticks since, for the records whose step the player reads "
+             "exactly (vibrato byte zero). Needs --pulse-phase. Per song. "
+             "Off by default")
+    parser.add_argument(
         "--drum-alt-sweep", action="store_true",
         help="--drum-alt-fall with no wavetable headroom held back, for a "
              "record whose short per-record budget declined it "
@@ -1065,6 +1073,7 @@ def main(argv=None) -> int:
                           ("--ilv-start-cutoff", "ilv_start_cutoff"),
                           ("--drum-alt-sweep", "drum_alt_sweep"),
                           ("--pulse-phase-passes", "pulse_phase_passes"),
+                          ("--pulse-lo-phase", "pulse_lo_phase"),
                           ("--filter-strike-lag", "filter_strike_lag"),
                           ("--rest-park-twin", "rest_park_twin"),
                           ("--fold-transpose", "fold_transpose"),
@@ -1218,6 +1227,7 @@ def main(argv=None) -> int:
                       ilv_start_cutoff=args.ilv_start_cutoff,
                       drum_alt_sweep=args.drum_alt_sweep,
                       pulse_phase_passes=args.pulse_phase_passes,
+                      pulse_lo_phase=args.pulse_lo_phase,
                       filter_strike_lag=args.filter_strike_lag,
                       rest_park_twin=args.rest_park_twin,
                       skip_gate=args.skip_gate,

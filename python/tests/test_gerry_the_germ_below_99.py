@@ -47,7 +47,10 @@ def _convert(**kw):
     # v0.5.709: held off -- the preset now ships pulse_phase_passes, which adds
     # pattern copies and renumbers; these tests pin the anchored pattern 122.
     return convert(str(GERRY), log=lambda m: None,
-                   **{**opts, "pulse_phase_passes": False, **kw})
+                   **{**opts, "pulse_phase_passes": False,
+                      # v0.5.718: held off -- the preset now ships pulse_lo_phase,
+                      # whose segment block moves the anchored sweep rows.
+                      "pulse_lo_phase": False, **kw})
 
 
 def _heads(blob):

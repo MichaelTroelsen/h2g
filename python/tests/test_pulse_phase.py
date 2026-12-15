@@ -478,6 +478,9 @@ def _first_walk(name: str, passes: bool | None = None) -> dict:
     kwargs["pulse_phase"] = True
     if passes is not None:          # v0.5.709: None = the preset's own value
         kwargs["pulse_phase_passes"] = passes
+    # v0.5.718: held off -- pulse_lo_phase walks extra records; this pins the
+    # planner's walk (test_pulse_lo_phase pins the lo walk).
+    kwargs["pulse_lo_phase"] = False
     cap: dict = {}
     real = C.collect_pulse_phases
 
@@ -754,6 +757,9 @@ def _forced_table_args(name: str) -> tuple:
     # v0.5.709: pulse_phase_passes (Last_V8's preset) unrolls the laps and adds
     # phase sets; these tests pin the anchored, un-unrolled layout.
     kwargs["pulse_phase_passes"] = False
+    # v0.5.718: pulse_lo_phase (shipped on Gerry_the_Germ, Master_of_Magic,
+    # Zoids) lays its own block beside the plan; these pin the planner alone.
+    kwargs["pulse_lo_phase"] = False
     cap: dict = {}
     real = C.build_pulse_phase_table
 

@@ -175,6 +175,7 @@ from .attack import (_counter_gate_restore_call, _fixed_attack_note,
                      ZERO_WAVE_LEAD, _stage_delay_chain)  # noqa: F401
 from .pulse import (_bounds_record, budget_pulse_phase_commands,
                     build_pulse_phase_table, _chained_phases, _lay_out_pulse,
+                    _build_pulse_phase_table_planned,
                     _build_pulse_phase_table, _rest_rows,
                     _build_pulse_phase_table_once, _shed_for_played,
                     _lay_attack_or_plain, _lay_pulse_phase_pass,
@@ -348,6 +349,10 @@ from .sfx_tick_voice import (FALLBACK_NOTE, _ORDER_RESTART, _REPEAT_LO, _rows,
                              _TRANSPOSE_LO, click_pattern, live_spans,
                              plays, sfx_tick_voice_plan, stray_drum_record,
                              tick_entries, tick_rows)  # noqa: F401
+from .lo_phase import (PulseLoSim, lo_params, lo_phase_block,  # noqa: F401
+                       lo_sims, _STATE, _wrap, _lo_leg_rows, enabled,
+                       set_enabled)
+from .lo_phase import set_enabled as set_lo_phase  # noqa: F401
 from .rest_ring import (CHAINS_WITH_NOTE_RISE, _CARRY_OPEN_CUT, _ring_free,
                         _ring_last_row,
                         _ring_marker, _ring_occurrences,

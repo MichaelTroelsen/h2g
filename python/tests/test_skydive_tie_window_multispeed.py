@@ -85,7 +85,10 @@ def _plan(monkeypatch, multiplier, *, flip_parity=False,
         import h2g.convert as C
         doc = json.loads((T.PYTHON_ROOT.parent / "presets.json").read_text())
         C.convert(str(CORPUS / "Zoids.sid"), log=lines.append,
-                  **fidelity._preset_opts(doc, "Zoids.sid"))
+                  **{**fidelity._preset_opts(doc, "Zoids.sid"),
+                     # v0.5.718: Zoids ships pulse_lo_phase; held off so
+                     # the tie window is measured on the table it was built for.
+                     "pulse_lo_phase": False})
     return got["plan"], got.get("lines", []), got["table"], got["wave"]
 
 

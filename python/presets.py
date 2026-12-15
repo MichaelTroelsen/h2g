@@ -523,6 +523,11 @@ EXCLUDED_FROM_ALWAYS = {
     # sweep's phases take to come round (`patterns._unroll_passes`). Needs
     # `pulse_phase`. Proposed for 5_Title_Tunes.
     "pulse_phase_passes",
+    # Per song and never a default: the plain accumulate pulse engine's phase
+    # planned like the triangle's (`goatwriter.lo_phase`), each note opening
+    # on the width the record's never-reseeded low byte has reached. Needs
+    # `pulse_phase`. Proposed for Master_of_Magic.
+    "pulse_lo_phase",
     # Per song and never a default: a classic filter record's resonance/routing
     # byte written a frame after the strike, where the player's own store runs
     # (`goatwriter.filters._strike_lag_head`). Proposed for Saboteur_II.

@@ -23,7 +23,7 @@ from .goatwriter import (DEFAULT_FORMAT, FORMAT_GTS2, FORMATS, GT_MIN_TEMPO,
                          file_multiplier, orderlist_tempo_calls,
                          orderlist_tempo_clocks, orderlist_tempo_values,
                          write_funktempo,
-                         outer_gate_skip, pulse_phase_sims,
+                         outer_gate_skip, pulse_phase_sims, set_lo_phase, lo_sims,
                          pulse_bounds_sims, pulse_reseed_gated,
                          triangle_start,
                          build_pulse_phase_table, held_stairs, STAIR_HEAD,
@@ -427,6 +427,7 @@ def convert(sid_path: str, log: Logger = print,
             ilv_start_cutoff: bool = False,
             drum_alt_sweep: bool = False,
             pulse_phase_passes: bool = False,
+            pulse_lo_phase: bool = False,
             filter_strike_lag: bool = False) -> bytes:
     """Convert a .sid to .sng bytes.
 
@@ -973,6 +974,15 @@ def convert(sid_path: str, log: Logger = print,
     effects section a fetch frame jumps over, so the original's filter opens
     and closes one frame after the note (Saboteur_II: every one of 400 edges).
     Per song and off by default.
+
+    pulse_lo_phase plans the plain accumulate engine's phase
+    (`goatwriter.lo_phase`): a record's low byte is never reseeded -- a note
+    fetch only copies it to the SID -- so each note opens on the width the
+    last one left plus the ticks since, which `pulse_phase` plans only for the
+    triangle engine. Only for the records whose vibrato byte is zero
+    (`detect.Detection.pulse_lo_skip_field`: the carry the player adds with
+    is exactly clear there), on a player with no outer gate. Needs
+    `pulse_phase`. Per song and off by default (Master_of_Magic).
 
     pulse_phase_passes plans every later pass of the triangle engine's loop
     instead of anchoring the first (`patterns.collect_pulse_phases`
@@ -1850,10 +1860,15 @@ def convert(sid_path: str, log: Logger = print,
     # (`pulse_reseed_gated`), and then this arm is the triangle engine's
     # alone, exactly as before.
     pulse_plan = None
+    set_lo_phase(bool(pulse_lo_phase and pulse_phase))
     if ((pulse_phase or tie_hold_on) and pulse and group_tempos
             and (det.pulse_tri_hi >= 0 or det.pulse_bounds >= 0)):
         lead = phase_lead
         sims = pulse_phase_sims(sid, det, lead) or bounds_sims
+        if pulse_lo_phase and pulse_phase and sims and not bounds_sims:
+            # The accumulate engine's records (`goatwriter.lo_phase`), walked
+            # beside the triangle engine's in the same lockstep.
+            sims = {**sims, **lo_sims(sid, det, lead, multiplier)}
         # THE TWO ENGINES' CLOCKS. The bounds engine's sim runs on the
         # original's FRAME clock: our calls a row (the GT tempo), turned
         # into frames by the multiplier (Saboteur_II, -S3: $756 planned
@@ -2054,6 +2069,7 @@ def convert(sid_path: str, log: Logger = print,
                 # playback-neutral but not byte-neutral, and a declined plan
                 # must leave the output exactly as it was.
                 tracks[:] = snapshot
+    set_lo_phase(False)
 
     # The `prune` option's own promise, kept past the passes that break it:
     # `convert_patterns` pruned against the RAW orderlists, and every pass

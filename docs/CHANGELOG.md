@@ -4,6 +4,10 @@ Versioning: the single source of truth is `__version__` in
 `python/h2g/__init__.py`. Bump the patch on every commit with
 `python python/bump_version.py "short description"`.
 
+## 0.5.718 — 2026-12-15
+
+- pulse_lo_phase: the pulse low byte lives in the record; adopted on Master_of_Magic, Gerry_the_Germ, Zoids (aud .944 -> .951)
+
 ## 0.5.717 — 2026-12-14
 
 - tie_pulse_restart on International_Karate (aud .923 -> .928)

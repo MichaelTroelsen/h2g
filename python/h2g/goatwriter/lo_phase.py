@@ -1,0 +1,207 @@
+"""The plain accumulate pulse engine's PHASE: a width that is never reseeded.
+
+`pulse._pulse_lo_program` plays the engine from the record's own width at
+every note and says why: "$D402/$D403 are reseeded at every note fetch". The
+player does not. Master_of_Magic's note fetch reads the record and writes the
+SID (`$C128 LDA $C427,X / STA $D402,Y`, `$C12E LDA $C428,X / STA $D403,Y`) and
+never stores into it; the only store into the record's low byte is the
+accumulate block itself (`$C216 LDA $C427,Y / ADC $C40E / STA $C427,Y /
+STA $D402,Y`). So the width a note opens on is wherever the record's sweep had
+got to: the last note's, plus the ticks since, and -- the record being shared
+-- plus the ticks of every other voice sounding it. Measured over 180 s,
+record 3 (rate $10) opens 277 notes of voice 2 on sixteen widths, $100 to
+$1F0, 13 to 19 notes each; ours opened every one on $110.
+
+The model is `PulsePhaseSim`'s sibling and walks through the same lockstep
+(`patterns._walk_triangle_group`): per RECORD, never reseeded, one step per
+original tick on which a voice sounding the record does not spend the tick in
+a fetch. The step is `lo = (lo + rate) & $FF` with the high byte left where
+the note put it (`$D403` is written at the fetch only), and that is exact only
+for a record whose +5 byte is zero: `detect.Detection.pulse_lo_skip_field`
+says why (the carry is clear on that path; with a vibrato byte it is set on
+some notes and not on others). A record with a vibrato byte keeps the
+shipped program.
+
+The table side is a closed graph of `(set, leg, jump)` SEGMENTS over the low
+byte: from a low byte `lo` the width climbs by `rate` a tick for the ticks that
+do not wrap, and the tick that does lands on `nxt = (lo + k * rate) & $FF`.
+One segment per distinct entry (a phase the walk plans, or a wrap target),
+each ending in a jump to its `nxt`'s segment. Laid per original TICK, which is
+`multiplier` of our play calls where the player has no outer gate: the set row
+is the tick's first call, the leg after it the rest of the tick and every call
+of the ticks that follow up to the wrap, spread over the calls so that the
+width on the first call of every tick is the player's.
+"""
+from __future__ import annotations
+
+from typing import Dict, List, Optional, Tuple
+
+from ..detect import Detection
+from ..sidfile import SidFile
+from .constants import GT_MAX_PULSE_SPEED
+from .tempo import outer_gate_skip
+
+# Whether `convert` is planning the accumulate engine's phases (its
+# `pulse_lo_phase` option). A module flag set around the one block that lays
+# the phase table, because the table builder is shared with the other engines
+# and must lay an accumulate record the old way where the option is off.
+_STATE = {"enabled": False}
+
+
+def set_enabled(on: bool) -> None:
+    _STATE["enabled"] = bool(on)
+
+
+def enabled() -> bool:
+    return _STATE["enabled"]
+
+
+class PulseLoSim:
+    """One record's accumulate low byte, `lo = (lo + rate) & $FF` once per tick
+    a voice sweeps it. Per RECORD and never reseeded -- `RESEEDS` and
+    `PER_VOICE` are both False, the triangle sim's answers to
+    `patterns.collect_pulse_phases` -- and with no direction: the walk's phase
+    is `(width, FIXED_DIRECTION)`."""
+
+    RESEEDS = False
+    PER_VOICE = False
+    FIXED_DIRECTION = +1
+    delay = 1                        # `_triangle_hold` asks; it never holds one
+
+    def __init__(self, width: int, rate: int) -> None:
+        self.width, self.step = width, rate
+        self.lo = self.hi = 0
+        self.cell = None             # the walk binds a voice cell; unused here
+
+    @property
+    def direction(self) -> int:
+        return +1
+
+    def phase(self) -> tuple:
+        return (self.width, +1)
+
+    def advance(self, ticks: int, skip_first: bool = False) -> None:
+        for k in range(ticks):
+            if skip_first and k == 0:
+                continue
+            self.width = (self.width & 0xF00) | ((self.width + self.step) & 0xFF)
+
+    def clone(self, cell=None) -> "PulseLoSim":
+        c = PulseLoSim(self.width, self.step)
+        return c
+
+
+def lo_params(sid: SidFile, det: Detection, i: int,
+              multiplier: int) -> Optional[Tuple[int, int]]:
+    """(width, rate) of record `i` for the phase table, or None where the
+    table cannot lay it: not an accumulate record the step of which is read
+    exactly (`pulse_lo_skip_field`), a rate a modulation row cannot carry at
+    this multiplier, or a clock that is not `multiplier` calls a tick."""
+    if det.pulse_lo_base < 0 or det.pulse_lo_fold or det.pulse_lo_skip_field < 0:
+        return None
+    if not 0 <= i < det.instr_used:
+        return None
+    if det.track_fe_command or outer_gate_skip(sid) is not None:
+        return None
+    d = sid.data
+    rec = det.pulse_lo_base + i * det.instr_stride
+    if rec + det.instr_stride > len(d) or rec + 7 >= len(d):
+        return None
+    if not d[rec + 7] & 0x08 or d[rec + 6] == 0:
+        return None
+    if d[rec + det.pulse_lo_skip_field] != 0:
+        return None
+    rate = d[rec + 6]
+    if -(-rate // max(1, multiplier)) > GT_MAX_PULSE_SPEED:
+        return None
+    return (((d[rec + 1] & 0x0F) << 8) | d[rec], rate)
+
+
+def lo_sims(sid: SidFile, det: Detection, lead: int,
+            multiplier: int) -> Dict[int, PulseLoSim]:
+    """{instrument byte: PulseLoSim} for every record `lo_params` can lay."""
+    out: Dict[int, PulseLoSim] = {}
+    for i in range(det.instr_used):
+        p = lo_params(sid, det, i, multiplier)
+        if p is not None:
+            out[i + 1 + lead] = PulseLoSim(*p)
+    return out
+
+
+def _wrap(lo: int, rate: int) -> Tuple[int, int]:
+    """(ticks to the wrap, the low byte it lands on) from low byte `lo`: how
+    many ticks the width shows before the one that carries out of the byte."""
+    k = -(-(0x100 - lo) // rate)
+    return k, (lo + k * rate) & 0xFF
+
+
+def _lo_leg_rows(lo: int, rate: int, multiplier: int, ticks: int) -> List[tuple]:
+    """The modulation rows after a segment's set row: the set row is the first
+    call of tick 0, the rows here the other `multiplier * ticks - 1` calls, so
+    the next segment's set row falls on the first call of tick `ticks`.
+
+    Call `c` of the segment sits at `lo + c * rate // multiplier`, so the
+    FIRST call of every tick (`c` a multiple of `multiplier`) is exactly the
+    player's `lo + j * rate`, and the calls between interpolate it. The
+    carry out of the byte is the player's to drop, so no call is taken past
+    $FF: a call that would be holds the byte's top instead."""
+    from .pulse import _split_ticks              # pulse imports this module
+    calls = multiplier * ticks - 1
+    speeds: List[int] = []
+    prev = lo
+    for c in range(1, calls + 1):
+        at = min(lo + c * rate // multiplier, 0xFF)
+        speeds.append(at - prev)
+        prev = at
+    rows: List[tuple] = []
+    n = 0
+    while n < len(speeds):
+        m = n
+        while m < len(speeds) and speeds[m] == speeds[n]:
+            m += 1
+        rows += [(t, speeds[n] & 0xFF) for t in _split_ticks(m - n)]
+        n = m
+    return rows
+
+
+def lo_phase_block(base: int, num: int, want_set: set, width: int,
+                   rate: int, multiplier: int) -> tuple:
+    """(rows, phase_index) for one accumulate record whose block opens after
+    table row `base`; `phase_index` maps (num, w, +1) to the 1-based row a
+    CMD_SETPULSEPTR names.
+
+    A SEGMENT is `set(hi | lo)` (one call showing the width), the rest of the
+    ticks up to the wrap as `_spread_rows`, and a jump to the segment of the
+    low byte the wrap lands on. Every phase the walk plans is a segment, as
+    is every wrap target they reach."""
+    from .pulse import _setrow                   # pulse imports this module
+
+    hi = width & 0xF00
+    wants = sorted({w & 0xFF for (w, _d) in want_set} | {width & 0xFF})
+    order: List[int] = []
+    seen: set = set()
+
+    def reach(lo: int) -> None:
+        while lo not in seen:
+            seen.add(lo)
+            order.append(lo)
+            lo = _wrap(lo, rate)[1]
+
+    for lo in wants:
+        reach(lo)
+    legs = {lo: _lo_leg_rows(lo, rate, multiplier, _wrap(lo, rate)[0])
+            for lo in order}
+    at: Dict[int, int] = {}
+    row = base + 1
+    for lo in order:
+        at[lo] = row
+        row += 2 + len(legs[lo])
+    block: List[tuple] = []
+    for lo in order:
+        block.append(_setrow(hi | lo))
+        block += legs[lo]
+        block.append((0xFF, at[_wrap(lo, rate)[1]]))
+    index = {(num, (w & 0xF00) | (w & 0xFF), +1): at[w & 0xFF]
+             for (w, _d) in want_set}
+    index[(num, width, +1)] = at[width & 0xFF]
+    return block, index

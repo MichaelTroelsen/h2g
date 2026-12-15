@@ -50,6 +50,8 @@ def _table_calls(name: str) -> list:
     kwargs["pulse_phase"] = True
     # v0.5.709: pulse_phase_passes (shipped on this song) unrolls the laps; this test pins the anchored plan.
     kwargs["pulse_phase_passes"] = False
+    # v0.5.718: pulse_lo_phase (shipped on Master_of_Magic) appends rows; this test pins the planner alone.
+    kwargs["pulse_lo_phase"] = False
     calls: list = []
     real = C.build_pulse_phase_table
 

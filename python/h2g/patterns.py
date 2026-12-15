@@ -8165,9 +8165,15 @@ def _walk_triangle_group(g: int, patterns: List[List[int]],
                         _close_hold(open_holds.pop(x))
                     if (kind == "note" and instr and x in passes
                             and npass < npasses):
-                        held = _triangle_hold(x, sim, recs, cells, cur, lead)
+                        fixed = getattr(sim, "FIXED_DIRECTION", None)
+                        held = (None if fixed is not None else
+                                _triangle_hold(x, sim, recs, cells, cur, lead))
                         slot = passes[x][npass].setdefault(pos, {})
-                        if held is not None:
+                        if fixed is not None:
+                            # The accumulate engine (`goatwriter.lo_phase`):
+                            # one width, no direction, no hold.
+                            slot[r] = (instr, (sim.width, fixed))
+                        elif held is not None:
                             slot[r] = (instr, (sim.width, held))
                         else:
                             # The delay counter at its reload: the first step

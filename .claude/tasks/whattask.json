@@ -1,14 +1,14 @@
 {
  "generated_from": {
-  "head": "471cec4",
-  "focus": "round 25: after v0.5.711 (landing) and v0.5.712 (verified); replay-floor gap targets",
-  "date": "2026-12-11",
+  "head": "fe0acca",
+  "focus": "round 26: after v0.5.717 (International_Karate) and the Chimera/Thrust findings; next unattributed replay-floor gaps",
+  "date": "2026-12-14",
   "sources": [
    "runs.jsonl (whole file)",
    "decisions.jsonl",
-   "previous plan (aud-gap-w-a-r-preview at 3a01635)",
-   "C:/t/aud-replay-floor-corpus-ranking/ranking.md",
-   "todo.md (mapped in earlier rounds; no new items since round 19)",
+   "previous plan (471cec4)",
+   "C:/t/aud-replay-floor-ranking-refresh/ranking.md",
+   "build/fidelity.json at fe0acca",
    "closed.jsonl",
    "gh: no open issues or PRs"
   ],
@@ -37,62 +37,23 @@
  "tasks": [
   {
    "mcp": [],
-   "needs_main": true,
-   "needs_main_reason": "multi-hour landing that commits and pushes",
+   "needs_main": false,
+   "needs_main_reason": null,
    "depends_on": [],
    "fork": null,
    "branch": null,
    "blocked_on": null,
-   "decision": "Both (Recommended) -- user 2026-12-12: Go_Go_Dash slides/travel/vib and Lion_Heart tail falls accepted",
-   "offload": null,
-   "why_offload": null,
-   "lane": "serial",
-   "id": "land-v0-5-716-pre-note-hr",
-   "title": "Land v0.5.716: pre_note_hr on Go_Go_Dash and Lion_Heart (user-adopted trade)",
-   "source": "runs.jsonl pre-note-hard-restart-event (471cec4); decisions.jsonl 'Both (Recommended)' 2026-12-12",
-   "model": "session",
-   "why_model": "main-mode: runs in the invoking session, not a model this command chooses",
-   "effort": "low",
-   "why_effort": "mechanical landing through land.py",
-   "mode": "main",
-   "why_mode": "regenerates SURVEY/presets/FIDELITY and pushes",
-   "touches": [
-    "rw:presets.json",
-    "rw:docs/SURVEY.md",
-    "rw:docs/FIDELITY.md",
-    "rw:docs/QUEUE.md",
-    "rw:build/fidelity.json",
-    "rw:docs/H2G-CONVERSION-METHOD.md",
-    "rw:docs/CHANGELOG.md",
-    "rw:python/h2g",
-    "rw:python/presets.py",
-    "rw:python/tests",
-    "rw:graphify-out/",
-    "rw:C:/t/land-b38b"
-   ],
-   "verify": "python/land.py --message-file C:/t/land-b38b/msg.txt --push running alone; done when C:/t/land-b38b/land.log reads LANDED ... PUSHED and LAND_EXIT 0, HEAD == origin/master, and build/fidelity.json's Go_Go_Dash and Lion_Heart output_sha equal the byte-hash (3f9de9410634, 96050c52b1a1). If the memory reaper kills it, report and wait for the user."
-  },
-  {
-   "mcp": [],
-   "needs_main": false,
-   "needs_main_reason": null,
-   "depends_on": [
-    "land-v0-5-716-pre-note-hr"
-   ],
-   "fork": null,
-   "branch": null,
-   "blocked_on": null,
    "decision": null,
    "offload": null,
    "why_offload": null,
    "lane": "serial",
-   "id": "aud-gap-chimera",
-   "title": "Chimera: replay-floor gap +.0243 (ours .9378, floor .9622), RSID/unread clock, unattributed: attribute by hybrid replay and fix",
-   "source": "C:/t/aud-replay-floor-ranking-refresh/ranking.md (d61b0ad) rank 7",
+   "id": "aud-gap-master-of-magic",
+   "title": "Master_of_Magic: replay-floor gap +.0196 (ours .9442, floor .9638), unattributed: attribute by hybrid replay and fix",
+   "source": "C:/t/aud-replay-floor-ranking-refresh/ranking.md (d61b0ad) rank 16; ours re-read from build/fidelity.json at fe0acca",
    "model": "sonnet",
    "why_model": "diagnosis against a trace, default tier",
    "effort": "high",
-   "why_effort": "RSID clock makes a false attribution easy",
+   "why_effort": "attribution by hybrid replay; a plausible single-register fix often loses aud",
    "mode": "subtask",
    "why_mode": "confined to h2g/ + scratch, verified by byte-hash and A/B",
    "touches": [
@@ -107,16 +68,16 @@
     "r:host:C:/Users/mit/claude/c64server/SIDM2/SID/Hubbard_Rob",
     "r:build/fidelity.json",
     "r:presets.json",
-    "rw:C:/t/aud-gap-chimera"
+    "rw:C:/t/aud-gap-master-of-magic"
    ],
-   "verify": "Base = HEAD after v0.5.716 is pushed. Copy python/tools/siddump-rt/siddump.exe and build/fidelity.json into the worktree first. Replay-floor tools: C:/t/aud-replay-floor-ranking-refresh/floor.py + floorlib.py (copy to C:/t/<id>/, repoint W and SCR); hybrid replays as in C:/t/aud-gap-nineteen/hybrid.py (frame-rate songs) or C:/t/aud-gap-go-go-dash (emu10.py, arms4.py, warp.py; multispeed, per call) attribute the gap to a voice and register family. Read every runs.jsonl/closed.jsonl record naming Chimera first and repeat none of their refuted approaches. RSID: the floor ran on an assumed VBI clock; first establish the original's real interrupt rate (call_rate.py) and say whether the gap survives it. End (a) C:/t/<id>/final.patch (or a preset-only lever), derived from player bytes, no tuned constant: corpus byte-hash naming exactly the moved files, A/B fidelity.py -t 180 --presets <scratch copy> --sound --jobs 2 --baseline ../build/fidelity.json --ab-output C:/t/<id>/ab.md with the target aud up and every printed column on every moved file either unchanged or named as a trade, and any new test python/tests/test_<topic>.py shown failing with the change short-circuited and passing restored; presets.json never written; or (b) C:/t/<id>/finding.md naming voice, register family and why it is out of reach, with the hybrid numbers. --jobs 2."
+   "verify": "Base = fe0acca (v0.5.717). Copy python/tools/siddump-rt/siddump.exe and build/fidelity.json into the worktree first. Replay-floor tools: C:/t/aud-gap-chimera/floor.py + floorlib.py + hybrid.py + hyb2.py (latest working copies) (copy to C:/t/<id>/, repoint W and SCR); hybrid replays as in C:/t/aud-gap-nineteen/hybrid.py (frame-rate songs) or C:/t/aud-gap-go-go-dash (emu10.py, arms4.py, warp.py; multispeed, per call) attribute the gap to a voice and register family. Read every runs.jsonl/closed.jsonl record naming Master_of_Magic first and repeat none of their refuted approaches. End (a) C:/t/<id>/final.patch (or a preset-only lever), derived from player bytes, no tuned constant: corpus byte-hash naming exactly the moved files, A/B fidelity.py -t 180 --presets <scratch copy> --sound --jobs 2 --baseline ../build/fidelity.json --ab-output C:/t/<id>/ab.md with the target aud up and every printed column on every moved file either unchanged or named as a trade, and any new test python/tests/test_<topic>.py shown failing with the change short-circuited and passing restored; presets.json never written; or (b) C:/t/<id>/finding.md naming voice, register family and why it is out of reach, with the hybrid numbers. --jobs 2."
   },
   {
    "mcp": [],
    "needs_main": false,
    "needs_main_reason": null,
    "depends_on": [
-    "aud-gap-chimera"
+    "aud-gap-master-of-magic"
    ],
    "fork": null,
    "branch": null,
@@ -125,13 +86,13 @@
    "offload": null,
    "why_offload": null,
    "lane": "serial",
-   "id": "vibrato-frame-stair-program",
-   "title": "Thrust (+ up to 37 classic-vibrato files at multiplier >= 2): the original steps vibrato once per frame through a 3-level down-first stair; Goattracker steps per call, starts upward, power-of-two depth (model ceiling +.0100 on Thrust)",
-   "source": "runs.jsonl aud-gap-thrust (471cec4); C:/t/aud-gap-thrust/finding.md",
+   "id": "aud-gap-chicken-song",
+   "title": "Chicken_Song: replay-floor gap +.0193 (ours .9438, floor .9631), unattributed: attribute by hybrid replay and fix",
+   "source": "C:/t/aud-replay-floor-ranking-refresh/ranking.md (d61b0ad) rank 17; ours re-read from build/fidelity.json at fe0acca",
    "model": "sonnet",
-   "why_model": "new emitter in shared vibrato code, default tier at higher effort",
-   "effort": "xhigh",
-   "why_effort": "shared-code emitter over 37 files where a plausible partial fix loses aud (every single-property arm lost)",
+   "why_model": "diagnosis against a trace, default tier",
+   "effort": "high",
+   "why_effort": "attribution by hybrid replay; a plausible single-register fix often loses aud",
    "mode": "subtask",
    "why_mode": "confined to h2g/ + scratch, verified by byte-hash and A/B",
    "touches": [
@@ -146,40 +107,9 @@
     "r:host:C:/Users/mit/claude/c64server/SIDM2/SID/Hubbard_Rob",
     "r:build/fidelity.json",
     "r:presets.json",
-    "r:C:/t/aud-gap-thrust",
-    "rw:C:/t/vibrato-frame-stair-program"
+    "rw:C:/t/aud-gap-chicken-song"
    ],
-   "verify": "Base = HEAD after the previous task lands. Read C:/t/aud-gap-thrust/finding.md first: only amplitude, stair shape and phase together gain (voice 2 exact +.0040; each alone loses). Build a default-off per-note frequency program (wavetable portamento or equivalent) that reproduces the player's per-frame stair at multiplier >= 2, derived from the player bytes, no tuned constant. End (a) C:/t/<id>/final.patch with a forced A/B over every file it moves (fidelity.py -t 180 --presets <scratch copy> --sound --jobs 2 --baseline ../build/fidelity.json --ab-output C:/t/<id>/ab.md), Thrust aud up, each moved file's printed columns unchanged or named as a trade, corpus byte-hash naming exactly the moved files, and a new test python/tests/test_<topic>.py failing short-circuited and passing restored; or (b) C:/t/<id>/finding.md naming the Goattracker limit that blocks it. presets.json never written."
-  },
-  {
-   "mcp": [],
-   "needs_main": false,
-   "needs_main_reason": null,
-   "depends_on": [
-    "land-v0-5-716-pre-note-hr"
-   ],
-   "fork": null,
-   "branch": null,
-   "blocked_on": null,
-   "decision": "Adopt (user 2026-12-14): add tie_pulse_restart: true to International_Karate.sid in presets.json, pin it in a round test, and land through land.py after v0.5.716 is pushed.",
-   "offload": null,
-   "why_offload": null,
-   "lane": "serial",
-   "id": "adopt-tie-pulse-restart-international-karate",
-   "title": "International_Karate: adopt tie_pulse_restart (aud .9227 -> .9277) at a pitch cost (bend 1.054 -> 1.137, travel 1.004 -> 1.038)?",
-   "source": "runs.jsonl aud-gap-international-karate (d61b0ad); C:/t/aud-gap-international-karate/finding.md",
-   "model": "session",
-   "why_model": "requires-user: no model runs until answered",
-   "effort": "low",
-   "why_effort": "preset-only landing once answered",
-   "mode": "main",
-   "why_mode": "a trade with a printed column falling: the user's call",
-   "touches": [
-    "rw:presets.json",
-    "rw:python/tests",
-    "r:C:/t/aud-gap-international-karate"
-   ],
-   "verify": "On 'adopt': add tie_pulse_restart to International_Karate in presets.json via JSON dump, corpus byte-hash moves International_Karate only, a round test pins it, and it lands through land.py; on 'decline': record the refusal in decisions.jsonl and close."
+   "verify": "Base = fe0acca (v0.5.717). Copy python/tools/siddump-rt/siddump.exe and build/fidelity.json into the worktree first. Replay-floor tools: C:/t/aud-gap-chimera/floor.py + floorlib.py + hybrid.py + hyb2.py (latest working copies) (copy to C:/t/<id>/, repoint W and SCR); hybrid replays as in C:/t/aud-gap-nineteen/hybrid.py (frame-rate songs) or C:/t/aud-gap-go-go-dash (emu10.py, arms4.py, warp.py; multispeed, per call) attribute the gap to a voice and register family. Read every runs.jsonl/closed.jsonl record naming Chicken_Song first and repeat none of their refuted approaches. End (a) C:/t/<id>/final.patch (or a preset-only lever), derived from player bytes, no tuned constant: corpus byte-hash naming exactly the moved files, A/B fidelity.py -t 180 --presets <scratch copy> --sound --jobs 2 --baseline ../build/fidelity.json --ab-output C:/t/<id>/ab.md with the target aud up and every printed column on every moved file either unchanged or named as a trade, and any new test python/tests/test_<topic>.py shown failing with the change short-circuited and passing restored; presets.json never written; or (b) C:/t/<id>/finding.md naming voice, register family and why it is out of reach, with the hybrid numbers. --jobs 2."
   }
  ],
  "closed_archive": "closed.jsonl",

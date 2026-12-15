@@ -22,6 +22,7 @@ from .instruments import (_table_length_byte)
 from .tempo import (outer_gate_skip, SongSpeeds)
 from . import constants as _gw_constants
 from . import tempo as _gw_tempo
+from . import lo_phase as _lo_phase
 def _split_ticks(ticks: int) -> List[int]:
     """`ticks` as steps of at most GT_MAX_PULSE_TICKS, longest first.
 
@@ -694,6 +695,15 @@ def _pulse_lo_program(sid: SidFile, det: Detection, i: int,
     restarts with the note, which is correct here -- $D402/$D403 are reseeded at
     every note fetch (see `_find_pulse_lo`), so the engine has no state to carry
     across a note anyway.
+
+    **RETRACTED (Master_of_Magic, read off the player and its trace): "$D402/
+    $D403 are reseeded at every note fetch ... so the engine has no state to
+    carry across a note".** The fetch only COPIES the record to the SID
+    (`$C128 LDA $C427,X / STA $D402,Y`); the record's low byte is stored by
+    the accumulate block alone, so a note opens on the width the sweep had
+    reached -- sixteen different widths over 277 notes of its voice 2. That is
+    what `goatwriter.lo_phase` plans under `pulse_lo_phase`; this program is
+    what a note gets where no phase is planned.
     """
     data = sid.data
     rec = det.pulse_lo_base + i * det.instr_stride
@@ -3041,6 +3051,64 @@ def build_pulse_phase_table(sid: SidFile, det: Detection, instr_used: int,
                             prefer_short: bool = False,
                             usage: Optional[List[int]] = None
                             ) -> tuple | None:
+    """`_build_pulse_phase_table_planned` plus, under `pulse_lo_phase`, the
+    accumulate engine's records (`goatwriter.lo_phase`) laid after it.
+
+    Those records are taken OUT of `phases` before the sweep planner sees
+    them -- it lays a record it has no phases for as its ordinary program --
+    and their segments are appended to what it laid, in what rows it left. A
+    record whose segments do not fit keeps that ordinary program and no
+    phase entries (the note opens on the record's own width, as before). The
+    planner is untouched, so a file without the option, or without such a
+    record, takes exactly the table it always took.
+    """
+    lo: dict = {}
+    if _lo_phase.enabled():
+        for num, want in phases.items():
+            p = _lo_phase.lo_params(sid, det, num - 1 - lead, multiplier)
+            if p is not None and want:
+                lo[num] = (want, p)
+    if not lo:
+        return _build_pulse_phase_table_planned(
+            sid, det, instr_used, pulse, multiplier, phases, log, lead,
+            prefer_short, usage)
+    rest = {k: v for k, v in phases.items() if k not in lo}
+    table = (_build_pulse_phase_table_planned(
+        sid, det, instr_used, pulse, multiplier, rest, log, lead,
+        prefer_short, usage) if rest else None)
+    if table is None:
+        return None
+    entries, starts, index = table
+    entries, starts, index = list(entries), list(starts), dict(index)
+    for num in sorted(lo):
+        want, (width, rate) = lo[num]
+        block, idx = _lo_phase.lo_phase_block(
+            len(entries), num, set(want) | {(width, +1)}, width, rate,
+            multiplier)
+        if len(entries) + len(block) > _gw_constants.GT_MAX_TABLELEN:
+            if log:
+                log(f"Pulse phase.............: instrument {num}: the "
+                    f"accumulate engine's phases need {len(block)} table "
+                    f"row(s) and {_gw_constants.GT_MAX_TABLELEN - len(entries)}"
+                    " are left; the record keeps its ordinary sweep")
+            continue
+        index.update(idx)
+        starts[num - 1] = idx[(num, width, +1)]
+        entries += block
+        if log:
+            log(f"Pulse phase.............: instrument {num}: the "
+                f"accumulate engine's {len(want)} phase(s) laid as "
+                f"{len(block)} table row(s)")
+    return entries, starts, index
+
+
+def _build_pulse_phase_table_planned(sid: SidFile, det: Detection,
+                                     instr_used: int, pulse: bool,
+                                     multiplier: int, phases: dict, log=None,
+                                     lead: int = 1,
+                                     prefer_short: bool = False,
+                                     usage: Optional[List[int]] = None
+                                     ) -> tuple | None:
     """The whole pulse table with phase entry points, or None if NOTHING
     survives the table budget.
 

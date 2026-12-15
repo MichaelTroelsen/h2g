@@ -389,6 +389,14 @@ class Detection:
     # The accumulate block's `ORA #imm` (PULSE_LO_ORA_SHAPES): the record keeps
     # `(lo + rate) | fold`. 0 in the plain spellings.
     pulse_lo_fold: int = 0
+    # The record offset whose ZERO value sends the player straight from the
+    # note's instrument-record reads to the accumulate block with the carry
+    # CLEAR (`_pulse_lo_skip_field`): Master_of_Magic `$C182`-`$C19B`, the
+    # `ASL / ASL / ASL / TAY` of the instrument number leaves C = 0 and the
+    # `LDA rec+5,Y / STA / BEQ` skips the vibrato block that would set it.
+    # So `ADC rate` adds exactly the rate for such a record. -1 where the
+    # shape is not read (and for the folded spellings).
+    pulse_lo_skip_field: int = -1
     # The fourth engine (PULSE_PROG_SHAPE): file offset of the program
     # pointer table's low bytes (the high bytes follow, `pulse_prog_count`
     # later), and how many programs there are; -1 / 0 when absent.
@@ -2478,6 +2486,8 @@ def detect(sid: SidFile, log: Logger, engine: int = 0) -> Detection:
         det.pulse_lo_base = _find_pulse_lo(sid, det)
         if det.pulse_lo_base >= 0:
             det.pulse_lo_fold = _pulse_lo_fold_of(sid, det)
+            if not det.pulse_lo_fold:
+                det.pulse_lo_skip_field = _pulse_lo_skip_field(sid, det)
             log(f"Pulse-width accumulate..: state array at file "
                 f"+0x{det.pulse_lo_base:04X} (+0 lo, +1 hi, +6 rate)"
                 + (f", low byte ORA #${det.pulse_lo_fold:02X}"
@@ -7039,6 +7049,16 @@ def _find_pulse_lo(sid: SidFile, det: Detection) -> int:
     at every note fetch, Goattracker's pulse table -- which restarts with the
     note -- models this engine faithfully. A free-running accumulator could not
     have been expressed at all.
+
+    **RETRACTED for the players whose `LDA base,X / STA $D402,Y` is the fetch
+    (Master_of_Magic `$C128`): "the accumulator is reloaded at every note
+    fetch".** There the fetch reads the record and never stores into it, so
+    the accumulator free-runs across notes and a free-running phase CAN be
+    expressed (`goatwriter.lo_phase`, option `pulse_lo_phase`): a note opens
+    on 16 widths where the seeded program opens on one. The `PLA / STA
+    base+1,Y` pair named above is, in Master_of_Magic, the triangle
+    engine's store (`$C27F`/`$C286`); that Commando's `$5326` is the same is
+    not re-read here.
     """
     found = _effect_byte_address(sid, det)
     if not found:
@@ -7174,6 +7194,57 @@ def _pulse_lo_fold_of(sid: SidFile, det: Detection) -> int:
     load = f"A5 {addr:02X}" if zp else f"AD {addr & 0xFF:02X} {addr >> 8:02X}"
     block = _pulse_lo_block(sid.data, load)
     return pulse_lo_fold(sid.data, block[1]) if block else 0
+
+
+def _pulse_lo_skip_field(sid: SidFile, det: Detection) -> int:
+    """The record offset of the byte whose zero value reaches the accumulate
+    block with the carry clear, or -1.
+
+    The note-state load of the player this engine lives in (Master_of_Magic
+    `$C182`):
+
+        ASL / ASL / ASL / TAY          ; instrument number * 8 -- C = bit 5
+        STY idx
+        LDA rec+7,Y / STA effect       ; the effect byte the block tests
+        LDA rec+6,Y / STA ratecell     ; the rate `ADC` adds
+        LDA rec+5,Y / STA vib
+        BEQ <LDA effect / AND #$08>    ; no vibrato: straight to the block
+
+    None of those instructions but the shifts touches the carry, so a record
+    whose +5 is zero reaches `ADC ratecell` with C = the third shift's carry
+    -- 0 for any instrument number under 32 -- and adds EXACTLY its rate each
+    tick. A record with a vibrato byte runs the vibrato loop instead, whose
+    last `CMP` / `ADC` leaves C = 1 on a note of length >= 4 where the loop
+    count is zero: the step is rate or rate + 1 by state this reading does
+    not model, so only the zero-byte records are read as exact. The field is
+    `rec+5` in every file carrying this dialect (the offset is taken from the
+    operands, not assumed).
+    """
+    d = sid.data
+    found = _effect_byte_address(sid, det)
+    if not found or found[1] or det.pulse_lo_base < 0:
+        return -1
+    eff = found[0]
+    lo_addr = sid.to_address(det.pulse_lo_base)
+    m = re.search(rb"\x0A\x0A\x0A\xA8\x8C..\xB9(..)\x8D(..)\xB9..\x8D..\xB9(..)\x8D..\xF0(.)",
+                  d, re.DOTALL)
+    if m is None:
+        return -1
+    # `eff` is the copy the block tests (`STA effect` after `LDA rec+7,Y`).
+    if (m.group(1)[0] | m.group(1)[1] << 8) != lo_addr + 7:
+        return -1
+    tmp = m.group(2)[0] | m.group(2)[1] << 8
+    vib = m.group(3)[0] | m.group(3)[1] << 8
+    field = vib - lo_addr
+    if tmp != eff or not 0 <= field < det.instr_stride:
+        return -1
+    rel = m.group(4)[0]
+    rel -= 0x100 if rel & 0x80 else 0
+    target = m.end() + rel
+    if not (0 <= target and d[target:target + 5]
+            == bytes([0xAD, tmp & 0xFF, tmp >> 8, 0x29, 0x08])):
+        return -1
+    return field
 
 
 def pulse_lo_fold(d: bytes, rate: int) -> int:
