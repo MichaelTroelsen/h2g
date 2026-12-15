@@ -41,6 +41,7 @@ from .wavetable import (_wavetable_layout_guarded as _wavetable_layout,
                         _write_wavetable)
 from .primitives import _record_row_calls
 from . import arpeggio as _gw_arpeggio
+from . import attack as _gw_attack
 from . import instruments as _gw_instruments
 from . import drum_fall as _gw_drum_fall
 from . import lfo_wave as _gw_lfo_wave
@@ -748,6 +749,10 @@ def _build_sng(sid: SidFile, det: Detection, tracks: List[List[int]],
     # the previous note's last pitch on the chip for a frame.
     stale_spans = (note_spans if (no_test_restart
                                   or real_firstwave_instruments) else None)
+    # How long any played note of an instrument can last, in calls: a two-stage
+    # counter no note outlasts is never reached (`_two_stage_entries`).
+    note_longest = _gw_attack.longest_note_calls(
+        note_spans, subtune_row_calls, row_calls)
     # Before the orderlists are written, because its pattern copies repoint
     # them; its instrument bytes wait for `apply_tempo_duty_edits`, last.
     duty_split = tempo_duty_split_plan(sid, det, tracks, patterns, effects,
@@ -835,7 +840,8 @@ def _build_sng(sid: SidFile, det: Detection, tracks: List[List[int]],
                 hold_travel=not (no_test_restart
                                  or real_firstwave_instruments),
                 tie_late=tie_late_pitch,
-                note_pitches=note_pitches, note_spans=stale_spans)
+                note_pitches=note_pitches, note_spans=stale_spans,
+                note_longest=note_longest)
             failed = {(rec, res) for (rec, _c, res), at
                       in zip(phase_split.clones, dry_starts) if not at}
             if not failed:
@@ -909,7 +915,8 @@ def _build_sng(sid: SidFile, det: Detection, tracks: List[List[int]],
                     hold_travel=not (no_test_restart
                                      or real_firstwave_instruments),
                     tie_late=tie_late_pitch,
-                    note_pitches=note_pitches, note_spans=stale_spans)
+                    note_pitches=note_pitches, note_spans=stale_spans,
+                    note_longest=note_longest)
                 failed = {(rec, res) for (rec, _c, res), at
                           in zip(phase_split.clones, dry_starts) if not at}
                 if not failed:
@@ -970,7 +977,8 @@ def _build_sng(sid: SidFile, det: Detection, tracks: List[List[int]],
                 hold_travel=not (no_test_restart
                                  or real_firstwave_instruments),
                 tie_late=tie_late_pitch,
-                note_pitches=note_pitches, note_spans=stale_spans)
+                note_pitches=note_pitches, note_spans=stale_spans,
+                note_longest=note_longest)
             failed = {(rec, res) for (rec, _c, res), at
                       in zip(phase_split.clones, dry_starts) if not at}
             if not failed:
@@ -1480,7 +1488,7 @@ def _build_sng(sid: SidFile, det: Detection, tracks: List[List[int]],
             instr_voices, gate_skip, real_firstwave_instruments, None,
             wave_alternate=wave_alternate, instr_row_calls=instr_row_calls,
             note_pitches=note_pitches, note_spans=stale_spans,
-            cut_probe=frames_of)
+            note_longest=note_longest, cut_probe=frames_of)
         durations = {}
         for gt, frames in frames_of.items():
             if frames:
@@ -1546,7 +1554,7 @@ def _build_sng(sid: SidFile, det: Detection, tracks: List[List[int]],
         hold_travel=not (no_test_restart or real_firstwave_instruments),
         tie_late=tie_late_pitch,
         eor_phases=eor_phases, note_pitches=note_pitches,
-        note_spans=stale_spans,
+        note_spans=stale_spans, note_longest=note_longest,
         eor_span=eor_span, eor_library_out=eor_lib_out)
     # The sfx drum's one-frame bandpass, written into the filter programs of the
     # drum records. After the wavetable layout, because where the noise lands

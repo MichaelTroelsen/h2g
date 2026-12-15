@@ -84,7 +84,8 @@ def _wavetable_entries(sid: SidFile, det: Detection, i: int, effects: bool,
                        stored_fall: bool = True,
                        sfx_stray: bool = False,
                        tie_late: bool = False,
-                       play_groups: Optional[frozenset] = None) -> tuple:
+                       play_groups: Optional[frozenset] = None,
+                       longest_calls: Optional[int] = None) -> tuple:
     """The five (left, right) wavetable entries for instrument `i`.
 
     With `effects` false this reproduces the VB6 original exactly, fabricating
@@ -426,7 +427,8 @@ def _wavetable_entries(sid: SidFile, det: Detection, i: int, effects: bool,
                                          _counter_gate_restore_call(
                                              sid, det, i, multiplier,
                                              no_test_restart)
-                                         if effects else None))
+                                         if effects else None),
+                                     longest_calls=longest_calls)
             if two is not None:
                 return two
 
@@ -2472,7 +2474,8 @@ def _wavetable_layout_once(sid: SidFile, det: Detection, instr_used: int,
                       eor_library_out: Optional[list] = None,
                       clone_reserve: int = 0,
                       unplaced: Optional[list] = None,
-                      tie_late: bool = False) -> tuple:
+                      tie_late: bool = False,
+                      note_longest: Optional[dict] = None) -> tuple:
     """(entries, starts, arp_starts) for the whole wavetable, laid out in order.
 
     `clone_reserve` entries are held back from every record's budget for the
@@ -2660,7 +2663,10 @@ def _wavetable_layout_once(sid: SidFile, det: Detection, instr_used: int,
                                   # when the start subtune is not one.
                                   play_groups=getattr(
                                       instr_row_calls, "play_groups",
-                                      {}).get(gt_number))
+                                      {}).get(gt_number),
+                                  longest_calls=(
+                                      None if note_longest is None
+                                      else note_longest.get(gt_number)))
 
     if phase_probe is not None:
         # `fixed_arp_phase_split_plan`'s question, asked before the table is

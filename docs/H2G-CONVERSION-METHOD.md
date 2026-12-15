@@ -17776,3 +17776,11 @@ There is no option. The corpus byte-hash moves exactly these two files. A/B at 9
 - Hollywood_or_Bust: aud .9454 -> .9478; pul 14446 -> 14447.
 
 Pinned by `tests/test_pulse_first_step.py`.
+
+### 7.NEW A two-stage counter no note outlasts ends in the attack waveform (Dragons_Lair_Part_II)
+
+Dragons_Lair_Part_II's record `$A8C9` (`60 00 43 A8 C9 22 28 04`) is a two-stage counter record (effect bit `$04`). The player (`$C31D`-`$C335`) writes the attack waveform `$41` until the counter `$C613` = `$F0` runs out (240 frames, 720 calls at `-S3`), and only then writes the record's own +2 (`$43`, pulse+SYNC). `_two_stage_entries` spells at most `TWO_STAGE_CHAIN_MAX` = 8 delays, so the stage was cut to 17 calls. The note then played `$43`/`$42` for the rest of its length and through the release: 1583 sync frames against the original's 104.
+
+`attack.longest_note_calls` is the longest played span (`played_duration_histograms`) times the longest row of any subtune; for Dragons it is 32 x 18 = 576 calls. Where the counter cannot be spelled out and no played note outlasts it, the stage ends in the attack waveform instead of +2. The entry count is unchanged; only one terminal byte differs. There is no option. The corpus byte-hash moves only Dragons_Lair_Part_II.
+
+A/B at 57542a7 (`-t 180 --presets --sound`, `C:/t/land-b42/ab.md`): Dragons_Lair_Part_II aud .9516 -> .9559, loud 98 -> 99%, sync 15.22 -> 1.29, ctrl 83 -> 97%, with no other column moving. Pinned by `tests/test_two_stage_outlasts.py`.

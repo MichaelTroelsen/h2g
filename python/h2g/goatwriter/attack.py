@@ -1,6 +1,7 @@
 """Fixed attack pitch, first-frame entries, two-stage and alternate-wave entries (split out of goatwriter.py, text moved unchanged)."""
 from __future__ import annotations
 
+import math
 from typing import (List, Optional, Tuple)
 
 from ..detect import (Detection, EFFECT_BIT40_MASK)
@@ -510,6 +511,36 @@ TWO_STAGE_CHAIN_MAX = 8
 CHAIN_USED = [0]
 
 
+def longest_note_calls(spans: Optional[dict],
+                       subtune_row_calls: tuple = (),
+                       row_calls: int = 0) -> Optional[dict]:
+    """`{goattracker instrument number: calls}` no played note of it outlasts.
+
+    The longest span an instrument is ever played for
+    (`patterns.played_duration_histograms`, in rows) times the longest row any
+    subtune plays, in play calls: a bound, not an estimate -- a record's rows
+    are shorter than the longest subtune row wherever they are played.
+    `_two_stage_entries` reads it to tell a counter that no note reaches from
+    one that some note does. None where no span is known or no row length is.
+    """
+    if not spans:
+        return None
+    rows: List[int] = []
+    for r in tuple(subtune_row_calls or ()) + (row_calls,):
+        if isinstance(r, (tuple, list)):
+            rows.extend(int(x) for x in r if x)
+        elif r:
+            rows.append(int(r))
+    if not rows:
+        return None
+    longest_row = max(rows)
+    out = {}
+    for gt, hist in spans.items():
+        if hist:
+            out[gt] = int(math.ceil(max(hist))) * longest_row
+    return out
+
+
 def _stage_delay_chain(calls: int) -> List[int]:
     """Delay bytes holding exactly `calls` (>= 2) calls: each entry is
     `WAVE_MAX_DELAY + 1` calls at most and, since no delay encodes one call,
@@ -533,7 +564,8 @@ def _two_stage_entries(wave: int, attack: int, frames: int,
                        written: bool = False,
                        hold_attack: bool = False,
                        start: Optional[int] = None,
-                       restore_call: Optional[int] = None) -> tuple:
+                       restore_call: Optional[int] = None,
+                       longest_calls: Optional[int] = None) -> tuple:
     """Wavetable entries for the two-stage waveform, or None if it says nothing.
 
     The dialect `detect._find_two_stage` reads, in 44 corpus files: effect bit
@@ -561,6 +593,20 @@ def _two_stage_entries(wave: int, attack: int, frames: int,
     `frames` is a per-frame count and the table steps per *call*, so it is
     scaled by `multiplier`; and a delay entry holds for `value + 1` calls, with
     entry 0 itself being one, exactly as `_wave_hold_byte` sets out.
+
+    `longest_calls` is the most play calls any note of this record is ever
+    held (`longest_note_calls`), or None where it is not known. A counter too
+    long to spell out (past `TWO_STAGE_CHAIN_MAX` delays, or the budget) used
+    to end the stage at one delay and fall to the record's own waveform for
+    the rest of the note. Where no played note outlasts the counter the
+    original never reaches that second stage at all, so the stage ends in the
+    attack waveform, not the record's own: Dragons_Lair_Part_II's record `$A8C9`
+    counts 240 frames (`$C613`), its `+2` is `$43` (pulse + SYNC) and its
+    attack `$41`, and 720 calls is 45 delays -- the cut stage sounded `$43`
+    from call 17 to the gate-off and `$42` through the release in 1583 frames
+    where the original sounds `$43` for the first frame only
+    (`sync` 15.2, orig 104 frames against ours 1583). A note longer than the
+    counter keeps the cut, which is right once the counter has run out.
     """
     if attack == 0 or frames <= 0:
         return None
@@ -575,6 +621,7 @@ def _two_stage_entries(wave: int, attack: int, frames: int,
     # high bytes 3-13 where the original sounds every one of 226 at $15EB.
     left, right = [attack], [attack_note if attack_note is not None else 0x00]
     extra = calls - 1             # entry 0 is already one call
+    outlasts = False
     if attack_note is not None:
         # **The remaining calls are spelled out rather than folded into a
         # delay.** The reason recorded here was corrected once and is corrected
@@ -674,6 +721,11 @@ def _two_stage_entries(wave: int, attack: int, frames: int,
                 CHAIN_USED[0] += 1
         left += chain
         right += [0x80] * len(chain)
+        # The stage as spelled: entry 0 and the delays. Short of the counter
+        # and every played note ends before it: the stage never ends.
+        spelled = 1 + sum(c + 1 for c in chain)
+        outlasts = (longest_calls is not None and attack_note is None
+                    and spelled < calls and longest_calls <= calls)
     # `hold_attack`: the second stage leaves the fixed pitch standing instead
     # of writing the played note back. That is the player's own branch once
     # the countdown runs out on a record whose vibrato byte is set (Sanxion
@@ -698,7 +750,7 @@ def _two_stage_entries(wave: int, attack: int, frames: int,
         raise ValueError("hold_attack loops to an absolute wavetable "
                          "position and needs the block's `start`")
     attack_end = len(left)
-    left += [second | (wave & 0x01), 0xFF]
+    left += [attack if outlasts else second | (wave & 0x01), 0xFF]
     right += [attack_note if held else 0x00, 0x00]
     # The note's first frame is the record's own waveform; the attack starts on
     # the second. See `_first_frame_entry`. One frame is `multiplier` calls, the

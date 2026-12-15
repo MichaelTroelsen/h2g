@@ -172,7 +172,7 @@ from .attack import (_counter_gate_restore_call, _fixed_attack_note,
                      _two_stage_pitch_seq_entries, _voice_two_stage_entries,
                      _wave_alternate_entries, _wave_block_calls,
                      ALT_FALL_HEADROOM, CHAIN_USED, TWO_STAGE_CHAIN, TWO_STAGE_CHAIN_MAX,
-                     ZERO_WAVE_LEAD, _stage_delay_chain)  # noqa: F401
+                     ZERO_WAVE_LEAD, _stage_delay_chain, longest_note_calls)  # noqa: F401
 from .pulse import (_bounds_record, budget_pulse_phase_commands,
                     build_pulse_phase_table, _chained_phases, _lay_out_pulse,
                     _build_pulse_phase_table_planned,
