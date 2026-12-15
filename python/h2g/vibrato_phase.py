@@ -168,8 +168,9 @@ Three corrections the dialect needed, measured against siddump of Zoolook
 * **A class costs an instrument, and the 62 are shared** with the
   previous-class firstwave clones (`prev_class_firstwave`, second build), which
   are made most-used first up to the same limit: Zoolook's 62 are full without
-  this pass (23 clones) and with three classes it makes 20 (seven: 16). `EARLY_MAX_CLONES`
-  is the sweep (its comment).
+  this pass (23 clones) and with three classes it makes 20 (seven: 16). The classes
+  go in most-frames-per-row first until the instruments or the wavetable run
+  out; `EARLY_MAX_CLONES` (its comment) is a cap, None by default.
 
 Measured, Zoolook `-t 180 --presets --sound`, `vibrato_phase` forced, three
 classes (v0.5.685; historical): `tiefr` 85.1 -> 90.7%, `cents` 93.7 -> 96.1%,
@@ -340,20 +341,29 @@ EARLY_VERIFIED = frozenset({"Zoolook", "Chain Reaction", "Deep Strike",
                             "Knucklebusters"})
 # An early class is one instrument, and the 62 instruments are shared with every
 # pass that clones a record after this one (`prev_class_firstwave` is built on
-# the same limit): each class displaces the least-used of its variants. Swept
-# on Zoolook, `-t 180 --presets --sound`, `vibrato_phase` forced
-# (C:/t/listen-r2-zoolook, v0.5.685; historical): 2 classes `aud` +0.0000, 3
-# `aud` +0.0031 `loud` +0.0009 `tiefr` 85.1 -> 90.7%, 4 (the fourth is
-# `(10, 0, -1)`) `aud` +0.0001 `loud` -0.0004, 5 and 7 flat on `aud` with
-# `wave` -0.0013 / -0.0018. The cap is that sweep, not a derivation.
-# With the record that re-gates unrolled (`early_rows`; C:/t/zoolook-early-
-# rows-regate-record-1a, v0.5.686; historical) the classes the score ranks
-# fifth are `(15, 1, 0)` after the four of record `$0B`: 4 classes `tiefr`
-# 90.7%, `travel` .757, `aud` +0.0005; 5 `tiefr` 92.3%, `travel` .775, `bend`
-# .822, `cents` +0.9 pp, `aud` +0.0005, `wave` -0.0008, `gate` unchanged; 6
-# (adds `(15, 0, -1)`) `gate` 98.6 -> 98.4%, `onset` 1.00 -> .89 (the wavetable
-# is full at 253 of 255 rows), so the cap is 5.
-EARLY_MAX_CLONES = 5
+# the same limit): each class displaces the least-used of its variants. The
+# classes are taken most frames per row first until the 62 instruments or the
+# 255-row wavetable run out (`_MAX_RECORDS`, `GT_MAX_TABLELEN`), which is where
+# the cap used to sit at 5, a sweep on Zoolook and not a derivation (Zoolook,
+# `-t 180 --presets --sound`, `vibrato_phase` forced, C:/t/listen-r2-zoolook
+# and C:/t/zoolook-early-rows-regate-record-1a, v0.5.685-686, historical: 3
+# classes `aud` +0.0031, 5 `aud` +0.0005 more, a sixth `gate` 98.6 -> 98.4%,
+# `onset` 1.00 -> .89 with the wavetable full at 253 of 255 rows).
+# Lifted at v0.5.721 (C:/t/aud-gap-thanatos, `-t 180 --presets --sound`, the
+# six early-class files against the shipped bytes; historical): the files the
+# cap held back are four, each with classes left over -- Thanatos 5 of 19
+# classes (107 of 253 vibrating notes phased, 181 without the cap, wavetable
+# 96 -> 179 of 255 rows) `aud` .9573 -> .9605, `loud` .9902 -> .9905, `cents`
+# 96 -> 97% (and 229 notes once a repeated pattern whose first note names its
+# instrument is no longer given up, `aud` .9614, `cents` 98%); Deep_Strike 5 of 19 (129 -> 424 of 764 notes) `aud` .9495 -> .9518,
+# `bend` .59 -> .74, `travel` .56 -> .68; Dragons_Lair_Part_II 5 of 12 (101 ->
+# 164 of 264) `aud` .9559 -> .9562, `bend` .64 -> .76; Zoolook 5 of 6 (344 ->
+# 395 of 568, wavetable 253 of 255) `aud` .9392 -> .9392, `bend` .82 -> .95,
+# `wave` .9927 -> .9924, and `gate` and `onset` unmoved at the sixth class,
+# which the old 1.00 -> .89 no longer reproduces. Chain_Reaction (4 classes)
+# and Knucklebusters (1) never reached the cap. A number here is a cap; `None`
+# is the room alone.
+EARLY_MAX_CLONES: Optional[int] = None
 # A note whose next fetch is a tie (a pitch command) goes on past that fetch,
 # where the original's update stalls one frame and the shared loop does not:
 # its first segment is exact and the rest is a frame off. Left to the record's
@@ -1635,7 +1645,8 @@ def phase_classic_vibrato(blob: bytes, sid: SidFile, det: Detection,
     made: Dict[tuple, int] = {}                 # class -> chain's 1-based row
     new_records: List[tuple] = []               # ((record, nulls), bytearray)
     while (pending and count + len(bases) < _MAX_RECORDS
-           and (not early or len(bases) < EARLY_MAX_CLONES)):
+           and (not early or EARLY_MAX_CLONES is None
+                or len(bases) < EARLY_MAX_CLONES)):
         best = None
         for key, rows in pending.items():
             info = taken[key[0]]
@@ -1799,8 +1810,14 @@ def phase_classic_vibrato(blob: bytes, sid: SidFile, det: Detection,
                 # A clone is still the current instrument at the pattern's
                 # end: safe where the next entry's first note names its own,
                 # else that note is named after it, in a copy of its pattern.
+                # A pattern played `repeat` times meets its own first note
+                # on every play after the first: where that note names an
+                # instrument the clone left live is replaced there, as it is
+                # at the next entry (Thanatos voice 0's 16-note pattern, three
+                # plays, 48 notes, was given up whole for it).
                 nxt_e = e + 1
-                if (repeat > 1 or nxt_e >= len(entries)):
+                if (nxt_e >= len(entries)
+                        or (repeat > 1 and not first_named.get(p, False))):
                     lost["live at the end"] += len(mapping)
                     continue
                 if not first_named.get(entries[nxt_e][1], False):

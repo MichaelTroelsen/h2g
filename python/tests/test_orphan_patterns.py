@@ -229,7 +229,12 @@ def test_thanatos_orphans_return_when_the_vibrato_phase_drop_is_short_circuited(
         s = songview.parse_sng(_preset_convert("Thanatos.sid"))
     finally:
         V.drop_unplayed_from = real
-    assert sorted(set(range(len(s.patterns))) - _played(s)) == [0, 1, 4]
+    # [0, 1, 4] under the five classes the early cap allowed; the room-limited
+    # 19 classes, and the repeated pattern they no longer give up, copy more
+    # patterns (34 against the shipped 20) and orphan the originals 3 and 9-18
+    # as well
+    assert (sorted(set(range(len(s.patterns))) - _played(s))
+            == [0, 1, 3, 4] + list(range(9, 19)))
 
 
 def _resolved(sng):

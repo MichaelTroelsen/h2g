@@ -191,7 +191,14 @@ def test_the_pass_phases_dragons_lair_and_only_through_read_subtune(
     lines = []
     out = vp.phase_classic_vibrato(blob, sid, det, m, lines.append)
     assert out != blob
-    assert any("101 of 264 vibrating note(s)" in ln for ln in lines)
+    # 164 of the 264 with the classes the room holds (12 of them); the cap of
+    # 5 clones it used to carry took 101
+    assert any("164 of 264 vibrating note(s)" in ln for ln in lines)
+    capped = []
+    monkeypatch.setattr(vp, "EARLY_MAX_CLONES", 5)
+    vp.phase_classic_vibrato(blob, sid, det, m, capped.append)
+    assert any("101 of 264 vibrating note(s)" in ln for ln in capped)
+    monkeypatch.undo()
     monkeypatch.setattr(vp, "read_subtune",
                         lambda b, s: (0, 0) if b[vp.HEADER_LEN] == 1 else None)
     assert vp.note_phases(blob, sid, det) == []

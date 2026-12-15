@@ -17784,3 +17784,18 @@ Dragons_Lair_Part_II's record `$A8C9` (`60 00 43 A8 C9 22 28 04`) is a two-stage
 `attack.longest_note_calls` is the longest played span (`played_duration_histograms`) times the longest row of any subtune; for Dragons it is 32 x 18 = 576 calls. Where the counter cannot be spelled out and no played note outlasts it, the stage ends in the attack waveform instead of +2. The entry count is unchanged; only one terminal byte differs. There is no option. The corpus byte-hash moves only Dragons_Lair_Part_II.
 
 A/B at 57542a7 (`-t 180 --presets --sound`, `C:/t/land-b42/ab.md`): Dragons_Lair_Part_II aud .9516 -> .9559, loud 98 -> 99%, sync 15.22 -> 1.29, ctrl 83 -> 97%, with no other column moving. Pinned by `tests/test_two_stage_outlasts.py`.
+
+### 7.NEW The early vibrato classes take the room there is: `EARLY_MAX_CLONES` uncapped (Thanatos, Deep_Strike, Dragons_Lair_Part_II, Zoolook)
+
+`vibrato_phase.phase_classic_vibrato` capped the early (duration-gate `first_active == 1`) classes at `EARLY_MAX_CLONES` = 5. The module comment called that value "that sweep, not a derivation": it came from a sweep on Zoolook at v0.5.686. Thanatos has 19 classes, so the pass phased 107 of its 253 first-lap vibrating notes while instruments and wavetable rows (96 of 255) were still free. On voice 2 the first swing direction agreed with the original on 149 of 299 notes, which is chance.
+
+The cap now defaults to None, so the 62-instrument and 255-row limits already in the loop are the only bound; the cap stays settable. A second change: a repeated pattern (`repeat > 1`) with a clone live at its end is given up only if its first note names no instrument (`first_named`), which moves Thanatos alone.
+
+Results: Thanatos now phases 229 of 253 notes, with voice-2 first-direction agreement 149 -> 213 of 299. The corpus byte-hash moves exactly the four files below. A/B at fad11ef (`-t 180 --presets --sound`, `C:/t/land-b43/ab.md`):
+
+- Thanatos: aud .9573 -> .9614, cents 96 -> 98%.
+- Deep_Strike: aud .9495 -> .9518, bend .59 -> .74, travel .56 -> .68.
+- Dragons_Lair_Part_II: aud .9559 -> .9562, bend .64 -> .76, travel .66 -> .77.
+- Zoolook: aud .93916 -> .93918, bend .82 -> .95, slides 6190 -> 5866 (original 5743).
+
+Slides move toward the original's count on three of the four, and vib moves toward 1.0. Two small moves go the other way, read as noise: Thanatos slides 16319 -> 16283 (original 16444) and Zoolook noise frames 4272 -> 4263 (original 4336), each 0.2%. Pinned by `tests/test_vibrato_phase_room.py`, with the capped figures kept in `tests/test_vibrato_phase_multisubtune.py`.

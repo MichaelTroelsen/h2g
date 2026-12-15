@@ -4,6 +4,10 @@ Versioning: the single source of truth is `__version__` in
 `python/h2g/__init__.py`. Bump the patch on every commit with
 `python python/bump_version.py "short description"`.
 
+## 0.5.721 — 2026-12-15
+
+- Early vibrato classes take the room there is: EARLY_MAX_CLONES uncapped (Thanatos aud .957 -> .961)
+
 ## 0.5.720 — 2026-12-15
 
 - A two-stage counter no note outlasts ends in the attack waveform (Dragons_Lair_Part_II aud .952 -> .956)

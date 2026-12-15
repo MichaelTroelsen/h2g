@@ -237,12 +237,13 @@ def test_a_class_sits_on_the_originals_offset_frame_for_frame(seam):
     # a row that names a clone; the pass also names the base record on the
     # next note of a clone's note that names nothing (`respell`)
     changed = {p: c for p, c in _covered(blob, out).items() if c > count}
-    # three clones, the cap of `EARLY_MAX_CLONES`; the notes lost to a repeat
+    # the classes the room holds (Zoolook's six, the wavetable 253 of 255; the
+    # cap `EARLY_MAX_CLONES` once held it to five); the notes lost to a repeat
     # whose plays name different classes and the tied ones keep the record's
     # own vibrato
+    assert vp.EARLY_MAX_CLONES is None
     assert len(changed) >= 150
-    assert set(changed.values()) == set(
-        range(count + 1, count + vp.EARLY_MAX_CLONES + 1))
+    assert set(changed.values()) == set(range(count + 1, count + 7))
     ia, ta, pa, _pats = _layout(out)
     wtbl, _p, _f, stbl = _read_tables(out, ta, pa)
     for place, clone in changed.items():
