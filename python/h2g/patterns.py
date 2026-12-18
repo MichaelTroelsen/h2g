@@ -7925,6 +7925,48 @@ def _triangle_rows(track: List[int], songlen: int, restart: int,
         start, npass = restart, npass + 1
 
 
+class _NoteDur:
+    """`_triangle_rows` with the duration field of the event each row belongs
+    to, for the accumulate engine's vibrato carry (`goatwriter.lo_phase`).
+
+    The player's `LDA note,X / AND #$1F` is the event's length in ticks less
+    one, and one row is one tick, so the field is the count of rows from a
+    fetch row to the next one, less one. `last_dur` is that field for the row
+    `__next__` returned last; a row before the first fetch (the lead-in) has
+    the image's own, which the player's note byte holds until it fetches."""
+
+    def __init__(self, rows, lead_dur: int) -> None:
+        self.it = iter(rows)
+        self.buf: list = []
+        self.dur = self.last_dur = lead_dur
+
+    def __iter__(self):
+        return self
+
+    def _fill(self, n: int) -> None:
+        while len(self.buf) < n:
+            row = next(self.it, None)
+            if row is None:
+                return
+            self.buf.append(row)
+
+    def __next__(self):
+        self._fill(1)
+        if not self.buf:
+            raise StopIteration
+        row = self.buf.pop(0)
+        if row[5]:
+            self._fill(32)
+            run = 1
+            for nxt in self.buf:
+                if nxt[5]:
+                    break
+                run += 1
+            self.dur = min(run, 32) - 1
+        self.last_dur = self.dur
+        return row
+
+
 def _triangle_hold(x: int, sim, recs: dict, cells: list, cur: list,
                    lead: list) -> Optional[int]:
     """The direction `hold_direction(k)` voice `x`'s note opens on, if the
@@ -8148,11 +8190,14 @@ def _walk_triangle_group(g: int, patterns: List[List[int]],
     # direction its cell is left in is the one its first note opens on.
     lead = [voices[x][0] if x < len(voices) else 0 for x in range(3)]
     recs = {num: sim.clone() for num, sim in sims.items()}
-    for _ in range(prefetch):
+    carry_on = any(getattr(sim, "VIB_CARRY", False) for sim in recs.values())
+    for n in range(prefetch):
         for x in (2, 1, 0):
             sim = recs.get(lead[x])
             if sim is not None:
                 sim.cell = cells[x]
+                if carry_on and getattr(sim, "VIB_CARRY", False):
+                    sim.pending_carry = sim.carry_for(n, sim.lead_dur[x])
                 sim.advance(1)
     rows: list = [None] * 3
     restarts = [0] * 3
@@ -8175,10 +8220,15 @@ def _walk_triangle_group(g: int, patterns: List[List[int]],
         restarts[v] = track[songlen + 1] if songlen + 1 < len(track) else 0
         rows[v] = _triangle_rows(track, songlen, restarts[v], patterns,
                                  event_rows)
+        if carry_on:
+            rows[v] = _NoteDur(rows[v], next(
+                sim.lead_dur[v] for sim in recs.values()
+                if getattr(sim, "VIB_CARRY", False)))
     npasses = PULSE_PASS_PROBE if unroll else 2
     ends: list = [[], [], []]          # tick each voice's pass k ended at
     passes = {v: [{} for _ in range(npasses)] for v in planned}
     cur = [next(rows[x], None) for x in range(3)]
+    cur_dur = [getattr(rows[x], "last_dur", 0) for x in range(3)]
     carry = 0
     now = 0                          # original ticks walked in this group
     open_holds: dict = {}
@@ -8239,6 +8289,11 @@ def _walk_triangle_group(g: int, patterns: List[List[int]],
                 if k < ticks:
                     before = sim.width
                     sim.cell = cells[x]
+                    if carry_on and getattr(sim, "VIB_CARRY", False):
+                        # The play call's own number: the frame counter the
+                        # vibrato block folds (`sim.carry_for`).
+                        sim.pending_carry = sim.carry_for(prefetch + now,
+                                                          cur_dur[x])
                     sim.advance(1)
                     hold = open_holds.get(x)
                     if (hold is not None and hold.sim is sim
@@ -8254,6 +8309,8 @@ def _walk_triangle_group(g: int, patterns: List[List[int]],
             now += 1
         after = [next(rows[x], None) if cur[x] is not None else None
                  for x in range(3)]
+        cur_dur = [getattr(rows[x], "last_dur", 0) if after[x] is not None
+                   else cur_dur[x] for x in range(3)]
         for x in range(3):
             if (cur[x] is not None and after[x] is not None
                     and after[x][0] != cur[x][0]):

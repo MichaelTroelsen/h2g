@@ -20,7 +20,11 @@ the note put it (`$D403` is written at the fetch only), and that is exact only
 for a record whose +5 byte is zero: `detect.Detection.pulse_lo_skip_field`
 says why (the carry is clear on that path; with a vibrato byte it is set on
 some notes and not on others). A record with a vibrato byte keeps the
-shipped program.
+shipped program -- except in a player whose vibrato block `detect.
+_pulse_lo_vib_carry` reads (Hunter_Patrol, Battle_of_Britain): there the
+carry is a function of the play-call counter and the voice's note length, the
+walk hands it to `advance` (`pending_carry`, from `carry_for`), and the step
+is `rate + 1` on those calls (tests/test_pulse_lo_carry.py).
 
 The table side is a closed graph of `(set, leg, jump)` SEGMENTS over the low
 byte: from a low byte `lo` the width climbs by `rate` a tick for the ticks that
@@ -68,10 +72,30 @@ class PulseLoSim:
     FIXED_DIRECTION = +1
     delay = 1                        # `_triangle_hold` asks; it never holds one
 
-    def __init__(self, width: int, rate: int) -> None:
+    VIB_CARRY = False                # a record with a vibrato byte sets it
+    pending_carry = 0
+
+    def __init__(self, width: int, rate: int, carry: tuple = ()) -> None:
         self.width, self.step = width, rate
         self.lo = self.hi = 0
         self.cell = None             # the walk binds a voice cell; unused here
+        # `Detection.pulse_lo_carry` for a record whose +5 byte is non-zero:
+        # (frame counter image, fold mask, fold half, duration threshold,
+        # the voices' note-byte images). Empty for an exact record.
+        self.carry = carry
+        self.VIB_CARRY = bool(carry)
+        self.lead_dur = carry[4] if carry else (0, 0, 0)
+
+    def carry_for(self, frame: int, dur: int) -> int:
+        """The carry `ADC rate` meets on play call `frame` (0-based from the
+        first) for a voice whose note byte's duration field is `dur`: 1 where
+        the vibrato block leaves it set (`detect._pulse_lo_vib_carry`) --
+        the folded frame counter is 0 and `dur` reaches the threshold."""
+        img, mask, half, thr, _ = self.carry
+        v = (img + frame + 1) & mask
+        if v >= half:
+            v ^= mask
+        return 1 if v == 0 and dur >= thr else 0
 
     @property
     def direction(self) -> int:
@@ -81,13 +105,16 @@ class PulseLoSim:
         return (self.width, +1)
 
     def advance(self, ticks: int, skip_first: bool = False) -> None:
+        carry, self.pending_carry = self.pending_carry, 0
         for k in range(ticks):
             if skip_first and k == 0:
                 continue
-            self.width = (self.width & 0xF00) | ((self.width + self.step) & 0xFF)
+            self.width = (self.width & 0xF00) | (
+                (self.width + self.step + carry) & 0xFF)
+            carry = 0
 
     def clone(self, cell=None) -> "PulseLoSim":
-        c = PulseLoSim(self.width, self.step)
+        c = PulseLoSim(self.width, self.step, self.carry)
         return c
 
 
@@ -109,7 +136,7 @@ def lo_params(sid: SidFile, det: Detection, i: int,
         return None
     if not d[rec + 7] & 0x08 or d[rec + 6] == 0:
         return None
-    if d[rec + det.pulse_lo_skip_field] != 0:
+    if d[rec + det.pulse_lo_skip_field] != 0 and not det.pulse_lo_carry:
         return None
     rate = d[rec + 6]
     if -(-rate // max(1, multiplier)) > GT_MAX_PULSE_SPEED:
@@ -124,7 +151,10 @@ def lo_sims(sid: SidFile, det: Detection, lead: int,
     for i in range(det.instr_used):
         p = lo_params(sid, det, i, multiplier)
         if p is not None:
-            out[i + 1 + lead] = PulseLoSim(*p)
+            vib = (det.pulse_lo_carry
+                   and sid.data[det.pulse_lo_base + i * det.instr_stride
+                                + det.pulse_lo_skip_field] != 0)
+            out[i + 1 + lead] = PulseLoSim(*p, det.pulse_lo_carry if vib else ())
     return out
 
 

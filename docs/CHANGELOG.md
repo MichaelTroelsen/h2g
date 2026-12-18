@@ -4,6 +4,10 @@ Versioning: the single source of truth is `__version__` in
 `python/h2g/__init__.py`. Bump the patch on every commit with
 `python python/bump_version.py "short description"`.
 
+## 0.5.724 — 2026-12-18
+
+- Pulse low-byte vibrato carry read from the player: Hunter_Patrol aud .9485 -> .9513
+
 ## 0.5.723 — 2026-12-18
 
 - Round 31: W_A_R pulse fine loop, Sigma_Seven tie-envelope phases, Hunter_Patrol lo-phase grid, Kentilla drum rise (aud +.0011..+.0074)

@@ -17875,3 +17875,7 @@ The corpus byte-hash moves Kentilla alone:
 - vib 1.02 -> 1.04 is a named trade: reversals 9399 -> 9506 against the original's 9171.
 
 Pinned by `tests/test_drum_sweep_rise.py`.
+
+### 7.NEW The pulse low byte's vibrato carry (Hunter_Patrol)
+
+Hunter_Patrol's accumulate pulse record adds `rate` with `ADC` after its vibrato block, and that block can leave the carry set: it folds an INC-per-call counter to 0 1 2 3 3 2 1 0 and, on a fold of 0 for a note whose duration field is at least 8, skips the `CLC / ADC / ADC` that would clear it. So the record steps `rate + 1` on those calls. `detect._pulse_lo_vib_carry` reads the shape from the player bytes (one `INC` of the counter, at the play address; no other store; the duration test's `BCC` landing on the frequency store), `PulseLoSim` adds the carry, and `lo_params` no longer declines a `+5` record where the shape is read. Under shipped presets only Hunter_Patrol moves: aud .9485 -> .9513, poff 86% -> 89%, no column falls (v0.5.724). Pinned by `tests/test_pulse_lo_carry.py`.

@@ -397,6 +397,13 @@ class Detection:
     # So `ADC rate` adds exactly the rate for such a record. -1 where the
     # shape is not read (and for the folded spellings).
     pulse_lo_skip_field: int = -1
+    # The vibrato block's CARRY, for a record whose skip field is NOT zero
+    # (`_pulse_lo_vib_carry`): (frame counter's image byte, its fold mask,
+    # the fold's half, the duration threshold, the three voices' note-byte
+    # images), or () where the shape is not read. `ADC rate` then adds
+    # `rate + 1` on a frame where the folded counter is 0 and the voice's
+    # note byte `& $1F` reaches the threshold (Hunter_Patrol `$A154`-`$A1A2`).
+    pulse_lo_carry: tuple = ()
     # The fourth engine (PULSE_PROG_SHAPE): file offset of the program
     # pointer table's low bytes (the high bytes follow, `pulse_prog_count`
     # later), and how many programs there are; -1 / 0 when absent.
@@ -2492,6 +2499,8 @@ def detect(sid: SidFile, log: Logger, engine: int = 0) -> Detection:
             det.pulse_lo_fold = _pulse_lo_fold_of(sid, det)
             if not det.pulse_lo_fold:
                 det.pulse_lo_skip_field = _pulse_lo_skip_field(sid, det)
+                if det.pulse_lo_skip_field >= 0:
+                    det.pulse_lo_carry = _pulse_lo_vib_carry(sid, det)
             log(f"Pulse-width accumulate..: state array at file "
                 f"+0x{det.pulse_lo_base:04X} (+0 lo, +1 hi, +6 rate)"
                 + (f", low byte ORA #${det.pulse_lo_fold:02X}"
@@ -7254,6 +7263,77 @@ def _pulse_lo_skip_field(sid: SidFile, det: Detection) -> int:
             == bytes([0xAD, tmp & 0xFF, tmp >> 8, 0x29, 0x08])):
         return -1
     return field
+
+
+# The vibrato block the accumulate block follows (Hunter_Patrol `$A154`):
+#
+#     LDA frame / AND #mask / CMP #half / BCC +2 / EOR #mask / STA cnt
+#     ...                                  ; the note's vibrato delta
+#     LDA dur,X / AND #$1F / CMP #thr / BCC <store freq>
+#     LDY cnt / DEY / BMI <store freq> / CLC / ADC ... / JMP <the DEY>
+_VIB_FOLD = re.compile(rb"\xAD(..)\x29(.)\xC9(.)\x90\x02\x49(.)\x8D(..)",
+                       re.DOTALL)
+_VIB_GATE = re.compile(rb"\xBD(..)\x29\x1F\xC9(.)\x90(.)\xAC(..)\x88\x30(.)\x18",
+                       re.DOTALL)
+_VIB_STORES = (0x8D, 0x8E, 0x8C, 0x9D, 0x99, 0xCE, 0xDE, 0xFE, 0x6E, 0x4E,
+               0x0E, 0x2E, 0x7E, 0x3E, 0x1E, 0x5E)
+
+
+def _pulse_lo_vib_carry(sid: SidFile, det: Detection) -> tuple:
+    """`Detection.pulse_lo_carry`, or () where the player is not this shape.
+
+    A record whose +5 (vibrato) byte is non-zero runs the vibrato block
+    before `ADC rate`, and that block leaves the carry in one of two states
+    (`_pulse_lo_skip_field` says why a zero byte is exact):
+
+    * `CMP #thr` of the note byte's duration field sets C = duration >= thr
+      and `BCC` skips the loop where it is clear (C = 0 on to `ADC`);
+    * with C = 1 the loop's `LDY cnt / DEY / BMI` leaves it set when the
+      counter is 0 (no iteration), and a counter >= 1 runs `CLC / ADC / ADC`
+      whose last carry is clear (a frequency high byte plus a small delta).
+
+    So `ADC rate` adds `rate + 1` on a frame where the FOLDED frame counter
+    is 0 and the voice's note byte `& $1F` reaches the threshold. The frame
+    counter must be the player's own call counter: one `INC` and no other
+    store, the INC being the first instruction of the play routine.
+    """
+    d = sid.data
+    skip = re.search(rb"\x0A\x0A\x0A\xA8\x8C..\xB9(..)\x8D(..)\xB9..\x8D..\xB9(..)\x8D..\xF0(.)",
+                     d, re.DOTALL)
+    if skip is None:
+        return ()
+    lo_end = skip.end()
+    window = slice(lo_end, lo_end + 160)
+    gate = _VIB_GATE.search(d, window.start, window.stop)
+    if gate is None:
+        return ()
+    fold = None
+    for m in _VIB_FOLD.finditer(d, lo_end, lo_end + 160):
+        if m.group(5) == gate.group(4) and m.group(2) == m.group(4):
+            fold = m
+            break
+    if fold is None:
+        return ()
+    # The BCC after the duration test lands on the frequency store.
+    rel = gate.group(3)[0]
+    target = gate.start(3) + 1 + (rel - 0x100 if rel & 0x80 else rel)
+    if not (0 <= target < len(d) and d[target] == 0xAC):
+        return ()
+    frame = fold.group(1)
+    if d.count(b"\xEE" + frame) != 1 or any(
+            d.count(bytes([op]) + frame) for op in _VIB_STORES):
+        return ()
+    inc = d.find(b"\xEE" + frame)
+    if sid.to_address(inc) != sid.play_addr:
+        return ()
+    at = sid.to_offset(frame[0] | frame[1] << 8)
+    dur = gate.group(1)[0] | gate.group(1)[1] << 8
+    durs = [sid.to_offset(dur + x) for x in range(3)]
+    if not 0 <= at < len(d) or not all(0 <= o < len(d) for o in durs):
+        return ()
+    mask = fold.group(2)[0]
+    return (d[at], mask, fold.group(3)[0], gate.group(2)[0],
+            tuple(d[o] & 0x1F for o in durs))
 
 
 def pulse_lo_fold(d: bytes, rate: int) -> int:

@@ -2096,3 +2096,9 @@
 {"id":"aud-gap-chain-reaction","closed_by":"measured:2026-12-17","reason":"done (b): 3-row frame lattice out of reach; now listed as known out of reach in every aud-gap verify"}
 {"id":"aud-gap-zoolook","closed_by":"measured:2026-12-17","reason":"partial (b): voice-1 causes priced (lattice +.0008, 1-frame drum gates +.0002, tie bit-$10 pair switch +.0005, no free command cell); rest unattributed; no follow-up opened"}
 {"id":"aud-gap-pygmies-revenge","closed_by":"measured:2026-12-17","reason":"partial (b): idle-voice ring modulator needs an idle-vibrato model beyond a 255-row table; known out of reach"}
+{"id":"aud-gap-w-a-r","closed_by":"1b83415","reason":"landed v0.5.723: pulse rate under 1 a call as a one-period loop (W_A_R aud .9513 -> .9559); Knucklebusters_1 loud trade adopted by user"}
+{"id":"aud-gap-sigma-seven","closed_by":"1b83415","reason":"landed v0.5.723: pulse_tie_hold with envelope rows occupied (aud .9545 -> .9593, pspan trade)"}
+{"id":"aud-gap-hunter-patrol","closed_by":"1b83415","reason":"landed v0.5.723: lo-phase grid; pulse_phase + pulse_lo_phase on Hunter_Patrol (aud .9411 -> .9485), Zoids .9431 -> .9450"}
+{"id":"aud-gap-kentilla","closed_by":"1b83415","reason":"landed v0.5.723: sweeping drum rise (aud .9356 -> .9367, vib trade)"}
+{"id":"aud-gap-lakers-vs-celtics","closed_by":"measured:2026-12-18","reason":"done (b): finding only, no existing lever closes the gap; ILV file, low priority"}
+{"id":"land-round-31-pins","closed_by":"decision:land-round-31-pins","reason":"user approved pin updates; landed 1b83415 277e72e 9230573"}
