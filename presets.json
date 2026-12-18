@@ -1,5 +1,5 @@
 {
-  "generator": "h2g 0.5.724 presets.py",
+  "generator": "h2g 0.5.725 presets.py",
   "corpus": "..\\..\\c64server\\SIDM2\\SID\\Hubbard_Rob",
   "always": {
     "format": "gts5",
@@ -851,8 +851,8 @@
       "keep_hard_restart": true,
       "pre_note_wave": true,
       "prev_class_firstwave": true,
-      "pulse_phase": true,
-      "pulse_lo_phase": true
+      "pulse_lo_phase": true,
+      "pulse_phase": true
     },
     "Deep_Strike.sid": {
       "max_rows": 94,
