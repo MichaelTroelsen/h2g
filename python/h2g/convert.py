@@ -1865,7 +1865,12 @@ def convert(sid_path: str, log: Logger = print,
             and (det.pulse_tri_hi >= 0 or det.pulse_bounds >= 0)):
         lead = phase_lead
         sims = pulse_phase_sims(sid, det, lead) or bounds_sims
-        if pulse_lo_phase and pulse_phase and sims and not bounds_sims:
+        # Needs the triangle ENGINE, not a triangle RECORD: Hunter_Patrol's
+        # player has the engine and every record that moves its width is an
+        # accumulate one, so `sims` is empty there and the walk is still due
+        # (tests/test_pulse_lo_grid.py).
+        if (pulse_lo_phase and pulse_phase and det.pulse_tri_hi >= 0
+                and not bounds_sims):
             # The accumulate engine's records (`goatwriter.lo_phase`), walked
             # beside the triangle engine's in the same lockstep.
             sims = {**sims, **lo_sims(sid, det, lead, multiplier)}

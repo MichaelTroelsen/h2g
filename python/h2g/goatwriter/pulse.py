@@ -451,6 +451,18 @@ def _mixed_rows(direction: int, calls: int, travel: int,
                 runs.append([speed, count])
         done_c, done_h = end_c, done_h + q
     assert done_h == high, (done_h, high)
+    if lo == 0 and len(runs) > 1 and runs[0][0] == 0:
+        # A rate under 1 a call is a stair of holds and one-unit runs. Each
+        # cell holds first, so the width trails the line by up to half a cell
+        # all the way; give the first half of that hold to the leg's end and
+        # it strays half as far either side.
+        lead = runs[0][1] // 2
+        runs[0][1] -= lead
+        if runs[-1][0] == 0:
+            runs[-1][1] += lead
+        else:
+            runs.append([0, lead])
+        runs = [r for r in runs if r[1] > 0]
     rows: List[tuple] = []
     for speed, count in runs:
         spd = speed if direction > 0 else (0x100 - speed) & 0xFF
@@ -466,7 +478,9 @@ def _mixed_leg(direction: int, distance: int,
     too short for the two speeds to reach it)."""
     lo = rate.numerator // rate.denominator
     fewest = -(-distance // (lo + 1))
-    most = distance // lo
+    # A rate under 1 a call has no lower speed that moves the width: the
+    # calls at speed 0 are as many as the leg needs.
+    most = distance // lo if lo else distance * rate.denominator
     if distance < 1 or fewest > most:
         return None
     calls = (2 * distance * rate.denominator + rate.numerator) \
@@ -505,6 +519,42 @@ def _mixed_legs(width: int, rate: Fraction, first_top: int, bottom: int,
     for leg in legs:
         entries += leg
     return entries, loop
+
+
+# Most rows a `_fine_loop` may take: a rate whose period needs more is laid
+# as the coarse mix instead.
+FINE_LOOP_MAX_ROWS = 6
+
+
+def _fine_loop(width: int, rate: Fraction, first_top: int,
+               note_calls: int) -> Optional[tuple[List[tuple], int]]:
+    """A rate under 1 a call as a LOOP over one period of its calls: the
+    width, then `rate.numerator` one-unit calls spread (Bresenham) over each
+    `rate.denominator` calls, forever. The coarse mix (`_mixed_rows`) holds
+    the width for up to 124 calls and then moves it every call, so on
+    half of a sweep's frames it does not move at all where the player moves
+    it on every one (W_A_R's pad at -S4: the printed `pul` fell 13931 ->
+    12852 for the same travel). A loop has no turns, so it stands only where
+    the record's first ascent (`first_top`) outlasts the longest note the
+    song holds on it (`note_calls`): every note reloads the pulse pointer
+    (gplay.c:375-379), so no note meets the top. None otherwise."""
+    first = (first_top - width) & 0xFFF
+    if not first or rate <= 0 or rate >= 1 or note_calls > first / rate:
+        return None
+    period, units = rate.denominator, rate.numerator
+    rows: List[List[int]] = []
+    for c in range(period):
+        move = ((c + 1) * units) // period - (c * units) // period
+        if rows and rows[-1][1] == move:
+            rows[-1][0] += 1
+        else:
+            rows.append([1, move])
+    if len(rows) > FINE_LOOP_MAX_ROWS:
+        return None
+    entries = [_setrow(width)]
+    for ticks, move in rows:
+        entries += [(t, move) for t in _split_ticks(ticks)]
+    return entries, 1
 
 
 def _pulse_triangle_wrapped(width: int, low: int, high: int,
@@ -573,9 +623,14 @@ def _pulse_program(sid: SidFile, det: Detection, i: int, pulse: bool,
                    multiplier: int,
                    tick_ratios: Optional[Mapping[int, Fraction]] = None,
                    stair: bool = False, spell: bool = False,
-                   frac: bool = False,
+                   frac: bool = False, note_calls: Optional[int] = None,
                    ) -> tuple[List[tuple], int | None]:
     """The pulse-table entries for instrument `i`, and where a jump loops back.
+
+    `note_calls` (with `frac`) is the longest the song holds a note of this
+    record, in our calls (`record_note_calls`): a rate under 1 a call whose
+    first ascent outlasts it is laid as a loop of one frame's calls
+    (`_fine_loop`) and never turns.
 
     `spell` lays a per-record-bounds sweep whose rate is over
     `SPELLED_SPEED_MIN` a call as set rows (`_ramp_rows`) instead of
@@ -668,6 +723,23 @@ def _pulse_program(sid: SidFile, det: Detection, i: int, pulse: bool,
     # original's 342. 25 corpus records have this shape, on 15 files.
     if high <= low:
         return _pulse_triangle_wrapped(width, low, high, speed, rate)
+    if frac:
+        # The exact per-call rate, where an integer speed misses it by more
+        # than `MIXED_SPEED_MIN_ERR`: a rate of 2 at -S4 is half a unit a
+        # call, which `raw` clamps up to 1, twice the player's sweep.
+        exact = Fraction(rate, max(1, multiplier))
+        turns = _tri_turns(width, rate, low, high)
+        if (turns is not None and exact.denominator != 1
+                and exact.numerator // exact.denominator + 1
+                <= GT_MAX_PULSE_SPEED
+                and abs(speed - exact) > MIXED_SPEED_MIN_ERR * exact):
+            if exact < 1 and note_calls is not None:
+                loop = _fine_loop(width, exact, turns[0], note_calls)
+                if loop is not None:
+                    return loop
+            mixed = _mixed_legs(width, exact, *turns)
+            if mixed is not None:
+                return mixed
     return _pulse_triangle(width, low, high, speed, rate)
 
 
@@ -1510,6 +1582,25 @@ def _clock_notes(sid: SidFile, det: Detection, tracks: List[List[int]],
     return speeds, per_group
 
 
+def record_note_calls(sid: SidFile, det: Detection,
+                      tracks: List[List[int]], patterns: List[List[int]],
+                      lead: int, multiplier: int) -> Dict[int, int]:
+    """{record index: the most calls any note of it is held for}, over every
+    subtune's finished patterns (`_clock_notes`), or {} where the walk cannot
+    be trusted to have met every note: speeds unreadable, or a subtune that
+    yields no notes at all (one under the tempo floor is skipped, and its
+    notes could be long)."""
+    walked = _clock_notes(sid, det, tracks, patterns, lead, multiplier)
+    if walked is None or not all(walked[1]):
+        return {}
+    out: Dict[int, int] = {}
+    for notes_g in walked[1]:
+        for note in notes_g:
+            if note.record >= 0:
+                out[note.record] = max(out.get(note.record, 0), note.calls)
+    return out
+
+
 def track_set_tick_ratios(sid: SidFile, det: Detection,
                           tracks: List[List[int]],
                           patterns: List[List[int]], lead: int,
@@ -1594,7 +1685,8 @@ def _mixed_trials(sid: SidFile, det: Detection, pulse: bool, multiplier: int,
                   tick_ratios: Optional[Mapping[int, Fraction]],
                   programs: List[tuple], statics: List[List[tuple]],
                   lead: int, share: bool, entries: List[tuple],
-                  starts: List[int], usage: Optional[List[int]] = None
+                  starts: List[int], usage: Optional[List[int]] = None,
+                  note_calls: Optional[Mapping[int, int]] = None
                   ) -> tuple[List[tuple], List[tuple], List[int]]:
     """Each triangle record that an integer speed sweeps more than 5% wrong
     (`_tri_mixed_rate`) laid as a mix of two speeds (`_mixed_legs`), tried
@@ -1614,7 +1706,8 @@ def _mixed_trials(sid: SidFile, det: Detection, pulse: bool, multiplier: int,
         if programs[i] != plain:
             continue
         alt = _pulse_program(sid, det, i, pulse, multiplier, tick_ratios,
-                             frac=True)
+                             frac=True,
+                             note_calls=(note_calls or {}).get(i))
         if alt != plain:
             wanted.append((i, alt))
     # All at once first: records that share a loop only save rows when every
@@ -1640,7 +1733,8 @@ def _pulse_layout(sid: SidFile, det: Detection, instr_used: int,
                   pulse: bool, multiplier: int,
                   log=None, lead: int = 1,
                   usage: Optional[List[int]] = None,
-                  tick_ratios: Optional[Mapping[int, Fraction]] = None
+                  tick_ratios: Optional[Mapping[int, Fraction]] = None,
+                  note_calls: Optional[Mapping[int, int]] = None
                   ) -> tuple[List[tuple], List[int]]:
     """The whole pulse table, plus each instrument's 1-based start entry.
 
@@ -1699,13 +1793,16 @@ def _pulse_layout(sid: SidFile, det: Detection, instr_used: int,
     if not dropped and pulse and STAIR_ENABLED:
         programs, entries, starts = _mixed_trials(
             sid, det, pulse, multiplier, tick_ratios, programs, statics,
-            lead, False, entries, starts, usage)
+            lead, False, entries, starts, usage, note_calls)
     if not dropped and pulse and det.pulse_bounds >= 0:
         # A per-record-bounds step over `SPELLED_SPEED_MIN` a call laid as
         # set rows costs a row a call, so it is tried record by record
         # against the table that already fits and a record whose rows would
         # push anything out keeps its clamp.
         for i in range(nrec):
+            if programs[i] != _pulse_program(sid, det, i, pulse, multiplier,
+                                             tick_ratios):
+                continue  # laid as a mix of two speeds: not the clamp's
             alt = _pulse_program(sid, det, i, pulse, multiplier,
                                  tick_ratios, spell=True)
             if alt == programs[i]:
@@ -1722,7 +1819,7 @@ def _pulse_layout(sid: SidFile, det: Detection, instr_used: int,
         if not dropped and pulse and STAIR_ENABLED:
             programs, entries, starts = _mixed_trials(
                 sid, det, pulse, multiplier, tick_ratios, programs, statics,
-                lead, True, entries, starts, usage)
+                lead, True, entries, starts, usage, note_calls)
     unheard = 0
     if dropped and usage is not None:
         use = [usage[i] if i < len(usage) else 0 for i in range(nrec)]
@@ -3082,32 +3179,65 @@ def build_pulse_phase_table(sid: SidFile, det: Detection, instr_used: int,
             sid, det, instr_used, pulse, multiplier, phases, log, lead,
             prefer_short, usage)
     rest = {k: v for k, v in phases.items() if k not in lo}
-    table = (_build_pulse_phase_table_planned(
+    table = _build_pulse_phase_table_planned(
         sid, det, instr_used, pulse, multiplier, rest, log, lead,
-        prefer_short, usage) if rest else None)
+        prefer_short, usage)
     if table is None:
         return None
     entries, starts, index = table
     entries, starts, index = list(entries), list(starts), dict(index)
-    for num in sorted(lo):
+    cap = _gw_constants.GT_MAX_TABLELEN
+
+    def block_for(num: int, grid: int) -> tuple:
         want, (width, rate) = lo[num]
-        block, idx = _lo_phase.lo_phase_block(
+        return _lo_phase.lo_phase_block(
             len(entries), num, set(want) | {(width, +1)}, width, rate,
-            multiplier)
-        if len(entries) + len(block) > _gw_constants.GT_MAX_TABLELEN:
-            if log:
-                log(f"Pulse phase.............: instrument {num}: the "
-                    f"accumulate engine's phases need {len(block)} table "
-                    f"row(s) and {_gw_constants.GT_MAX_TABLELEN - len(entries)}"
-                    " are left; the record keeps its ordinary sweep")
-            continue
+            multiplier, grid)
+
+    def place(num: int, block: list, idx: dict, grid: int) -> None:
+        want, (width, _rate) = lo[num]
         index.update(idx)
         starts[num - 1] = idx[(num, width, +1)]
-        entries += block
+        entries.extend(block)
         if log:
             log(f"Pulse phase.............: instrument {num}: the "
                 f"accumulate engine's {len(want)} phase(s) laid as "
-                f"{len(block)} table row(s)")
+                f"{len(block)} table row(s)"
+                + (f", one segment per {grid} low-byte values"
+                   if grid > 1 else ""))
+
+    # Every record's exact phases first, in instrument order; only then the
+    # records that found no room, on a coarser grid in what is left
+    # (`lo_phase_block`'s `grid`, from one rate step doubling). A rescue,
+    # consulted only where the exact block did not fit: a file whose records
+    # all fit keeps its bytes, and a record that fits exact is never cost its
+    # rows by an earlier one that fits only coarsely (Zoids: instrument 3
+    # asks 866 rows exact and 57 on the first grid, which would leave
+    # instrument 6's exact 81 none).
+    pending: list = []
+    for num in sorted(lo):
+        block, idx = block_for(num, 1)
+        if len(entries) + len(block) > cap:
+            pending.append((num, len(block)))
+        else:
+            place(num, block, idx, 1)
+    for num, exact_rows in pending:
+        grid = max(2, lo[num][1][1])
+        while True:
+            block, idx = block_for(num, grid)
+            if len(entries) + len(block) <= cap:
+                place(num, block, idx, grid)
+                break
+            if grid >= 0x100:
+                if log:
+                    log(f"Pulse phase.............: instrument {num}: the "
+                        f"accumulate engine's phases need {exact_rows} "
+                        f"table row(s) and {cap - len(entries)} are left; "
+                        "the record keeps its ordinary sweep")
+                break
+            grid *= 2
+    if not rest and not index:
+        return None          # nothing placed: the caller reverts, as before
     return entries, starts, index
 
 

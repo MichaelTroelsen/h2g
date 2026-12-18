@@ -909,7 +909,9 @@ def _wavetable_entries(sid: SidFile, det: Detection, i: int, effects: bool,
                                  multiplier, gate_skip,
                                  None if typical is None or not row_calls
                                  else typical * row_calls)
-                                 if (_DRUM_RISE and arp_overwrites_sweep
+                                 if (_DRUM_RISE
+                                     and (arp_overwrites_sweep
+                                          or _DRUM_SWEEP_RISE)
                                      and det.effect_rise
                                      and (arp_style & 2)) else None))
 
@@ -1654,9 +1656,12 @@ def _drum_entries(wave: int, fmt: str, speed_table: List[tuple],
     A record that also sets the rise bit loses the rise here, except where the
     arpeggio's zero nibble overwrites the sweep (`rise_calls`): the climb
     then takes the slots the sweep would have. Kentilla $04 is the one such
-    record in the corpus; a drum+rise record with no arpeggio (Kentilla $05,
-    Thrust $13) still loses it, and there the sweep and the rise both write
-    the frequency in the player. 5 files have the rise routine at all.
+    record in the corpus. A drum+rise record with no arpeggio and sustain 0
+    (Kentilla $05) keeps its sweep and gets the rise laid round it
+    (`_sweep_with_rise`: the sweep and the rise both write the frequency in
+    the player); one that sustains (Thrust $13, sustain 15) is not swept by
+    the rule below and still loses the rise. 5 files have the rise routine
+    at all.
     """
     # The note opens on noise, for two frames, and then takes the voice's own
     # waveform. That is the `BCC` branch at Warhawk $1385 -> $1397: it fires
@@ -1807,12 +1812,16 @@ def _drum_entries(wave: int, fmt: str, speed_table: List[tuple],
             steps = min(steps, held)
         if not steps:
             hold_l, hold_r = [], []
-        left = prefix + hold_l + [WAVECMD_PORTADOWN] * steps + [0xFF]
-        right = pre_r + hold_r + [index] * steps + [0x00]
+        if rise_calls and steps:
+            left, right = _sweep_with_rise(prefix, pre_r, hold_l, hold_r,
+                                           steps, index, rise_calls, budget)
+        else:
+            left = prefix + hold_l + [WAVECMD_PORTADOWN] * steps + [0xFF]
+            right = pre_r + hold_r + [index] * steps + [0x00]
         while len(left) < WAVE_ENTRIES_PER_INSTR:
             left.append(0xFF)
             right.append(0x00)
-    elif rise_calls:
+    elif rise_calls and not sweep:
         # **A drum record that also rises keeps the rise.** The player runs the
         # drum block and the rise block every frame; the zero-nibble arpeggio
         # after them writes the frequency from the note index the rise has
@@ -1874,6 +1883,85 @@ DRUM_RISE_STEP_FRAMES = 4
 
 # Seam for tests/test_drum_rise.py: False restores the shape that drops the rise.
 _DRUM_RISE = True
+
+# Seam for tests/test_drum_sweep_rise.py: False restores the sweep that runs on
+# past the rise and parks on the floor (a drum+rise record with no arpeggio).
+_DRUM_SWEEP_RISE = True
+
+
+def _calls_of(entries: List[int]) -> int:
+    """Play calls a run of wavetable entries takes (a delay is value + 1)."""
+    return sum((e + 1) if 0 < e <= WAVE_MAX_DELAY else 1 for e in entries)
+
+
+def _sweep_with_rise(prefix: List[int], pre_r: List[int],
+                     hold_l: List[int], hold_r: List[int], steps: int,
+                     index: int, rise_calls: List[int],
+                     budget: int) -> tuple:
+    """Drum sweep and rise on one record: the player runs both blocks.
+
+    Kentilla $05 (effect $03), read off the player at `$AE3D`-`$AE99`: the
+    drum block counts the frequency's high byte (`$AFE1,X`) down one a
+    frame while it is non-zero and writes it, and the rise block, in the
+    same frame and after it, raises the note index every fourth working
+    frame and writes the whole frequency from the table. So the sweep is
+    laid on the note the rise has reached (`03A9 03E0 03E0 02E0 01E0` is
+    note, note + 1, then the high byte falling) and stops where the byte
+    reaches zero; the next rise step writes the frequency back
+    (`... 041B`). Without it the sweep ran on to the floor and the voice
+    sat at `$0028` for the rest of the note.
+
+    The first step goes in before the sweep (it is already due when the
+    gate-off hold starts), taking its one call out of the hold; the sweep
+    then runs until the second step, and the later steps follow as
+    `_drum_entries` lays the climb of the arpeggio's record.
+    """
+    gate_off = prefix[-1]
+    left, right = list(prefix), list(pre_r)
+    hl, hr = list(hold_l), list(hold_r)
+    cur = _calls_of(left)
+    due = list(rise_calls)
+    k = 0
+    if due and due[0] <= cur + _calls_of(hl):
+        left.append(gate_off)
+        right.append(1)
+        k = 1
+        cur += 1
+        if hl and 0 < hl[0] <= WAVE_MAX_DELAY and hl[0] >= 2:
+            hl[0] -= 1
+        elif hl:
+            hl, hr = [], []
+    left += hl
+    right += hr
+    cur += _calls_of(hl)
+    nxt = due[k] if k < len(due) else None
+    n = steps if nxt is None else min(steps, max(0, nxt - cur))
+    # the entries the later steps need are counted first: the sweep gives
+    # way before a step is dropped
+    tail_l: List[int] = []
+    tail_r: List[int] = []
+    pos = cur + n
+    for j in range(k, len(due)):
+        at = due[j]
+        gap = max(0, at - pos)
+        pl: List[int] = []
+        pr: List[int] = []
+        while gap > 0:
+            run = min(gap, WAVE_MAX_DELAY + 1)
+            pl.append(gate_off if run == 1 else run - 1)
+            pr.append(0x80)
+            gap -= run
+        pl.append(gate_off)
+        pr.append(j + 1)
+        if (len(left) + n + len(tail_l) + len(pl) + 1) > budget:
+            break
+        tail_l += pl
+        tail_r += pr
+        pos = max(pos, at) + 1
+    n = max(0, min(n, budget - len(left) - len(tail_l) - 1))
+    left += [WAVECMD_PORTADOWN] * n + tail_l + [0xFF]
+    right += [index] * n + tail_r + [0x00]
+    return left, right
 
 # Seam for tests/test_ticked_nibble_tick_calls.py: False restores the tick length
 # read off the single delay entry (17 calls at -S10, where two frames are 20).

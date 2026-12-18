@@ -1670,7 +1670,9 @@
       ],
       "keep_hard_restart": true,
       "pre_note_wave": true,
-      "prev_class_firstwave": true
+      "prev_class_firstwave": true,
+      "pulse_phase": true,
+      "pulse_lo_phase": true
     },
     "I_Ball.sid": {
       "max_rows": 128,
@@ -3662,7 +3664,8 @@
       "regrid": true,
       "regrid_phase": true,
       "row_hard_restart": true,
-      "vibrato_early_delay": true
+      "vibrato_early_delay": true,
+      "pulse_tie_hold": true
     },
     "Skate_or_Die_intro.sid": {
       "max_rows": 128,

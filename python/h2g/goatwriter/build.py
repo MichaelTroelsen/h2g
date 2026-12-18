@@ -1271,7 +1271,10 @@ def _build_sng(sid: SidFile, det: Detection, tracks: List[List[int]],
         pulse_entries, pulse_starts = _pulse_layout(
             sid, det, instr_used, pulse, multiplier, log, lead=lead,
             usage=_gw_pulse.pulse_usage(tracks, patterns, lead),
-            tick_ratios=tick_ratios)
+            tick_ratios=tick_ratios,
+            note_calls=(_gw_pulse.record_note_calls(
+                sid, det, tracks, patterns, lead, multiplier)
+                if pulse and det.pulse_bounds >= 0 else None))
         tri_plan = (_gw_tri_clock.tri_clock_plan(
             sid, det, tracks, patterns, lead, multiplier, tick_ratios, log)
             if tick_ratios else None)

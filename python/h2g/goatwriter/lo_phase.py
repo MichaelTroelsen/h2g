@@ -165,7 +165,7 @@ def _lo_leg_rows(lo: int, rate: int, multiplier: int, ticks: int) -> List[tuple]
 
 
 def lo_phase_block(base: int, num: int, want_set: set, width: int,
-                   rate: int, multiplier: int) -> tuple:
+                   rate: int, multiplier: int, grid: int = 1) -> tuple:
     """(rows, phase_index) for one accumulate record whose block opens after
     table row `base`; `phase_index` maps (num, w, +1) to the 1-based row a
     CMD_SETPULSEPTR names.
@@ -173,11 +173,24 @@ def lo_phase_block(base: int, num: int, want_set: set, width: int,
     A SEGMENT is `set(hi | lo)` (one call showing the width), the rest of the
     ticks up to the wrap as `_spread_rows`, and a jump to the segment of the
     low byte the wrap lands on. Every phase the walk plans is a segment, as
-    is every wrap target they reach."""
+    is every wrap target they reach.
+
+    `grid` > 1 lays a segment per `grid` low-byte values instead of per
+    planned phase: a phase opens on the segment of `lo // grid * grid`, at
+    most `grid - 1` below the player's low byte. The segments are what costs
+    rows (a rate-7 record's walk opens notes on 199 of 256 low bytes, 594
+    rows against 184 left), and a grid of one rate step puts the width
+    within one tick's movement of the player's -- `build_pulse_phase_table`
+    tries it only where the exact block does not fit."""
     from .pulse import _setrow                   # pulse imports this module
 
     hi = width & 0xF00
-    wants = sorted({w & 0xFF for (w, _d) in want_set} | {width & 0xFF})
+
+    def snap(lo: int) -> int:
+        return lo // grid * grid
+
+    wants = sorted({snap(w & 0xFF) for (w, _d) in want_set}
+                   | {snap(width & 0xFF)})
     order: List[int] = []
     seen: set = set()
 
@@ -201,7 +214,7 @@ def lo_phase_block(base: int, num: int, want_set: set, width: int,
         block.append(_setrow(hi | lo))
         block += legs[lo]
         block.append((0xFF, at[_wrap(lo, rate)[1]]))
-    index = {(num, (w & 0xF00) | (w & 0xFF), +1): at[w & 0xFF]
+    index = {(num, (w & 0xF00) | (w & 0xFF), +1): at[snap(w & 0xFF)]
              for (w, _d) in want_set}
-    index[(num, width, +1)] = at[width & 0xFF]
+    index[(num, width, +1)] = at[snap(width & 0xFF)]
     return block, index

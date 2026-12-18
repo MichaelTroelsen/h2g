@@ -17813,3 +17813,65 @@ Checked against the original's siddump trace: over 90 s, 409 notes, 3344 frames 
 - cents agreement .926 -> .934.
 
 Our tie count moved 5237 -> 5263 against the original's ~5235 (0.5%), and reversals moved 4760 -> 4750; both are read as noise. Pinned by `tests/test_zp_nibble_gate.py`.
+
+### 7.NEW A pulse rate under one unit a call is a one-period loop (W_A_R)
+
+The per-record-bounds pulse engine steps a record by `rate / multiplier` a call. Where that is under 1 (W_A_R record 3: rate 2 at `-S4`, half a unit a call), the encoder clamped it to 1, so the pad swept twice as fast as the original. A two-speed mix (`_mixed_legs`) gets the mean rate right but moves in blocks of about 31 frames separated by holds, and it costs `pul` (pulse changes).
+
+`pulse._fine_loop` now lays the rate as a one-period loop: two rows and a jump, `(1,0),(1,1)`. The duty cycle moves every frame at the right mean speed. A loop has no turns, so it is used only where the record's first ascent outlasts every note held on that record (`record_note_calls`, from `_clock_notes`). W_A_R's ascent is 7680 calls and its longest note is 1452 calls. Where note lengths are unknown or too long, the mix stands.
+
+A/B at 5ec69be (`C:/t/rq31/ab.md`):
+
+- W_A_R: aud .9513 -> .9559, poff 96 -> 97%; `pul` unchanged (13931, original 14775), where the mix gave 12852.
+- Small gains: Chain_Reaction, Delta_Mix, Off_the_Cuff, Zoolook and Knucklebusters_3, each +.0003 to +.0007 aud.
+- Trade, adopted by the user: Knucklebusters_1 loud .9662 -> .9650, and Lion_Heart aud .9403 -> .9400.
+
+Pinned by `tests/test_pulse_bounds_mixed_speed.py`. `tests/test_pulse_layout_knucklebusters.py` now expects 222 table rows.
+
+### 7.NEW Tie-hold pulse phases see the envelope rows (Sigma_Seven)
+
+`pulse_tie_hold` plans a `CMD_SETPULSEPTR` on a free row behind a tie. `_tied_instrument_envelopes` runs after that walk and puts `CMD_SETAD` on the tie's first hold row. The planned row then became the first row with a command, and the vibrato started a row late: only an empty row hands the voice back to the instrument's vibrato (`gplay.c`, `CMD_DONOTHING`). That is why pulse_tie_hold was refused on Sigma_Seven at v0.5.707.
+
+`patterns._envelope_rows` asks `_tied_instrument_envelopes`, on a copy, which rows it will fill. `collect_pulse_phases` treats those rows as occupied. There is no new constant and no new option.
+
+With `pulse_tie_hold` adopted on Sigma_Seven:
+
+- Sigma_Seven: aud .9545 -> .9593, loud .9838 -> .9867. pspan .84 -> 1.29 is a named trade: the old .84 was an undercount on voice 0 cancelling an overcount. Within the original's own 3220 frames the span ratio goes .54 -> 1.00. The 1.29 comes from the frames after the original loops, where our silent voices keep sweeping.
+- Sanxion, which already ships the option, moves at the fourth decimal only.
+
+Pinned by `tests/test_tie_envelope_phase.py`.
+
+### 7.NEW The low-byte phase walk without a sweeping triangle record (Hunter_Patrol)
+
+Hunter_Patrol's accumulate block (`$A1CA..$A1D9`) stores each record's pulse low byte back into the record and never reseeds it, so each note opens wherever that sweep has reached. This is the `pulse_lo_phase` mechanism (Master_of_Magic). It was unreachable on Hunter_Patrol for two reasons:
+
+- `convert.py` gated the walk on a sweeping triangle record. Hunter_Patrol has none, so the walk now needs only `det.pulse_tri_hi >= 0`.
+- `build_pulse_phase_table` dropped a plan made only of accumulate records.
+
+Record 2 opens notes on 199 low bytes, which is more exact blocks than the table holds. A record that finds no room now gets a coarser grid (`lo_phase_block(..., grid)`), starting at one rate step and doubling. Like every rescue, it is consulted only where the exact block did not fit, and grid 1 is byte-identical to before.
+
+With `pulse_phase` and `pulse_lo_phase` adopted on Hunter_Patrol:
+
+- Hunter_Patrol: aud .9411 -> .9485, pspan .97 -> 1.00.
+- Zoids, under its shipped presets: aud .9431 -> .9450.
+
+Pinned by `tests/test_pulse_lo_grid.py`.
+
+### 7.NEW A sweeping drum keeps its rise (Kentilla)
+
+Kentilla's record $05 is a drum with a rise and no arpeggio, at sustain 0:
+
+- The drum block counts the frequency high byte down once a frame.
+- The rise block increments the note index every fourth working frame.
+
+We swept 38 `PORTADOWN` steps and parked, and dropped the rise. `rise_calls` was passed only where the arpeggio overwrites the sweep.
+
+`wavetable._sweep_with_rise` now puts the first rise step before the sweep and runs the sweep until the second step lands; later steps follow as for record $04. It uses the existing `_drum_rise_step_calls` cadence.
+
+The corpus byte-hash moves Kentilla alone:
+
+- aud .9356 -> .9367, cents 91 -> 92%, tie .98 -> 1.00.
+- slides 4886 -> 4851 (original 4508).
+- vib 1.02 -> 1.04 is a named trade: reversals 9399 -> 9506 against the original's 9171.
+
+Pinned by `tests/test_drum_sweep_rise.py`.

@@ -4,6 +4,10 @@ Versioning: the single source of truth is `__version__` in
 `python/h2g/__init__.py`. Bump the patch on every commit with
 `python python/bump_version.py "short description"`.
 
+## 0.5.723 — 2026-12-18
+
+- Round 31: W_A_R pulse fine loop, Sigma_Seven tie-envelope phases, Hunter_Patrol lo-phase grid, Kentilla drum rise (aud +.0011..+.0074)
+
 ## 0.5.722 — 2026-12-15
 
 - Zero-page nibble gate starts at 0: Samantha_Fox's octave arp keeps the 4-in-5 lattice (aud .945 -> .953)

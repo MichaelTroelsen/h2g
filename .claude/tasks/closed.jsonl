@@ -2092,3 +2092,7 @@
 {"id":"aud-gap-international-karate","closed_by":"measured:2026-12-11","reason":"partial; pulse_lo_wrap not adopt-clean (pspan falls, 5_Title_Tunes -.0039), patch held at C:/t/aud-gap-international-karate/final.patch; tie_pulse_restart trade opened as adopt-tie-pulse-restart-international-karate"}
 {"id":"pre-note-hard-restart-event","closed_by":"decision:pre-note-hard-restart-event","reason":"patch adopted on Go_Go_Dash and Lion_Heart by the user 2026-12-12; landing tracked as land-v0-5-716-pre-note-hr"}
 {"id":"aud-gap-thrust","closed_by":"measured:2026-12-12","reason":"partial (b): FREQUENCY family, per-frame vibrato stair unreproducible by one vibrato entry; follow-up opened as vibrato-frame-stair-program"}
+{"id":"aud-gap-samantha-fox-strip-poker","closed_by":"9c9f469","reason":"landed v0.5.722 nibble_gate_start (aud .9451 -> .9531)"}
+{"id":"aud-gap-chain-reaction","closed_by":"measured:2026-12-17","reason":"done (b): 3-row frame lattice out of reach; now listed as known out of reach in every aud-gap verify"}
+{"id":"aud-gap-zoolook","closed_by":"measured:2026-12-17","reason":"partial (b): voice-1 causes priced (lattice +.0008, 1-frame drum gates +.0002, tie bit-$10 pair switch +.0005, no free command cell); rest unattributed; no follow-up opened"}
+{"id":"aud-gap-pygmies-revenge","closed_by":"measured:2026-12-17","reason":"partial (b): idle-voice ring modulator needs an idle-vibrato model beyond a 255-row table; known out of reach"}

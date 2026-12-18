@@ -7403,6 +7403,32 @@ def _phase_note_rows(pattern: List[int], live_instr: int, sims: dict):
         yield r, kind, instr
 
 
+def _envelope_rows(patterns: List[List[int]],
+                   tracks: List[List[int]]) -> frozenset:
+    """(pattern, row) of every row `goatwriter.note_passes.
+    _tied_instrument_envelopes` will put a `CMD_SETAD` / `CMD_SETSR` on.
+
+    That pass runs after the pulse-phase walk (`build_sng`), on the tie rows
+    that change the held instrument, and fills the tie's hold rows with the
+    new instrument's envelope. The walk's `tie_hold` plan is placed on a
+    hold row it reads as empty, so it has to know which rows are not:
+    asked of the pass itself, on a copy, so the two cannot disagree. The
+    envelope values are never read here, only whether a row is written, so
+    every instrument the patterns name gets a dummy pair."""
+    from .goatwriter.note_passes import _tied_instrument_envelopes
+    named = {pat[k + 1] for pat in patterns for k in range(0, len(pat), 4)
+             if pat[k + 1]}
+    after = _tied_instrument_envelopes(
+        [list(pat) for pat in patterns], {i: (0, 0) for i in named}, tracks)
+    rows = set()
+    for pn, (was, now) in enumerate(zip(patterns, after)):
+        for k in range(0, len(was), 4):
+            if (was[k + 2] != now[k + 2]
+                    and now[k + 2] in (CMD_SETAD, CMD_SETSR)):
+                rows.add((pn, k // 4))
+    return frozenset(rows)
+
+
 def collect_pulse_phases(patterns: List[List[int]], tracks: List[List[int]],
                          tempos: List[int], sims: dict, log=None,
                          free_rows: Optional[Dict[int, frozenset]] = None,
@@ -7531,6 +7557,13 @@ def collect_pulse_phases(patterns: List[List[int]], tracks: List[List[int]],
     phase entry that row names re-aligns the table with the original: the
     error left is the tie row's own remaining frames (one step of sweep)
     instead of one step more at every tie for the rest of the note.
+    The rows `_tied_instrument_envelopes` will fill after a tie that changes
+    the instrument (`_envelope_rows`, asked of the pass itself) are not empty
+    rows to this walk, and each one extends the wait by a row: a `CMD_SETAD`
+    on the first hold row kept the "empty" row behind it from being the
+    first row with `CMD_DONOTHING`, so the resync there delayed the new
+    instrument's vibrato a row (Sigma_Seven, 28 of its 55 enveloped ties;
+    `tests/test_tie_envelope_phase.py`).
     `notes=False` keeps every other free note unplanned (a file whose
     `pulse_phase` is off takes the tie resync alone).
 
@@ -7584,6 +7617,8 @@ def collect_pulse_phases(patterns: List[List[int]], tracks: List[List[int]],
     event_rows = event_rows or {}
     phases: dict = {}
     writes: list = []
+    enveloped = (_envelope_rows(patterns, tracks)
+                 if tie_hold and per_voice else frozenset())
     for g in range(groups):
         if not per_voice:
             _walk_triangle_group(g, patterns, tracks, max(1, tempos[g]), sims,
@@ -7645,6 +7680,12 @@ def collect_pulse_phases(patterns: List[List[int]], tracks: List[List[int]],
                         if instr:
                             live = instr
                         before, prev_cmd = prev_cmd, patterns[b][4 * r + 2]
+                        if (b, r) in enveloped:
+                            # A row that will hold the tie's envelope is not
+                            # an empty row: the first empty row behind the
+                            # tie is the one after it, so the resync waits
+                            # for the row behind THAT (see `tie_hold`).
+                            prev_cmd = prev_cmd or CMD_SETAD
                         sim = voice_sims.get(instr)
                         if sim is None:
                             cur = None
@@ -7660,7 +7701,7 @@ def collect_pulse_phases(patterns: List[List[int]], tracks: List[List[int]],
                             if kind == "note":
                                 pending = 0
                             elif (row[0] == GT_REST and not row[1] and not row[2]
-                                  and not before):
+                                  and not before and (b, r) not in enveloped):
                                 # Not on the row straight after the tie: a
                                 # CMD_SETPULSEPTR leaves the running command
                                 # alone (gplay.c:441-451 sets only the
@@ -7695,6 +7736,12 @@ def collect_pulse_phases(patterns: List[List[int]], tracks: List[List[int]],
                                 # `tie_hold` re-aligns the table on a later
                                 # hold row instead (see the docstring).
                                 pending = tie_hold
+                                # The rows the envelope pass takes behind
+                                # the tie are not the walk's to wait in.
+                                k = 1
+                                while (b, r + k) in enveloped:
+                                    pending += 1
+                                    k += 1
                             elif instr and notes:
                                 out.setdefault(pos, {})[r] = (instr, sim.phase())
                             run(sim, tempo, skip_first=True)

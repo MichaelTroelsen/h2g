@@ -47,6 +47,9 @@ def test_hunter_patrol_enters_the_records_block_instead_of_cloning_it(
     # ... and before v0.5.668's `prev_class_firstwave`, whose clones add 225
     # bytes of instrument records (23689 with it).
     opts["prev_class_firstwave"] = False
+    # ... and before v0.5.723's `pulse_lo_phase`, whose per-phase pattern
+    # copies take 69 patterns to 143 (34763 with it).
+    opts["pulse_lo_phase"] = False
     blob =convert(str(CORPUS / "Hunter_Patrol.sid"), log=lambda s: None, **opts)
     # 23532 before the drop of the pulse and filter rows only a dropped record
     # reaches (instrument_drop._drop_dead_blocks) took 68 bytes (23532 - 23464) of table rows.
