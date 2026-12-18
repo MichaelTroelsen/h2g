@@ -1,5 +1,5 @@
 {
-  "generator": "h2g 0.5.725 presets.py",
+  "generator": "h2g 0.5.726 presets.py",
   "corpus": "..\\..\\c64server\\SIDM2\\SID\\Hubbard_Rob",
   "always": {
     "format": "gts5",
@@ -2380,6 +2380,7 @@
       "max_hard_restart": true,
       "drum_alt_fall": true,
       "drum_gate_off": true,
+      "filter_priority": true,
       "gate_off_firstwave_instruments": [
         1,
         2,
@@ -2447,8 +2448,7 @@
       "hard_restart_frames": 3,
       "phase_split_over_passes": true,
       "prev_class_firstwave": true,
-      "pulse_tie_hold": true,
-      "filter_priority": true
+      "pulse_tie_hold": true
     },
     "Lion_Heart.sid": {
       "max_rows": 94,
