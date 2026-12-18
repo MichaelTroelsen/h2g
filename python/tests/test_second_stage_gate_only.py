@@ -61,4 +61,7 @@ def test_tarzan_record_05_second_stage_selects_no_waveform():
     while wtbl[at][0] != 0xFF:
         prog.append(wtbl[at][0])
         at += 1
-    assert prog == [0x15, 0xE1], [hex(b) for b in prog]
+    # The leading $E1 is the note's frame 0 (the record's own gate-alone
+    # waveform, `test_first_frame_gate_only.py`); the attack is the second
+    # frame and the gate-alone second stage the third.
+    assert prog == [0xE1, 0x15, 0xE1], [hex(b) for b in prog]

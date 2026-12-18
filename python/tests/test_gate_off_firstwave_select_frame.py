@@ -124,7 +124,14 @@ def test_the_init_frame_select_is_the_records_waveform_gate_clear(gate_off):
     pitch frame's `waveform` minus its gate bit), and it is the original who
     holds the previous note's waveform there -- on every attack."""
     orig, ours, lag = gate_off
-    rows = list(_paired(orig[2], ours[2], lag))
+    # A record whose `+2` is gate alone (Tarzan's record 05, `$01`) rises on its
+    # own frame 0 and siddump counts the attack a frame late, on the attack
+    # waveform (`$15`): the frame before is that record's frame 0 with the gate
+    # UP, not an init frame carrying a select with the gate clear. Ours has the
+    # frame since `primitives._first_frame_entry` accepts a `+2` with bit 0 set
+    # (`test_first_frame_gate_only.py`), so those 72 hits now pair with the
+    # original's; they are not the population this property is about.
+    rows = [r for r in _paired(orig[2], ours[2], lag) if not r[0][r[1] - 1] & 1]
     assert len(rows) > 50, len(rows)
     for wb, f, wa, g in rows:
         assert wb[f - 1] == wb[f] & 0xFE, (f, wb[f - 1:f + 1])

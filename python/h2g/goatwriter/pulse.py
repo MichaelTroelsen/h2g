@@ -23,6 +23,7 @@ from .tempo import (outer_gate_skip, SongSpeeds)
 from . import constants as _gw_constants
 from . import tempo as _gw_tempo
 from . import lo_phase as _lo_phase
+from . import lo_fold_phase as _lo_fold
 def _split_ticks(ticks: int) -> List[int]:
     """`ticks` as steps of at most GT_MAX_PULSE_TICKS, longest first.
 
@@ -3568,6 +3569,15 @@ def _build_pulse_phase_table_once(sid: SidFile, det: Detection,
     return (entries, starts, index), chosen
 
 
+def _lo_fold_laid(sid: SidFile, det: Detection, i: int,
+                  multiplier: int) -> bool:
+    """Record `i` is a folded-accumulate record whose phases the table lays
+    as `lo_fold_phase` segments (the option on, the engine and the clock the
+    layout can spell)."""
+    return (_lo_fold.fold_enabled()
+            and _lo_fold.lo_fold_params(sid, det, i, multiplier) is not None)
+
+
 def _union_groups(sid: SidFile, det: Detection, instr_used: int,
                   multiplier: int, phases: dict, lead: int) -> dict:
     """The sweep groups `_lay_pulse_phase_table`'s shared pass may lay as
@@ -3579,7 +3589,7 @@ def _union_groups(sid: SidFile, det: Detection, instr_used: int,
     for j in range(max(instr_used - lead, 0)):
         want = phases.get(j + 1 + lead)
         params = _phase_sweep_params(sid, det, j, multiplier) if want else None
-        if params is None:
+        if params is None or _lo_fold_laid(sid, det, j, multiplier):
             continue
         want_set = set(want) | {(params[0], +1)}
         kind = _union_kind(want_set, *params[1:])
@@ -3846,13 +3856,22 @@ def _lay_pulse_phase_pass(sid: SidFile, det: Detection, instr_used: int,
     statics = ([_pulse_program(sid, det, j, pulse and keep_sweeps, multiplier)
                 for j in range(nrec)] if reserve else [])
 
+    deferred: list = []
+    lo_hold = 0
+    for j in range(nrec):
+        if phases.get(j + 1 + lead) and _lo_fold_laid(sid, det, j, multiplier):
+            program, loop = _pulse_program(sid, det, j, pulse, multiplier)
+            lo_hold += len(program) + (loop is not None)
+
     def held_back(i: int, skip=(), laying=None) -> int:
         # `laying` is the (program, loop) record `i` is about to lay: a later
         # static with the same standalone rows will reuse it, so it is not
         # held a second time (Phantoms_of_the_Asteroid's shared table at a
         # 59-row limit degraded 5 records that fit without this).
+        # `lo_hold`: the rows the folded records' own sweeps take where
+        # their phases cannot be laid (`lo_fold_phase`), 0 without the option.
         if not reserve:
-            return 0
+            return lo_hold
         rows, pending = 0, set()
         if laying is not None and share and standalone(*laying):
             pending.add(tuple(laying[0]))
@@ -3866,11 +3885,20 @@ def _lay_pulse_phase_pass(sid: SidFile, det: Detection, instr_used: int,
                     continue
                 pending.add(tuple(program))
             rows += len(program) + (loop is not None)
-        return rows
+        return rows + lo_hold
 
     for i in range(nrec):
         num = i + 1 + lead
         want = phases.get(num)
+        if want and _lo_fold_laid(sid, det, i, multiplier):
+            # The folded accumulate's phases (`goatwriter.lo_fold_phase`) are
+            # laid LAST, in what the other records leave: their rows are
+            # thinned to the widest stride that fits, and each record's own
+            # folded sweep is held back meanwhile.
+            attempted += 1
+            deferred.append((i, num, want, len(starts)))
+            starts.append(0)
+            continue
         params = _phase_sweep_params(sid, det, i, multiplier) if want else None
         if not want or params is None:
             # Not phase-tracked (no plan, or a record that does not sweep
@@ -3997,6 +4025,42 @@ def _lay_pulse_phase_pass(sid: SidFile, det: Detection, instr_used: int,
         starts.append(phase_index[(num, width, +1)])
         entries += block
 
+    if deferred:
+        room = _gw_constants.GT_MAX_TABLELEN - len(entries)
+        built = {}
+        for i, num, want, _pos in deferred:
+            lf = _lo_fold.lo_fold_params(sid, det, i, multiplier)
+            built[i] = (num, set(want) | {(lf[0], +1)}, lf)
+        take = _lo_fold.lo_fold_allocate(built, room)
+        for i, num, want, pos in deferred:
+            if take is None:
+                # Not even one entry a record fits: its folded sweep.
+                if log:
+                    log(f"*** PULSE PHASE NEEDS MORE TABLE ROWS THAN ARE LEFT "
+                        f"FOR INSTRUMENT {num}, FALLING BACK TO ITS FOLDED SWEEP ***")
+                program, loop = _pulse_program(sid, det, i, pulse, multiplier)
+                dropped += 1
+                dropped_w += weight(i)
+                start = len(entries) + 1
+                block = program if loop is None else program + [(0xFF, start + loop)]
+                if len(entries) + len(block) > _gw_constants.GT_MAX_TABLELEN:
+                    silent += 1
+                    silent_w += weight(i)
+                    continue
+                starts[pos] = start
+                entries += block
+                continue
+            _n, ws, lf = built[i]
+            block, phase_index = _lo_fold.lo_fold_phase_block(
+                len(entries), num, ws, *lf, laid=take[i])
+            index.update(phase_index)
+            placed += 1
+            starts[pos] = phase_index[(num, lf[0], +1)]
+            entries += block
+            if log and take[i] < len({w for (w, _d) in ws}):
+                log(f"Pulse phase.............: instrument {num}: the folded "
+                    f"engine's {len({w for (w, _d) in ws})} phases laid as "
+                    f"{take[i]} entries ({len(block)} table rows)")
     if log and dropped:
         log(f"*** PULSE TABLE FULL UNDER --pulse-phase -- {dropped} "
             f"INSTRUMENT(S) LOSE THEIR PHASE ENTRIES"

@@ -4,6 +4,10 @@ Versioning: the single source of truth is `__version__` in
 `python/h2g/__init__.py`. Bump the patch on every commit with
 `python python/bump_version.py "short description"`.
 
+## 0.5.725 — 2026-12-18
+
+- Round 33: folded lo-byte pulse engine (Crazy_Comets aud .9278 -> .9336), gate-only first wave (Tarzan aud .9391 -> .9423), pulse tie shed (inert)
+
 ## 0.5.724 — 2026-12-18
 
 - Pulse low-byte vibrato carry read from the player: Hunter_Patrol aud .9485 -> .9513

@@ -7437,7 +7437,8 @@ def collect_pulse_phases(patterns: List[List[int]], tracks: List[List[int]],
                          event_rows: Optional[Dict[int, frozenset]] = None,
                          parity: frozenset = frozenset(),
                          tie_hold: int = 0, notes: bool = True,
-                         unroll_passes: bool = False):
+                         unroll_passes: bool = False,
+                         tie_skip: frozenset = frozenset()):
     """Walk every subtune in play order and plan the phase of every note.
 
     Returns (phases, writes) or None where the plan cannot be trusted:
@@ -7735,7 +7736,7 @@ def collect_pulse_phases(patterns: List[List[int]], tracks: List[List[int]],
                                 # 19 writes on Saboteur_II before this.
                                 # `tie_hold` re-aligns the table on a later
                                 # hold row instead (see the docstring).
-                                pending = tie_hold
+                                pending = 0 if instr in tie_skip else tie_hold
                                 # The rows the envelope pass takes behind
                                 # the tie are not the walk's to wait in.
                                 k = 1

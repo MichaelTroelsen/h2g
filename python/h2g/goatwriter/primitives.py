@@ -121,7 +121,7 @@ def _first_frame_entry(wave: int, written: bool = False) -> bool:
     against the original's `tri noi tri pul` on three instruments, and the
     same shift on its two-stage records.
     """
-    return not written and bool(wave & 0xF0)
+    return not written and bool(wave & 0xF0 or wave & 0x01)
 
 
 def _first_frame_lead(wave: int, multiplier: int = 1,
@@ -173,10 +173,11 @@ def _first_frame_lead(wave: int, multiplier: int = 1,
     """
     if written or not (force or _first_frame_entry(wave)):
         return [], []
-    left, right = [wave], [0x00]
+    byte = wave if wave & 0xF0 else _wave_byte(wave)
+    left, right = [byte], [0x00]
     rest = max(1, multiplier) - 1              # ...the entry above is one call
     if rest == 1:
-        left.append(wave)
+        left.append(byte)
         right.append(0x00)
     elif rest > 1:
         left.append(min(rest - 1, WAVE_MAX_DELAY))

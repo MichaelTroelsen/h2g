@@ -247,12 +247,14 @@ def test_a_file_without_the_shape_does_not_move_when_the_option_is_forced():
 
 
 @needs_corpus
-def test_a_table_the_ties_would_overflow_keeps_the_file_on_its_bytes():
+def test_a_table_the_ties_would_overflow_sheds_the_records_it_cannot_hold():
     """Knucklebusters' start subtune plans 88 resync rows, and laying their
     phases leaves one instrument without its phase entries (the table is at
-    its 255-row limit). A resync that costs a record its sweep is no gain,
-    so the plan is dropped and the file keeps the bytes it has without the
-    option."""
+    its 255-row limit). A resync that costs a record its sweep is no gain, so
+    the ties of the records that lose their entries are left unplanned
+    (`tests/test_pulse_tie_shed.py`) and the table is laid again; what ships
+    loses no record. Before that shed the whole plan was dropped and the file
+    kept the bytes it has without the option."""
     import json
     import fidelity
     name = "Knucklebusters.sid"
@@ -260,8 +262,8 @@ def test_a_table_the_ties_would_overflow_keeps_the_file_on_its_bytes():
         encoding="utf-8"))
     opts = fidelity._preset_opts(doc, name)
     logs: list = []
-    off = convert(str(CORPUS / name), log=lambda m: None, **opts)
-    on = convert(str(CORPUS / name), log=logs.append,
-                 **dict(opts, pulse_tie_hold=True))
-    assert on == off
+    convert(str(CORPUS / name), log=logs.append,
+            **dict(opts, pulse_tie_hold=True))
     assert any(m.startswith("Pulse tie hold") for m in logs), logs[-5:]
+    assert any("their ties are not planned" in m for m in logs), logs[-5:]
+    assert not any("LOSE THEIR PHASE ENTRIES" in m for m in logs), logs

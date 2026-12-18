@@ -2102,3 +2102,9 @@
 {"id":"aud-gap-kentilla","closed_by":"1b83415","reason":"landed v0.5.723: sweeping drum rise (aud .9356 -> .9367, vib trade)"}
 {"id":"aud-gap-lakers-vs-celtics","closed_by":"measured:2026-12-18","reason":"done (b): finding only, no existing lever closes the gap; ILV file, low priority"}
 {"id":"land-round-31-pins","closed_by":"decision:land-round-31-pins","reason":"user approved pin updates; landed 1b83415 277e72e 9230573"}
+{"id":"hunter-patrol-voice0-pulse-record0","closed_by":"f46f1f0","reason":"landed v0.5.724: pulse lo vibrato carry, Hunter_Patrol aud .9485 -> .9513"}
+{"id":"kentilla-held-drum-tail","closed_by":"measured:2026-12-18","reason":"done (b): no encoding of the held drum rise fits without taking rows from another voice"}
+{"id":"aud-gap-knucklebusters","closed_by":"measured:2026-12-18","reason":"done (b): finding only, no lever outside refuted/out-of-reach ones"}
+{"id":"aud-gap-food-feud","closed_by":"measured:2026-12-18","reason":"done (b): finding only, no adoptable lever"}
+{"id":"aud-gap-ace-ii","closed_by":"measured:2026-12-18","reason":"trade patch HELD at C:/t/aud-gap-ace-ii/final.patch (17 files move > max_moved_files 12; poff falls on 9); adopt only on the user's word"}
+{"id":"aud-gap-flash-gordon","closed_by":"measured:2026-12-18","reason":"partial superseded by flash-gordon-tie-row-pulse-room (its opened item); unadopted patches kept in C:/t/aud-gap-flash-gordon"}

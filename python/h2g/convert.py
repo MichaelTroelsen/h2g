@@ -24,6 +24,7 @@ from .goatwriter import (DEFAULT_FORMAT, FORMAT_GTS2, FORMATS, GT_MIN_TEMPO,
                          orderlist_tempo_clocks, orderlist_tempo_values,
                          write_funktempo,
                          outer_gate_skip, pulse_phase_sims, set_lo_phase, lo_sims,
+                         set_fold_enabled, set_fold_weights, lo_fold_sims,
                          pulse_bounds_sims, pulse_reseed_gated,
                          triangle_start,
                          build_pulse_phase_table, held_stairs, STAIR_HEAD,
@@ -638,7 +639,10 @@ def convert(sid_path: str, log: Logger = print,
     `pulse_phase` is off. Off by default and per song
     (presets.EXCLUDED_FROM_ALWAYS); byte-inert where it is off or the player
     lacks the shape. Costs pattern copies and pulse-table entries, so a file
-    whose pattern table is full keeps its sweep.
+    whose pattern table is full keeps its sweep. A pulse table too full for
+    every record's tie phases sheds the ties of the records that lose their
+    entries (`collect_pulse_phases(tie_skip=)`) and lays the rest: Flash_Gordon
+    forced, 7 -> 111 phase rows, aud .9466 -> .9505 (7e988ed, -t 180).
 
     tie_late_pitch keeps a plain wavetable program's third entry from
     writing the pitch at a 3-call row. That entry runs on the NEXT row's
@@ -983,6 +987,9 @@ def convert(sid_path: str, log: Logger = print,
     (`detect.Detection.pulse_lo_skip_field`: the carry the player adds with
     is exactly clear there), on a player with no outer gate. Needs
     `pulse_phase`. Per song and off by default (Master_of_Magic).
+    The FOLDED accumulate (`lo = (lo + rate) | $40`, `detect.pulse_lo_fold`;
+    Chimera, Crazy_Comets) is planned the same way by `goatwriter.
+    lo_fold_phase`, -S1 only.
 
     pulse_phase_passes plans every later pass of the triangle engine's loop
     instead of anchoring the first (`patterns.collect_pulse_phases`
@@ -1861,6 +1868,7 @@ def convert(sid_path: str, log: Logger = print,
     # alone, exactly as before.
     pulse_plan = None
     set_lo_phase(bool(pulse_lo_phase and pulse_phase))
+    set_fold_enabled(bool(pulse_lo_phase and pulse_phase))
     if ((pulse_phase or tie_hold_on) and pulse and group_tempos
             and (det.pulse_tri_hi >= 0 or det.pulse_bounds >= 0)):
         lead = phase_lead
@@ -1874,6 +1882,10 @@ def convert(sid_path: str, log: Logger = print,
             # The accumulate engine's records (`goatwriter.lo_phase`), walked
             # beside the triangle engine's in the same lockstep.
             sims = {**sims, **lo_sims(sid, det, lead, multiplier)}
+            if not det.pulse_tri_per_voice:
+                # The folded accumulate's records (`goatwriter.lo_fold_phase`),
+                # in place of the triangle sims they would otherwise get.
+                sims.update(lo_fold_sims(sid, det, lead, multiplier))
         # THE TWO ENGINES' CLOCKS. The bounds engine's sim runs on the
         # original's FRAME clock: our calls a row (the GT tempo), turned
         # into frames by the multiplier (Saboteur_II, -S3: $756 planned
@@ -1932,7 +1944,7 @@ def convert(sid_path: str, log: Logger = print,
                           if start is not None else None)
             tie_rows = PULSE_TIE_HOLD_ROWS if tie_hold_on and bounds_sims else 0
 
-            def walk(tie: int):
+            def walk(tie: int, skip: frozenset = frozenset()):
                 return collect_pulse_phases(
                     new_patterns, tracks, walk_tempos, sims, log,
                     free_rows=free_rows, calls_per_frame=calls_per_frame,
@@ -1940,31 +1952,60 @@ def convert(sid_path: str, log: Logger = print,
                     parity=(parity_records(sid, det, sims, multiplier, lead)
                             if start is not None else frozenset()),
                     tie_hold=tie, notes=bool(pulse_phase),
-                    unroll_passes=bool(pulse_phase and pulse_phase_passes))
+                    unroll_passes=bool(pulse_phase and pulse_phase_passes),
+                    tie_skip=skip)
 
             plan = walk(tie_rows)
-            if plan and tie_rows:
+            shed: frozenset = frozenset()
+            while plan and tie_rows:
                 # The ties' phases are extra entries in a table that is
                 # already at its limit on some files (Knucklebusters:
                 # 255 rows, one instrument losing its entries): a resync
                 # that costs a record its sweep is no gain, so the plan
                 # stands only where the table keeps every record it keeps
-                # without them -- otherwise the walk is taken again for
-                # `pulse_phase`'s notes alone, or not at all.
-                trial: list = []
-                build_pulse_phase_table(
+                # without them. A record that does lose its entries is not
+                # the table's to lose: its TIES are left unplanned (it keeps
+                # the phases its notes ask, as without `pulse_tie_hold`) and
+                # the table is laid again for the rest -- Flash_Gordon's
+                # instruments 1, 2, 5, 6 and 10 keep their ties' phases
+                # where 7, 8, 11 and 15 ask 145, 232 ... rows. Otherwise the
+                # walk is taken again for `pulse_phase`'s notes alone, or
+                # not at all.
+                trial_log: list = []
+                trial = build_pulse_phase_table(
                     sid, det, _instruments_used(det, None, lead), pulse,
-                    multiplier, plan[0], trial.append, lead,
+                    multiplier, plan[0], trial_log.append, lead,
                     prefer_short=(not isinstance(sid, PlayerView)
                                   and len(det.players) >= 2),
                     usage=pulse_usage(tracks, new_patterns, lead))
-                if any("LOSE THEIR PHASE ENTRIES" in m for m in trial):
+                if not any("LOSE THEIR PHASE ENTRIES" in m
+                           for m in trial_log):
+                    break
+                kept = ({k[0] for k in trial[2]} if trial else set())
+                lost = frozenset(n for n in plan[0] if n not in kept) - shed
+                if not lost:
+                    # The casualty is a record the plan has no phases for
+                    # (its ordinary sweep lost its movement): the rows went
+                    # to the record carrying the most phases, so its ties
+                    # are the ones left unplanned.
+                    left = [n for n in plan[0] if n not in shed]
+                    if left:
+                        lost = frozenset(
+                            {max(left, key=lambda n: (len(plan[0][n]), n))})
+                tracks[:] = [list(t) for t in snapshot]
+                if not lost:
                     log("Pulse tie hold.........: the pulse table cannot "
                         "hold the ties' phases without costing a record its "
                         "sweep; not planned")
-                    tracks[:] = [list(t) for t in snapshot]
                     tie_rows = 0
                     plan = walk(0) if pulse_phase else None
+                    break
+                shed |= lost
+                log("Pulse tie hold.........: the table cannot hold the "
+                    "ties' phases of instrument "
+                    + ", ".join(str(n) for n in sorted(lost))
+                    + "; their ties are not planned")
+                plan = walk(tie_rows, shed)
             if plan and tie_rows:
                 # The walk writes out the repeats of every orderlist it
                 # walks, written to or not (playback-neutral, but each is
@@ -1979,6 +2020,13 @@ def convert(sid_path: str, log: Logger = print,
             table = None
             if plan:
                 phases, writes = plan
+                if pulse_lo_phase:
+                    # The folded engine's rows go where the notes are.
+                    counts: dict = {}
+                    for (_ti, _pos, rows_) in writes:
+                        for (num_, ph_) in rows_.values():
+                            counts[(num_, ph_[0])] = counts.get((num_, ph_[0]), 0) + 1
+                    set_fold_weights(counts)
                 # A counter-0 note of a held staircase (`Counter0Phase`)
                 # opens its first step a tick sooner than the other parity.
                 # The table is laid for the slew first, as it always was,
@@ -2076,6 +2124,7 @@ def convert(sid_path: str, log: Logger = print,
                 tracks[:] = snapshot
     set_lo_phase(False)
 
+    set_fold_enabled(False)
     # The `prune` option's own promise, kept past the passes that break it:
     # `convert_patterns` pruned against the RAW orderlists, and every pass
     # since that repoints a position at a copy (tempo, fraction and tie

@@ -354,6 +354,13 @@ from .lo_phase import (PulseLoSim, lo_params, lo_phase_block,  # noqa: F401
                        lo_sims, _STATE, _wrap, _lo_leg_rows, enabled,
                        set_enabled)
 from .lo_phase import set_enabled as set_lo_phase  # noqa: F401
+from .lo_fold_phase import (PulseLoFoldSim, is_lo_fold_record,  # noqa: F401
+                            lo_fold_params, lo_fold_sims,
+                            lo_fold_phase_block, lo_fold_allocate,
+                            lo_fold_reps, lo_fold_error, _cluster_plan,
+                            _FOLD_STATE, _run, fold_enabled,
+                            set_fold_enabled, set_fold_weights)
+from .pulse import _lo_fold_laid  # noqa: F401
 from .rest_ring import (CHAINS_WITH_NOTE_RISE, _CARRY_OPEN_CUT, _ring_free,
                         _ring_last_row,
                         _ring_marker, _ring_occurrences,

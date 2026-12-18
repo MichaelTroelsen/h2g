@@ -1,12 +1,12 @@
 {
  "generated_from": {
-  "head": "9230573",
-  "focus": "round 32: Flash_Gordon resume, two round-31 follow-ups, ranking ranks 31/35/36 (ILV Radio_ACE and Pacific_Coast skipped: low priority)",
+  "head": "7e988ed",
+  "focus": "round 33: Flash_Gordon tie-row pulse room, ranking ranks 38-42 (Saboteur_II rank 37 done in v0.5.711)",
   "date": "2026-12-18",
   "sources": [
    "runs.jsonl (whole file)",
    "decisions.jsonl",
-   "previous plan (5ec69be, round 31)",
+   "previous plan (9230573, round 32)",
    "C:/t/aud-replay-floor-ranking-refresh/ranking.md",
    "closed.jsonl",
    "policy.json",
@@ -47,9 +47,9 @@
    "offload": null,
    "why_offload": null,
    "lane": "serial",
-   "id": "aud-gap-flash-gordon",
-   "title": "Flash_Gordon: voice-2 drum record pulse width re-seeded every row in the original (hybrid +.0025); resume from the partial",
-   "source": "runs.jsonl aud-gap-flash-gordon (partial, 5ec69be) opened item",
+   "id": "flash-gordon-tie-row-pulse-room",
+   "title": "Flash_Gordon voice 2: bit-7 tie rows of instrument 1 get no pulse phases because the pulse table is full (hybrid +.0025); find table room",
+   "source": "runs.jsonl aud-gap-flash-gordon (partial, 9230573) opened item",
    "model": "sonnet",
    "why_model": "diagnosis against a trace, default tier",
    "effort": "high",
@@ -68,9 +68,10 @@
     "r:host:C:/Users/mit/claude/c64server/SIDM2/SID/Hubbard_Rob",
     "r:build/fidelity.json",
     "r:presets.json",
-    "rw:C:/t/aud-gap-flash-gordon"
+    "rw:C:/t/flash-gordon-tie-row-pulse-room",
+    "r:C:/t/aud-gap-flash-gordon"
    ],
-   "verify": "Base = 9230573 (v0.5.723). Copy python/tools/siddump-rt/siddump.exe and build/fidelity.json into the worktree first. RESUME: C:/t/aud-gap-flash-gordon/final.patch (start_row_calls, aud .9466 -> .9477) was NOT adopted because travel and tiefr fell; do not re-offer it unless those columns hold. Target the opened item: voice-2 drum record $0AF8 (pulse byte $60, bounds $51). The original's pw is a 9-frame saw from 000 re-seeded every row while ours re-seeds once per 18 frames; the hybrid with the original's voice-2 pw lifts aud .9305 -> .9330 on the 376 s window. Find why the original's pw is 000 on those rows (bit-7 free-note rows) from the player bytes and fix it. End (a) C:/t/aud-gap-flash-gordon/final.patch (or a preset-only lever), derived from player bytes, no tuned constant: corpus byte-hash naming exactly the moved files, A/B fidelity.py -t 180 --presets <scratch copy> --sound --jobs 2 --baseline ../build/fidelity.json --ab-output C:/t/aud-gap-flash-gordon/ab.md with the target aud up and every printed column on every moved file either unchanged or named as a trade, and any new test python/tests/test_<topic>.py shown failing with the change short-circuited and passing restored; presets.json never written; or (b) C:/t/aud-gap-flash-gordon/finding.md naming voice, register family and why it is out of reach, with the hybrid numbers. --jobs 2. Known out of reach, do not re-price: the 3-row frame lattice (census_lattice.out, 39 files; aud-gap-chain-reaction), the idle-voice ring modulator (aud-gap-pygmies-revenge census.out), and a tie row switching to an instrument with a different bit-$10 pair (gplay.c skips the wave pointer on a tie; no free command cell; aud-gap-zoolook, 26 of 89 files)."
+   "verify": "Base = 7e988ed (v0.5.724). Copy python/tools/siddump-rt/siddump.exe and build/fidelity.json into the worktree first. 910 of the remaining 1155 Flash_Gordon voice-2 pw frames more than $100 off follow bit-7 tie rows of instrument 1; the hybrid with the original's voice-2 pw is +.0025 aud (.9305 -> .9330, C:/t/aud-gap-flash-gordon/v2/hscore2.py). With pulse_tie_hold forced, convert logs that the pulse table cannot hold the ties' phases without costing a record its sweep (7 of 210 free rows planned). Find table room (e.g. shared ramps for instrument 1's drum record) so those ties get their phases. Do NOT re-offer start_row_calls (travel/tiefr fall) or rest_pulse_reseed (aud .9466 -> .9461); both are in C:/t/aud-gap-flash-gordon. End (a) C:/t/flash-gordon-tie-row-pulse-room/final.patch (or a preset-only lever), derived from player bytes, no tuned constant: corpus byte-hash naming exactly the moved files, A/B fidelity.py -t 180 --presets <scratch copy> --sound --jobs 2 --baseline ../build/fidelity.json --ab-output C:/t/flash-gordon-tie-row-pulse-room/ab.md with the target aud up and every printed column on every moved file either unchanged or named as a trade, and any new test python/tests/test_<topic>.py shown failing with the change short-circuited and passing restored; presets.json never written; or (b) C:/t/flash-gordon-tie-row-pulse-room/finding.md naming voice, register family and why it is out of reach, with the hybrid numbers. --jobs 2. Tools: C:/t/aud-gap-zoolook and C:/t/aud-gap-chain-reaction (emu10.py, arms2.py, an7.py, warp3.py; per call) and C:/t/aud-gap-pygmies-revenge (per frame). Known out of reach, do not re-price: the 3-row frame lattice (census_lattice.out, 39 files; aud-gap-chain-reaction), the idle-voice ring modulator (aud-gap-pygmies-revenge census.out), and a tie row switching to an instrument with a different bit-$10 pair (gplay.c skips the wave pointer on a tie; no free command cell; aud-gap-zoolook, 26 of 89 files)."
   },
   {
    "mcp": [],
@@ -84,9 +85,9 @@
    "offload": null,
    "why_offload": null,
    "lane": "serial",
-   "id": "hunter-patrol-voice0-pulse-record0",
-   "title": "Hunter_Patrol voice 0 pulse record 0 declined by lo_params: ours opens at 938 and ramps 5 steps where the original wraps the low byte every 4 (hybrid +.0037)",
-   "source": "runs.jsonl aud-gap-hunter-patrol (done, 5ec69be) opened item; landed 1b83415",
+   "id": "aud-gap-crazy-comets",
+   "title": "Crazy_Comets: replay-floor gap +.0134 (ours .9278, floor .9411): attribute by hybrid replay and fix",
+   "source": "C:/t/aud-replay-floor-ranking-refresh/ranking.md (d61b0ad) rank 38; ours from build/fidelity.json at 7e988ed",
    "model": "sonnet",
    "why_model": "diagnosis against a trace, default tier",
    "effort": "high",
@@ -105,9 +106,9 @@
     "r:host:C:/Users/mit/claude/c64server/SIDM2/SID/Hubbard_Rob",
     "r:build/fidelity.json",
     "r:presets.json",
-    "rw:C:/t/hunter-patrol-voice0-pulse-record0"
+    "rw:C:/t/aud-gap-crazy-comets"
    ],
-   "verify": "Base = 9230573 (v0.5.723). Copy python/tools/siddump-rt/siddump.exe and build/fidelity.json into the worktree first. Record 0 (rate $40, +5 byte 4, fx $08) is declined by lo_params. Model the vibrato-carry (+1 on counter-0 frames of notes of duration >= 8) in PulseLoSim and lift the +5 == 0 restriction for this record, from the player bytes. Target: Hunter_Patrol aud above its shipped value in build/fidelity.json with pulse_phase + pulse_lo_phase on; Zoids, Master_of_Magic and Gerry_the_Germ (the other pulse_lo_phase songs) must not fall. Its pinned tests: python/tests/test_pulse_lo_grid.py and python/tests/test_entered_record_block_all_clones.py. End (a) C:/t/hunter-patrol-voice0-pulse-record0/final.patch (or a preset-only lever), derived from player bytes, no tuned constant: corpus byte-hash naming exactly the moved files, A/B fidelity.py -t 180 --presets <scratch copy> --sound --jobs 2 --baseline ../build/fidelity.json --ab-output C:/t/hunter-patrol-voice0-pulse-record0/ab.md with the target aud up and every printed column on every moved file either unchanged or named as a trade, and any new test python/tests/test_<topic>.py shown failing with the change short-circuited and passing restored; presets.json never written; or (b) C:/t/hunter-patrol-voice0-pulse-record0/finding.md naming voice, register family and why it is out of reach, with the hybrid numbers. --jobs 2. Known out of reach, do not re-price: the 3-row frame lattice (census_lattice.out, 39 files; aud-gap-chain-reaction), the idle-voice ring modulator (aud-gap-pygmies-revenge census.out), and a tie row switching to an instrument with a different bit-$10 pair (gplay.c skips the wave pointer on a tie; no free command cell; aud-gap-zoolook, 26 of 89 files)."
+   "verify": "Base = 7e988ed (v0.5.724). Copy python/tools/siddump-rt/siddump.exe and build/fidelity.json into the worktree first. Replay-floor tools: C:/t/aud-gap-chicken-song/floor.py + floorlib.py + hybrid.py (latest working copies; per-call emu10.py/arms2.py in C:/t/aud-gap-master-of-magic) (copy to C:/t/<id>/, repoint W and SCR); hybrid replays as in C:/t/aud-gap-nineteen/hybrid.py (frame-rate songs) or C:/t/aud-gap-go-go-dash (emu10.py, arms4.py, warp.py; multispeed, per call) attribute the gap to a voice and register family. Read every runs.jsonl/closed.jsonl record naming Crazy_Comets first and repeat none of their refuted approaches. End (a) C:/t/<id>/final.patch (or a preset-only lever), derived from player bytes, no tuned constant: corpus byte-hash naming exactly the moved files, A/B fidelity.py -t 180 --presets <scratch copy> --sound --jobs 2 --baseline ../build/fidelity.json --ab-output C:/t/<id>/ab.md with the target aud up and every printed column on every moved file either unchanged or named as a trade, and any new test python/tests/test_<topic>.py shown failing with the change short-circuited and passing restored; presets.json never written; or (b) C:/t/<id>/finding.md naming voice, register family and why it is out of reach, with the hybrid numbers. --jobs 2. Tools: C:/t/aud-gap-zoolook and C:/t/aud-gap-chain-reaction (emu10.py, arms2.py, an7.py, warp3.py; per call) and C:/t/aud-gap-pygmies-revenge (per frame). Known out of reach, do not re-price: the 3-row frame lattice (census_lattice.out, 39 files; aud-gap-chain-reaction), the idle-voice ring modulator (aud-gap-pygmies-revenge census.out), and a tie row switching to an instrument with a different bit-$10 pair (gplay.c skips the wave pointer on a tie; no free command cell; aud-gap-zoolook, 26 of 89 files). Prior finding aud-crazy-comets-deficit (9432838): timbre loss on voices 2/3 at offsets 0-1 from attack (ADSR delay); check whether it still holds before pricing anything else."
   },
   {
    "mcp": [],
@@ -121,9 +122,9 @@
    "offload": null,
    "why_offload": null,
    "lane": "serial",
-   "id": "kentilla-held-drum-tail",
-   "title": "Kentilla: two long held drum notes keep climbing ~8 semitones inside the release (hybrid +.0021); find an encoding that costs no wavetable rows elsewhere",
-   "source": "runs.jsonl aud-gap-kentilla (done, 5ec69be) opened item; landed 1b83415",
+   "id": "aud-gap-deep-strike",
+   "title": "Deep_Strike: replay-floor gap +.0105 (ours .9518, floor .9623): attribute by hybrid replay and fix",
+   "source": "C:/t/aud-replay-floor-ranking-refresh/ranking.md (d61b0ad) rank 39; ours from build/fidelity.json at 7e988ed",
    "model": "sonnet",
    "why_model": "diagnosis against a trace, default tier",
    "effort": "high",
@@ -142,10 +143,9 @@
     "r:host:C:/Users/mit/claude/c64server/SIDM2/SID/Hubbard_Rob",
     "r:build/fidelity.json",
     "r:presets.json",
-    "rw:C:/t/kentilla-held-drum-tail",
-    "r:C:/t/aud-gap-kentilla"
+    "rw:C:/t/aud-gap-deep-strike"
    ],
-   "verify": "Base = 9230573 (v0.5.723). Copy python/tools/siddump-rt/siddump.exe and build/fidelity.json into the worktree first. Voice 1, the held drum notes near frames 7592 and 8555. An unrolled 10-step rise LOST aud (cents fell) because its 29 extra wavetable rows on a full table displaced voice 0's phased arp: do not re-offer that. Find a cheaper encoding (a loop, a shared block, a pitch-table command) that costs no rows another voice uses. Scratch C:/t/aud-gap-kentilla (spy.py, hyb4.py, arms6.py) is readable. Its pinned test: python/tests/test_drum_sweep_rise.py. End (a) C:/t/kentilla-held-drum-tail/final.patch (or a preset-only lever), derived from player bytes, no tuned constant: corpus byte-hash naming exactly the moved files, A/B fidelity.py -t 180 --presets <scratch copy> --sound --jobs 2 --baseline ../build/fidelity.json --ab-output C:/t/kentilla-held-drum-tail/ab.md with the target aud up and every printed column on every moved file either unchanged or named as a trade, and any new test python/tests/test_<topic>.py shown failing with the change short-circuited and passing restored; presets.json never written; or (b) C:/t/kentilla-held-drum-tail/finding.md naming voice, register family and why it is out of reach, with the hybrid numbers. --jobs 2. Known out of reach, do not re-price: the 3-row frame lattice (census_lattice.out, 39 files; aud-gap-chain-reaction), the idle-voice ring modulator (aud-gap-pygmies-revenge census.out), and a tie row switching to an instrument with a different bit-$10 pair (gplay.c skips the wave pointer on a tie; no free command cell; aud-gap-zoolook, 26 of 89 files)."
+   "verify": "Base = 7e988ed (v0.5.724). Copy python/tools/siddump-rt/siddump.exe and build/fidelity.json into the worktree first. Replay-floor tools: C:/t/aud-gap-chicken-song/floor.py + floorlib.py + hybrid.py (latest working copies; per-call emu10.py/arms2.py in C:/t/aud-gap-master-of-magic) (copy to C:/t/<id>/, repoint W and SCR); hybrid replays as in C:/t/aud-gap-nineteen/hybrid.py (frame-rate songs) or C:/t/aud-gap-go-go-dash (emu10.py, arms4.py, warp.py; multispeed, per call) attribute the gap to a voice and register family. Read every runs.jsonl/closed.jsonl record naming Deep_Strike first and repeat none of their refuted approaches. End (a) C:/t/<id>/final.patch (or a preset-only lever), derived from player bytes, no tuned constant: corpus byte-hash naming exactly the moved files, A/B fidelity.py -t 180 --presets <scratch copy> --sound --jobs 2 --baseline ../build/fidelity.json --ab-output C:/t/<id>/ab.md with the target aud up and every printed column on every moved file either unchanged or named as a trade, and any new test python/tests/test_<topic>.py shown failing with the change short-circuited and passing restored; presets.json never written; or (b) C:/t/<id>/finding.md naming voice, register family and why it is out of reach, with the hybrid numbers. --jobs 2. Tools: C:/t/aud-gap-zoolook and C:/t/aud-gap-chain-reaction (emu10.py, arms2.py, an7.py, warp3.py; per call) and C:/t/aud-gap-pygmies-revenge (per frame). Known out of reach, do not re-price: the 3-row frame lattice (census_lattice.out, 39 files; aud-gap-chain-reaction), the idle-voice ring modulator (aud-gap-pygmies-revenge census.out), and a tie row switching to an instrument with a different bit-$10 pair (gplay.c skips the wave pointer on a tie; no free command cell; aud-gap-zoolook, 26 of 89 files). vibrato_phase is adopted (v0.5.688); deep-strike-aud-dip-0 names voice 3's every-frame triangle/noise alternation on a rotating -S3 call slot."
   },
   {
    "mcp": [],
@@ -159,9 +159,9 @@
    "offload": null,
    "why_offload": null,
    "lane": "serial",
-   "id": "aud-gap-knucklebusters",
-   "title": "Knucklebusters: replay-floor gap +.0146 (ours .9475, floor .9622): attribute by hybrid replay and fix",
-   "source": "C:/t/aud-replay-floor-ranking-refresh/ranking.md (d61b0ad) rank 31; ours from build/fidelity.json at 9230573",
+   "id": "aud-gap-tarzan",
+   "title": "Tarzan: replay-floor gap +.0127 (ours .9391, floor .9518): attribute by hybrid replay and fix",
+   "source": "C:/t/aud-replay-floor-ranking-refresh/ranking.md (d61b0ad) rank 40; ours from build/fidelity.json at 7e988ed",
    "model": "sonnet",
    "why_model": "diagnosis against a trace, default tier",
    "effort": "high",
@@ -180,9 +180,9 @@
     "r:host:C:/Users/mit/claude/c64server/SIDM2/SID/Hubbard_Rob",
     "r:build/fidelity.json",
     "r:presets.json",
-    "rw:C:/t/aud-gap-knucklebusters"
+    "rw:C:/t/aud-gap-tarzan"
    ],
-   "verify": "Base = 9230573 (v0.5.723). Copy python/tools/siddump-rt/siddump.exe and build/fidelity.json into the worktree first. Replay-floor tools: C:/t/aud-gap-chicken-song/floor.py + floorlib.py + hybrid.py (latest working copies; per-call emu10.py/arms2.py in C:/t/aud-gap-master-of-magic) (copy to C:/t/<id>/, repoint W and SCR); hybrid replays as in C:/t/aud-gap-nineteen/hybrid.py (frame-rate songs) or C:/t/aud-gap-go-go-dash (emu10.py, arms4.py, warp.py; multispeed, per call) attribute the gap to a voice and register family. Read every runs.jsonl/closed.jsonl record naming Knucklebusters first and repeat none of their refuted approaches. End (a) C:/t/<id>/final.patch (or a preset-only lever), derived from player bytes, no tuned constant: corpus byte-hash naming exactly the moved files, A/B fidelity.py -t 180 --presets <scratch copy> --sound --jobs 2 --baseline ../build/fidelity.json --ab-output C:/t/<id>/ab.md with the target aud up and every printed column on every moved file either unchanged or named as a trade, and any new test python/tests/test_<topic>.py shown failing with the change short-circuited and passing restored; presets.json never written; or (b) C:/t/<id>/finding.md naming voice, register family and why it is out of reach, with the hybrid numbers. --jobs 2. Tools: C:/t/aud-gap-zoolook and C:/t/aud-gap-chain-reaction (emu10.py, arms2.py, an7.py, warp3.py; per call) and C:/t/aud-gap-pygmies-revenge (per frame). Known out of reach, do not re-price: the 3-row frame lattice (census_lattice.out, 39 files; aud-gap-chain-reaction), the idle-voice ring modulator (aud-gap-pygmies-revenge census.out), and a tie row switching to an instrument with a different bit-$10 pair (gplay.c skips the wave pointer on a tie; no free command cell; aud-gap-zoolook, 26 of 89 files). Knucklebusters has a long record history (filter step phase, classic depth, drum clock, restrike); read every record naming it before choosing a lever."
+   "verify": "Base = 7e988ed (v0.5.724). Copy python/tools/siddump-rt/siddump.exe and build/fidelity.json into the worktree first. Replay-floor tools: C:/t/aud-gap-chicken-song/floor.py + floorlib.py + hybrid.py (latest working copies; per-call emu10.py/arms2.py in C:/t/aud-gap-master-of-magic) (copy to C:/t/<id>/, repoint W and SCR); hybrid replays as in C:/t/aud-gap-nineteen/hybrid.py (frame-rate songs) or C:/t/aud-gap-go-go-dash (emu10.py, arms4.py, warp.py; multispeed, per call) attribute the gap to a voice and register family. Read every runs.jsonl/closed.jsonl record naming Tarzan first and repeat none of their refuted approaches. End (a) C:/t/<id>/final.patch (or a preset-only lever), derived from player bytes, no tuned constant: corpus byte-hash naming exactly the moved files, A/B fidelity.py -t 180 --presets <scratch copy> --sound --jobs 2 --baseline ../build/fidelity.json --ab-output C:/t/<id>/ab.md with the target aud up and every printed column on every moved file either unchanged or named as a trade, and any new test python/tests/test_<topic>.py shown failing with the change short-circuited and passing restored; presets.json never written; or (b) C:/t/<id>/finding.md naming voice, register family and why it is out of reach, with the hybrid numbers. --jobs 2. Tools: C:/t/aud-gap-zoolook and C:/t/aud-gap-chain-reaction (emu10.py, arms2.py, an7.py, warp3.py; per call) and C:/t/aud-gap-pygmies-revenge (per frame). Known out of reach, do not re-price: the 3-row frame lattice (census_lattice.out, 39 files; aud-gap-chain-reaction), the idle-voice ring modulator (aud-gap-pygmies-revenge census.out), and a tie row switching to an instrument with a different bit-$10 pair (gplay.c skips the wave pointer on a tie; no free command cell; aud-gap-zoolook, 26 of 89 files). RSID, unread clock -> VBI; drum_fall and its short head are adopted. tarzan-aud-dip-69 names voice 1's filter and pulse restarting on tie events."
   },
   {
    "mcp": [],
@@ -196,9 +196,9 @@
    "offload": null,
    "why_offload": null,
    "lane": "serial",
-   "id": "aud-gap-food-feud",
-   "title": "Food_Feud: replay-floor gap +.0136 (ours .9513, floor .9649): attribute by hybrid replay and fix",
-   "source": "C:/t/aud-replay-floor-ranking-refresh/ranking.md (d61b0ad) rank 35; ours from build/fidelity.json at 9230573",
+   "id": "aud-gap-bangkok-knights",
+   "title": "Bangkok_Knights: replay-floor gap +.0125 (ours .9474, floor .9599): attribute by hybrid replay and fix",
+   "source": "C:/t/aud-replay-floor-ranking-refresh/ranking.md (d61b0ad) rank 41; ours from build/fidelity.json at 7e988ed",
    "model": "sonnet",
    "why_model": "diagnosis against a trace, default tier",
    "effort": "high",
@@ -217,9 +217,9 @@
     "r:host:C:/Users/mit/claude/c64server/SIDM2/SID/Hubbard_Rob",
     "r:build/fidelity.json",
     "r:presets.json",
-    "rw:C:/t/aud-gap-food-feud"
+    "rw:C:/t/aud-gap-bangkok-knights"
    ],
-   "verify": "Base = 9230573 (v0.5.723). Copy python/tools/siddump-rt/siddump.exe and build/fidelity.json into the worktree first. Replay-floor tools: C:/t/aud-gap-chicken-song/floor.py + floorlib.py + hybrid.py (latest working copies; per-call emu10.py/arms2.py in C:/t/aud-gap-master-of-magic) (copy to C:/t/<id>/, repoint W and SCR); hybrid replays as in C:/t/aud-gap-nineteen/hybrid.py (frame-rate songs) or C:/t/aud-gap-go-go-dash (emu10.py, arms4.py, warp.py; multispeed, per call) attribute the gap to a voice and register family. Read every runs.jsonl/closed.jsonl record naming Food_Feud first and repeat none of their refuted approaches. End (a) C:/t/<id>/final.patch (or a preset-only lever), derived from player bytes, no tuned constant: corpus byte-hash naming exactly the moved files, A/B fidelity.py -t 180 --presets <scratch copy> --sound --jobs 2 --baseline ../build/fidelity.json --ab-output C:/t/<id>/ab.md with the target aud up and every printed column on every moved file either unchanged or named as a trade, and any new test python/tests/test_<topic>.py shown failing with the change short-circuited and passing restored; presets.json never written; or (b) C:/t/<id>/finding.md naming voice, register family and why it is out of reach, with the hybrid numbers. --jobs 2. Tools: C:/t/aud-gap-zoolook and C:/t/aud-gap-chain-reaction (emu10.py, arms2.py, an7.py, warp3.py; per call) and C:/t/aud-gap-pygmies-revenge (per frame). Known out of reach, do not re-price: the 3-row frame lattice (census_lattice.out, 39 files; aud-gap-chain-reaction), the idle-voice ring modulator (aud-gap-pygmies-revenge census.out), and a tie row switching to an instrument with a different bit-$10 pair (gplay.c skips the wave pointer on a tie; no free command cell; aud-gap-zoolook, 26 of 89 files). Window is 247 s."
+   "verify": "Base = 7e988ed (v0.5.724). Copy python/tools/siddump-rt/siddump.exe and build/fidelity.json into the worktree first. Replay-floor tools: C:/t/aud-gap-chicken-song/floor.py + floorlib.py + hybrid.py (latest working copies; per-call emu10.py/arms2.py in C:/t/aud-gap-master-of-magic) (copy to C:/t/<id>/, repoint W and SCR); hybrid replays as in C:/t/aud-gap-nineteen/hybrid.py (frame-rate songs) or C:/t/aud-gap-go-go-dash (emu10.py, arms4.py, warp.py; multispeed, per call) attribute the gap to a voice and register family. Read every runs.jsonl/closed.jsonl record naming Bangkok_Knights first and repeat none of their refuted approaches. End (a) C:/t/<id>/final.patch (or a preset-only lever), derived from player bytes, no tuned constant: corpus byte-hash naming exactly the moved files, A/B fidelity.py -t 180 --presets <scratch copy> --sound --jobs 2 --baseline ../build/fidelity.json --ab-output C:/t/<id>/ab.md with the target aud up and every printed column on every moved file either unchanged or named as a trade, and any new test python/tests/test_<topic>.py shown failing with the change short-circuited and passing restored; presets.json never written; or (b) C:/t/<id>/finding.md naming voice, register family and why it is out of reach, with the hybrid numbers. --jobs 2. Tools: C:/t/aud-gap-zoolook and C:/t/aud-gap-chain-reaction (emu10.py, arms2.py, an7.py, warp3.py; per call) and C:/t/aud-gap-pygmies-revenge (per frame). Known out of reach, do not re-price: the 3-row frame lattice (census_lattice.out, 39 files; aud-gap-chain-reaction), the idle-voice ring modulator (aud-gap-pygmies-revenge census.out), and a tie row switching to an instrument with a different bit-$10 pair (gplay.c skips the wave pointer on a tie; no free command cell; aud-gap-zoolook, 26 of 89 files). Long record history (regrid_prepay, gate_off_firstwave, pitch_seq, tie_late_pitch, vibrato_phase adopted); read every record naming it before choosing a lever."
   },
   {
    "mcp": [],
@@ -233,9 +233,9 @@
    "offload": null,
    "why_offload": null,
    "lane": "serial",
-   "id": "aud-gap-ace-ii",
-   "title": "ACE_II: replay-floor gap +.0136 (ours .9548, floor .9683): attribute by hybrid replay and fix",
-   "source": "C:/t/aud-replay-floor-ranking-refresh/ranking.md (d61b0ad) rank 36; ours from build/fidelity.json at 9230573",
+   "id": "aud-gap-sanxion",
+   "title": "Sanxion: replay-floor gap +.0118 (ours .9460, floor .9578): attribute by hybrid replay and fix",
+   "source": "C:/t/aud-replay-floor-ranking-refresh/ranking.md (d61b0ad) rank 42; ours from build/fidelity.json at 7e988ed",
    "model": "sonnet",
    "why_model": "diagnosis against a trace, default tier",
    "effort": "high",
@@ -254,12 +254,12 @@
     "r:host:C:/Users/mit/claude/c64server/SIDM2/SID/Hubbard_Rob",
     "r:build/fidelity.json",
     "r:presets.json",
-    "rw:C:/t/aud-gap-ace-ii"
+    "rw:C:/t/aud-gap-sanxion"
    ],
-   "verify": "Base = 9230573 (v0.5.723). Copy python/tools/siddump-rt/siddump.exe and build/fidelity.json into the worktree first. Replay-floor tools: C:/t/aud-gap-chicken-song/floor.py + floorlib.py + hybrid.py (latest working copies; per-call emu10.py/arms2.py in C:/t/aud-gap-master-of-magic) (copy to C:/t/<id>/, repoint W and SCR); hybrid replays as in C:/t/aud-gap-nineteen/hybrid.py (frame-rate songs) or C:/t/aud-gap-go-go-dash (emu10.py, arms4.py, warp.py; multispeed, per call) attribute the gap to a voice and register family. Read every runs.jsonl/closed.jsonl record naming ACE_II first and repeat none of their refuted approaches. End (a) C:/t/<id>/final.patch (or a preset-only lever), derived from player bytes, no tuned constant: corpus byte-hash naming exactly the moved files, A/B fidelity.py -t 180 --presets <scratch copy> --sound --jobs 2 --baseline ../build/fidelity.json --ab-output C:/t/<id>/ab.md with the target aud up and every printed column on every moved file either unchanged or named as a trade, and any new test python/tests/test_<topic>.py shown failing with the change short-circuited and passing restored; presets.json never written; or (b) C:/t/<id>/finding.md naming voice, register family and why it is out of reach, with the hybrid numbers. --jobs 2. Tools: C:/t/aud-gap-zoolook and C:/t/aud-gap-chain-reaction (emu10.py, arms2.py, an7.py, warp3.py; per call) and C:/t/aud-gap-pygmies-revenge (per frame). Known out of reach, do not re-price: the 3-row frame lattice (census_lattice.out, 39 files; aud-gap-chain-reaction), the idle-voice ring modulator (aud-gap-pygmies-revenge census.out), and a tie row switching to an instrument with a different bit-$10 pair (gplay.c skips the wave pointer on a tie; no free command cell; aud-gap-zoolook, 26 of 89 files)."
+   "verify": "Base = 7e988ed (v0.5.724). Copy python/tools/siddump-rt/siddump.exe and build/fidelity.json into the worktree first. Replay-floor tools: C:/t/aud-gap-chicken-song/floor.py + floorlib.py + hybrid.py (latest working copies; per-call emu10.py/arms2.py in C:/t/aud-gap-master-of-magic) (copy to C:/t/<id>/, repoint W and SCR); hybrid replays as in C:/t/aud-gap-nineteen/hybrid.py (frame-rate songs) or C:/t/aud-gap-go-go-dash (emu10.py, arms4.py, warp.py; multispeed, per call) attribute the gap to a voice and register family. Read every runs.jsonl/closed.jsonl record naming Sanxion first and repeat none of their refuted approaches. End (a) C:/t/<id>/final.patch (or a preset-only lever), derived from player bytes, no tuned constant: corpus byte-hash naming exactly the moved files, A/B fidelity.py -t 180 --presets <scratch copy> --sound --jobs 2 --baseline ../build/fidelity.json --ab-output C:/t/<id>/ab.md with the target aud up and every printed column on every moved file either unchanged or named as a trade, and any new test python/tests/test_<topic>.py shown failing with the change short-circuited and passing restored; presets.json never written; or (b) C:/t/<id>/finding.md naming voice, register family and why it is out of reach, with the hybrid numbers. --jobs 2. Tools: C:/t/aud-gap-zoolook and C:/t/aud-gap-chain-reaction (emu10.py, arms2.py, an7.py, warp3.py; per call) and C:/t/aud-gap-pygmies-revenge (per frame). Known out of reach, do not re-price: the 3-row frame lattice (census_lattice.out, 39 files; aud-gap-chain-reaction), the idle-voice ring modulator (aud-gap-pygmies-revenge census.out), and a tie row switching to an instrument with a different bit-$10 pair (gplay.c skips the wave pointer on a tie; no free command cell; aud-gap-zoolook, 26 of 89 files). Window is 338 s. master_fade, regrid, classic_rest_restart and filter_strike_lag are adopted; the partials sanxion-past-table-drum-keeps-its-noise-frame and classic-filter-sanxion-sweep-is-five-steps are worth reading."
   }
  ],
  "closed_archive": "closed.jsonl",
- "closed_count": 2104,
+ "closed_count": 2110,
  "closed": []
 }
