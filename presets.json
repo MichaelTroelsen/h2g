@@ -2447,7 +2447,8 @@
       "hard_restart_frames": 3,
       "phase_split_over_passes": true,
       "prev_class_firstwave": true,
-      "pulse_tie_hold": true
+      "pulse_tie_hold": true,
+      "filter_priority": true
     },
     "Lion_Heart.sid": {
       "max_rows": 94,

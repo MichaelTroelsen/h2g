@@ -4,6 +4,10 @@ Versioning: the single source of truth is `__version__` in
 `python/h2g/__init__.py`. Bump the patch on every commit with
 `python python/bump_version.py "short description"`.
 
+## 0.5.726 — 2026-12-18
+
+- Round 34: filter voice priority (Lightforce aud .9538 -> .9565, cfrm 79 -> 87%)
+
 ## 0.5.725 — 2026-12-18
 
 - Round 33: folded lo-byte pulse engine (Crazy_Comets aud .9278 -> .9336), gate-only first wave (Tarzan aud .9391 -> .9423), pulse tie shed (inert)

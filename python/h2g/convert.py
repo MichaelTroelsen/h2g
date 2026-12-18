@@ -429,7 +429,8 @@ def convert(sid_path: str, log: Logger = print,
             drum_alt_sweep: bool = False,
             pulse_phase_passes: bool = False,
             pulse_lo_phase: bool = False,
-            filter_strike_lag: bool = False) -> bytes:
+            filter_strike_lag: bool = False,
+            filter_priority: bool = False) -> bytes:
     """Convert a .sid to .sng bytes.
 
     max_rows is the pattern-slicing length. It defaults to 94 (what the
@@ -972,6 +973,12 @@ def convert(sid_path: str, log: Logger = print,
     the full ping-pong sweep rather than the one-row first leg a `$87` file
     otherwise gets. Per song and off by default.
 
+    filter_priority gives a higher voice's filtered note row a filter-less
+    clone of its instrument where a lower voice's live record is filtered too
+    (`goatwriter.filter_priority`): the classic filter block runs once a
+    voice in a descending loop, so voice 0's `$D416` write is the one that
+    stays. Per song and off by default; adopted on Lightforce.
+
     filter_strike_lag writes a classic filter record's resonance/routing byte
     ($D417) a frame after the strike instead of on it
     (`goatwriter.filters._strike_lag_head`): the player's store sits in the
@@ -1197,6 +1204,7 @@ def convert(sid_path: str, log: Logger = print,
     det.wobble_copy_depth = wobble_copy_depth
     det.phase_split_over_passes = phase_split_over_passes
     det.filter_strike_lag = filter_strike_lag
+    det.filter_priority = filter_priority
     det.drum_alt_fall = drum_alt_fall
     det.drum_alt_sweep = drum_alt_sweep
     if not voice_arp:

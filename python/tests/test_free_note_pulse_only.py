@@ -246,8 +246,13 @@ def test_the_drum_fixed_pitch_prologue_is_an_attack():
 def lightforce():
     if not CORPUS.is_dir():
         pytest.skip("corpus absent")
-    old, _ = _convert("Lightforce.sid", pulse_only=False)
-    new, lines = _convert("Lightforce.sid")
+    # `filter_priority` appends its own filter-less clones after the free-note
+    # variant, so with it on the variant is no longer the last instrument.
+    from h2g.goatwriter import filter_priority as fp
+    with pytest.MonkeyPatch.context() as mp:
+        mp.setattr(fp, "ENABLED", False)
+        old, _ = _convert("Lightforce.sid", pulse_only=False)
+        new, lines = _convert("Lightforce.sid")
     return old, new, lines
 
 

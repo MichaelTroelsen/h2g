@@ -2108,3 +2108,9 @@
 {"id":"aud-gap-food-feud","closed_by":"measured:2026-12-18","reason":"done (b): finding only, no adoptable lever"}
 {"id":"aud-gap-ace-ii","closed_by":"measured:2026-12-18","reason":"trade patch HELD at C:/t/aud-gap-ace-ii/final.patch (17 files move > max_moved_files 12; poff falls on 9); adopt only on the user's word"}
 {"id":"aud-gap-flash-gordon","closed_by":"measured:2026-12-18","reason":"partial superseded by flash-gordon-tie-row-pulse-room (its opened item); unadopted patches kept in C:/t/aud-gap-flash-gordon"}
+{"id":"aud-gap-crazy-comets","closed_by":"583e739","reason":"landed v0.5.725: folded lo-byte pulse engine, Crazy_Comets aud .9278 -> .9336"}
+{"id":"aud-gap-tarzan","closed_by":"583e739","reason":"landed v0.5.725: gate-only first wave, Tarzan aud .9391 -> .9423"}
+{"id":"flash-gordon-tie-row-pulse-room","closed_by":"583e739","reason":"tie shed landed inert in v0.5.725; Flash_Gordon pulse_tie_hold preset HELD (+.0039 aud, moves four pinned FG pattern tests); adopt only on the user's word"}
+{"id":"aud-gap-bangkok-knights","closed_by":"measured:2026-12-18","reason":"trade patch HELD at C:/t/aud-gap-bangkok-knights/final.patch (vib 1.00 -> .79, cfrm 96 -> 71%); follow-up bangkok-knights-voice12-frequency opened"}
+{"id":"aud-gap-deep-strike","closed_by":"measured:2026-12-18","reason":"done (b): 3-row lattice plus capped content pieces, no lever"}
+{"id":"aud-gap-sanxion","closed_by":"measured:2026-12-18","reason":"done (b): classic vibrato at m < 3 refused by phase_classic_vibrato, no lever"}

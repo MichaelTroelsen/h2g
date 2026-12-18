@@ -308,6 +308,12 @@ def main(argv=None) -> int:
              "the effects section a fetch frame skips). Saboteur_II: all 400 "
              "routing edges. Per song. Off by default")
     parser.add_argument(
+        "--filter-priority", action="store_true",
+        help="classic filter: a higher voice's filtered note under a lower "
+             "voice's live filtered record gets a filter-less clone of its "
+             "instrument (the player's voice loop descends, so voice 0's "
+             "cutoff write stays). Lightforce. Per song. Off by default")
+    parser.add_argument(
         "--pulse-phase-passes", action="store_true",
         help="--pulse-phase for every pass of the loop, not the first alone: "
              "the orderlist is written out as many laps as the sweep's "
@@ -1075,6 +1081,7 @@ def main(argv=None) -> int:
                           ("--pulse-phase-passes", "pulse_phase_passes"),
                           ("--pulse-lo-phase", "pulse_lo_phase"),
                           ("--filter-strike-lag", "filter_strike_lag"),
+                          ("--filter-priority", "filter_priority"),
                           ("--rest-park-twin", "rest_park_twin"),
                           ("--fold-transpose", "fold_transpose"),
                           ("--initial-instrument", "initial_instrument"),
@@ -1229,6 +1236,7 @@ def main(argv=None) -> int:
                       pulse_phase_passes=args.pulse_phase_passes,
                       pulse_lo_phase=args.pulse_lo_phase,
                       filter_strike_lag=args.filter_strike_lag,
+                      filter_priority=args.filter_priority,
                       rest_park_twin=args.rest_park_twin,
                       skip_gate=args.skip_gate,
                       real_firstwave_instruments=real_firstwave_instruments,

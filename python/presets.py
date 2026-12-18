@@ -532,6 +532,11 @@ EXCLUDED_FROM_ALWAYS = {
     # byte written a frame after the strike, where the player's own store runs
     # (`goatwriter.filters._strike_lag_head`). Proposed for Saboteur_II.
     "filter_strike_lag",
+    # Per song and never a default: a higher voice's filtered strike under a
+    # lower voice's live filtered record names a filter-less clone
+    # (`goatwriter.filter_priority`). Reaches Lightforce; on the eight files it
+    # reaches, the others trade (Food_Feud cfrm, Thundercats cut).
+    "filter_priority",
     # Per song and never a default: a `--rest-wave-silence` rest on one
     # instrument with a looping wavetable program points at a silent stepping
     # twin of the loop (`goatwriter.rest_park.twin_loops`), keeping the pitch

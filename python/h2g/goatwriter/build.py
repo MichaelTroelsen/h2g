@@ -59,6 +59,7 @@ from . import sfx_tick_voice as _gw_sfx_tick_voice
 from . import rest_ring as _gw_rest_ring
 from . import filters as _gw_filters
 from . import classic_filter_stop as _gw_classic_filter_stop
+from . import filter_priority as _gw_filter_priority
 from . import fetch_restart as _gw_fetch_restart
 from . import skydive as _gw_skydive
 from . import note_rise as _gw_note_rise
@@ -2429,6 +2430,33 @@ def _build_sng(sid: SidFile, det: Detection, tracks: List[List[int]],
                                           ilv_hold).items()
                          if rec in filter_ptrs}))
         stair_aliases.extend(resume_clones)
+    # A filtered note on a higher voice does not replace the program of a
+    # lower voice that is still sweeping: the player's voice loop descends, so
+    # the lower voice's write to `$D416` is the one that stays
+    # (`filter_priority`). Such a note names a filter-less clone of its
+    # instrument. After every pass that appends or renames an instrument,
+    # before the passes that read the finished filter pointers.
+    if (_gw_filter_priority.ENABLED and getattr(det, "filter_priority", False)
+            and filters and filter_ptrs
+            and filter_entries and det.filter is not None
+            and not det.filter.free_running and not det.filter.clamp
+            and ilv_routing is None
+            and _gw_filter_priority.voice_loop_descends(sid)):
+        ptr_of = {g: out[instr_at + 1 + (g - 1) * 25 + 4]
+                  for g in range(1, written_instr + 1)}
+        prio_sites, prio_stats = _gw_filter_priority.priority_sites(
+            tracks, patterns, ptr_of)
+        if log and prio_stats["dominated"]:
+            log("Filter voice priority...: "
+                + ", ".join(f"{n} {k}" for k, n in prio_stats.items()))
+        if prio_sites:
+            patterns, tracks, written_instr, prio_clones = (
+                _gw_filter_priority.apply_priority(
+                    tracks, patterns, prio_sites, out, instr_at,
+                    written_instr, log))
+            stair_aliases.extend(prio_clones)
+            for at, track in zip(track_at, tracks):
+                out[at:at + len(track)] = bytes(track)
     # The bit-$80 drum's hit on a rest of its record (`sfx_rest_click`): the
     # player fires it unmasked one frame into the rest, a gate edge our KEYOFF
     # masks. After every pass that names an instrument (the clone is made from

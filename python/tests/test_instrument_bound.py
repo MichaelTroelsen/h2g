@@ -293,6 +293,10 @@ def test_the_bound_lands_on_the_last_instrument_played_in_several_files(monkeypa
     import h2g.convert as _convert_mod
     monkeypatch.setattr(_convert_mod, "split_funk_gatetimers",
                         lambda blob, *a, **k: blob)
+    # ... and `filter_priority`'s filter-less clones, which a dominated filtered
+    # strike names in place of the record.
+    from h2g.goatwriter import filter_priority as _fp
+    monkeypatch.setattr(_fp, "ENABLED", False)
     exact, checked = 0, 0
     for path in sorted(CORPUS.glob("*.sid")):
         sid = load_sid(str(path))

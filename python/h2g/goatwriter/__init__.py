@@ -260,6 +260,9 @@ from .exact_step import (DRIFT_FLOOR, EXACT_FRAME_STEP,  # noqa: F401
                          fractional, phase_free, wanted)
 from .fetch_restart import (SLOPE_TOLERANCE, TIES, classic_fetch_restarts,  # noqa: F401
                             slope_true, untrue_slope_pointers)
+from .filter_priority import (apply_priority, priority_sites,  # noqa: F401
+                              voice_loop_descends, _PRIORITY_RECORD_BYTES,
+                              _PRIORITY_FILTER_PTR)
 from .note_passes import (_attack_hold_pass, _attack_hold_records,
                           _cut_durations, _cut_note_pass,
                           _duration_gate_pass,
