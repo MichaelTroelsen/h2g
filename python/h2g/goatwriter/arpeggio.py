@@ -722,7 +722,8 @@ _INIT_BRANCH_ON = {0x10: ("N", False), 0x30: ("N", True), 0x90: ("C", False),
               0xB0: ("C", True), 0xD0: ("Z", False), 0xF0: ("Z", True)}
 
 
-def _init_cells(sid: SidFile, subtune: int) -> Optional[tuple]:
+def _init_cells(sid: SidFile, subtune: int,
+                stack_ops: bool = False) -> Optional[tuple]:
     """(writes, read) of the PSID init run on `subtune`, or None.
 
     A 6502 interpreter for the instructions an init uses to set a player's
@@ -739,6 +740,10 @@ def _init_cells(sid: SidFile, subtune: int) -> Optional[tuple]:
     `writes` is {address: value} of every store; `read(address)` is a
     byte as the player finds it after the init -- a write, else the image.
     The call is A = `subtune`, X = Y = 0, as the PSID header specifies.
+
+    `stack_ops` adds `PHA` and `PLA` (an init that saves the subtune number
+    across a sub-call: Delta_Mix-E-Load_loader `$CCDD`). Off, they return None
+    as they always did, so no caller that does not ask can move.
     """
     data = sid.data
     mem: dict = {}
@@ -835,6 +840,10 @@ def _init_cells(sid: SidFile, subtune: int) -> Optional[tuple]:
                 reg["Y"] = setnz(reg["A"])
             elif op == 0x98:
                 reg["A"] = setnz(reg["Y"])
+            elif stack_ops and op == 0x48:
+                stack.append(reg["A"])
+            elif stack_ops and op == 0x68 and stack:
+                reg["A"] = setnz(stack.pop())
             elif op in (0xE8, 0xCA):
                 reg["X"] = setnz(reg["X"] + (1 if op == 0xE8 else -1))
             elif op in (0xC8, 0x88):

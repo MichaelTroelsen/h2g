@@ -2138,3 +2138,6 @@
 {"id":"battle-of-britain-carried-slide-rate","closed_by":"measured:2026-12-20","reason":"done; held trade (tie/oscillation fall, bend ratio away), patch C:/t/battle-of-britain-carried-slide-rate/final.patch"}
 {"id":"aud-gap-rasputin","closed_by":"measured:2026-12-20","reason":"done; finding only (pulse accumulators never reseeded)"}
 {"id":"aud-gap-monty-on-the-run","closed_by":"measured:2026-12-20","reason":"done; finding, follow-up monty-chimera-lockstep-doubled-pulse"}
+{"id":"nemesis-vibrato-phase-key-adoption","closed_by":"bd34c2d","reason":"landed v0.5.728, pushed dc9349d"}
+{"id":"monty-chimera-lockstep-doubled-pulse","closed_by":"measured:2026-12-20","reason":"finding: needs ~26-30 pulse rows, Monty has 3 spare; freeing rows costs more than the +.0037 ceiling"}
+{"id":"aud-gap-las-vegas-video-poker","closed_by":"measured:2026-12-20","reason":"finding: +.0018 gap inside the noise"}

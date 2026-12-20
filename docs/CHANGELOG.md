@@ -4,6 +4,10 @@ Versioning: the single source of truth is `__version__` in
 `python/h2g/__init__.py`. Bump the patch on every commit with
 `python python/bump_version.py "short description"`.
 
+## 0.5.729 — 2026-12-20
+
+- Round 39: vibrato_phase reads Delta_Mix's short lap (aud .9348 -> .9385)
+
 ## 0.5.728 — 2026-12-20
 
 - Round 38: vibrato_phase reads each note's own first row (Nemesis_the_Warlock aud .9615 -> .9653)

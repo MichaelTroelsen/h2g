@@ -1026,7 +1026,8 @@
         62
       ],
       "hard_restart_frames": 4,
-      "initial_instrument": true
+      "initial_instrument": true,
+      "vibrato_phase": true
     },
     "Devils_Galop.sid": {
       "max_rows": 128,

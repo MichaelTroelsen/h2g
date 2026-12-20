@@ -130,6 +130,44 @@ all three call phases: it and the row both belong to the call every group
 shares, and only one of them can have it
 (tests/test_vibrato_phase_early_event_call.py).
 
+**A lap shorter than the window** (`unroll_laps`, `INIT_CALLS_PLAYER`,
+`EARLY_TIED_VERIFIED`). Delta_Mix-E-Load_loader (`-S10`, duration gate 1) is a
+64-row loop of 211 frames: two vibrating notes a lap, each held 32 rows and tied
+for 32 more, and the counter state a lap starts on repeats only every 20 laps
+(a full 6502 run of the original over 96 laps, `-S10` clock of outer 10, inner
+3 frames a row), so the pass that walks the FIRST lap named two notes of 86 in
+the window and, both being tied, none. Three changes, each read off the player:
+the PSID init `JSR`s the player's entry (`$CCEE JSR $C012`), so one ordinary
+update has stepped the row clock and the counters of the voices on a vibrato
+record before the first play call (`_init_entry_call`, `_precall`,
+`precall_state`: cells (9, 0, 3, 10) and counters (1, 2, 0) where the image
+holds (10, 1) and (2, 3, 0)); the orderlists are laid out lap by lap until the
+lap-start state (the clock's gates and each voice's counter and direction)
+repeats, `pre + period` laps with the restart on lap `pre` (`unroll_laps`:
+20 laps here, so the whole tune and not only the first 180 s is in phase),
+and a note whose next fetch is a tie is phased where the file is in
+`EARLY_TIED_VERIFIED` -- the first segment is exact (0 of 105 frames over 20
+cents of the original on laps 0 and 5), the second keeps the loop but not the
+original's phase: the original resumes at its counter's offset after one
+stalled frame, ours at the base the tie's `CMD_TONEPORTA` reset it to, so the
+swing's centre sits a few depths off and `tiefr` stops at 48%. The tie row
+names the note's clone (`TIE_KEEPS_CLONE`: the record it named ran its own
+per-call vibrato over the loop for the whole segment, `bend` .94 -> .92, `vib`
+.98 -> 1.09 with the clone left out) and the swing step is the player's own
+(`ABSOLUTE_DEPTH`, `depth_unit`: the gap below the note over the shift, 125
+and 19 here, where Goattracker's note-relative step is the gap above, 132: the
+`depth` 1.05 that `vibrato_hold` was thought to own). Measured, `-t 180
+--presets --sound`, `vibrato_phase` on for that file (historical,
+C:/t/delta-mix-lap-unroll-bend-trade, v0.5.728; `vibrato_hold` adds nothing
+to it): `aud` .9348 -> .9385, `cents` 90 -> 98%, `tiefr` 19 -> 48%, `tie` 1.37
+-> .99, `bend` .942 -> .987, `travel` 1.04 -> .99, `vib` .981 -> .985, `depth`
+.993 -> 1.000, `loud` unchanged; the sound lag 107 -> 110 ms is the one figure
+that moved the wrong way (tests/test_vibrato_phase_tie_depth.py). The counter model agrees with the
+6502 on 4184 of 4184 steps of the 40 notes (8996 of 8996 over the 86 of 43
+laps) -- tests/test_vibrato_phase_short_lap.py. The clone cost is 16 of the 62
+instruments and 192 of 255 wavetable rows, and the file grows from 1145 to
+5648 bytes (16 pattern copies of 64 rows).
+
 **The length gate** (`_min_wait`): the update writes its swing only while the
 row's stored length (`wait`, rows - 1) is at least the gate's operand (`$C253
 LDA $C4A3,X / AND #$1F / CMP #$03 / BCC` skips the multiply that fills the
@@ -349,7 +387,7 @@ from .goatwriter.constants import (CMD_SETTEMPO, CMD_SETWAVEPTR,
 from .instrument_drop import _RECORD_LEN, _layout
 from .patterns import (GT_COMMAND_FLOOR, GT_ORDER_RESTART, MAX_PATTERNS,
                        pattern_references)
-from .sidfile import HLEN, SidFile, _OPLEN
+from .sidfile import HLEN, SidFile, _OPLEN, find_freq_table
 from .tracks import _voice_addr
 from .vibrato_hold import (_NAME_AT, _PLAIN_WAVE_LAST, _STBL_AT, _VIBDELAY_AT,
                            _WAVE_AT, _WAVECMD_VIBRATO, _Unsupported,
@@ -419,7 +457,13 @@ EARLY_FIRST_ACTIVE = 1
 # change, historical; C:/t/knucklebusters-mid-song-skip-patch).
 EARLY_VERIFIED = frozenset({"Zoolook", "Chain Reaction", "Deep Strike",
                             "Thanatos", "Dragon's Lair Part II",
-                            "Knucklebusters"})
+                            "Knucklebusters", "Delta Mix-E-Load (loader)"})
+# The files whose PSID init runs the player's entry itself (`JSR $C012` in
+# Delta_Mix-E-Load_loader's `$CCEE`), so one ordinary update has stepped the
+# row clock and the vibrato counters before the first play call, which is
+# the new-song call as everywhere else (`_init_entry_call`, `_precall`). The
+# init is run with that `JSR` a no-op and the update applied by the model.
+INIT_CALLS_PLAYER = frozenset({"Delta Mix-E-Load (loader)"})
 # An early class is one instrument, and the 62 instruments are shared with every
 # pass that clones a record after this one (`prev_class_firstwave` is built on
 # the same limit): each class displaces the least-used of its variants. The
@@ -450,6 +494,35 @@ EARLY_MAX_CLONES: Optional[int] = None
 # its first segment is exact and the rest is a frame off. Left to the record's
 # own vibrato (Zoolook's `$28A8`: 3 notes of 85 frames each).
 EARLY_SKIP_TIED = True
+# Where the tied note is the whole point: Delta_Mix-E-Load_loader holds each
+# vibrating note 32 rows and ties it to the same pitch for 32 more, so every
+# note the pass could name is a tied one. The first segment is exact either
+# way; the rest keeps the shared loop, a frame off the original's stalled one.
+EARLY_TIED_VERIFIED = frozenset({"Delta Mix-E-Load (loader)"})
+# The tie row of a phased note names the note's clone where it names the
+# note's own record or none (`respell` would name the record there). A tie (`CMD_TONEPORTA`) does not restart the wavetable, so
+# the clone's loop goes on through it; but the record named on the tie row is
+# the current instrument from there on, and the packed player re-reads the
+# current instrument's vibrato parameter on every row with no command
+# (player.s `mt_tick0_0`): the record's own per-call vibrato (Delta_Mix's
+# `$0B`, speed-table row 5, delay 11) starts on top of the clone's loop for the
+# whole second segment, a swing of twice the depth at half the rate where the
+# original's triangle runs on (`bend` .94 -> .92, `vib` .98 -> 1.09 with the
+# first segment alone phased). False leaves the tie row as the pattern named it.
+TIE_KEEPS_CLONE = True
+# A swing step of the player's own size where every phased note of a record is
+# one pitch (`depth_unit`). The player moves a note by `(freq(n) - freq(n-1))
+# >> shift` a frame, the gap BELOW the note (Warhawk `$1251`); Goattracker's
+# note-relative speed is the gap ABOVE it (gplay.c:744-745, `lastnote + 1`), a
+# factor of 2 ** (1 / 12) = 1.0595 more at every note of an equal-tempered
+# table. The `$F1`/`$F2` steps of a class were `(SPEED_NOTE_RELATIVE, shift)`:
+# Delta_Mix voice 1 swung 132 where the original swings 125 and `depth` read
+# 1.054 (`bend` 1.03, `travel` 1.04). Only for the files named: the others
+# have not been measured against it.
+ABSOLUTE_DEPTH = True
+ABSOLUTE_DEPTH_VERIFIED = EARLY_TIED_VERIFIED
+# Lay a short lap's orderlists out lap by lap (`unroll_laps`).
+UNROLL_LAPS = True
 CMD_PORTAUP, CMD_PORTADOWN = 1, 2           # gcommon.h
 _AGE_GATE = bytes([0xC9, FIRST_ACTIVE, 0x90])     # CMP #4 / BCC
 # The three-frame age gate (`CMP #3 / BCC`), read for the files named here
@@ -529,6 +602,14 @@ def _init_run(sid: SidFile, subtune: int):
     that did not happen. Pygmies_Revenge's init `$2829`: `SEI ... LDA $DD0D /
     LDA #$40 / STA $1671 / CLI / RTS`."""
     ran = _arp._init_cells(sid, subtune)
+    if ran is None and sid.name in INIT_CALLS_PLAYER:
+        call = _init_entry_call(sid)
+        if call is None:
+            return None
+        data = bytearray(sid.data)
+        data[call:call + 3] = bytes([_NOP] * 3)
+        return _arp._init_cells(dataclasses.replace(sid, data=bytes(data)),
+                                subtune, stack_ops=True)
     if ran is not None or not (READ_DIGI and sid.name in DIGI_VERIFIED):
         return ran
     data = bytearray(sid.data)
@@ -663,7 +744,72 @@ def _clock_cells(sid: SidFile, subtune: int):
         skip = read(sid.to_address(m.start(2)))
     except LookupError:
         pass
+    if _precall(sid):
+        return _clock_step((o0, i0, frames, skip))
     return o0, i0, frames, skip
+
+
+_ENTRY_BIT = re.compile(rb"\x2c..\x30.\x50.", re.DOTALL)
+_ENTRY_REACH = 8                 # bytes in front of the entry's `BIT flag`
+_INIT_SCAN = 0x80                # bytes of the PSID init searched for the call
+
+
+def _init_entry_call(sid: SidFile) -> Optional[int]:
+    """The offset of the `JSR` with which the PSID init itself runs the
+    player's entry, for a file `INIT_CALLS_PLAYER` names, else None.
+
+    The entry is a straight run (no `JSR`, `JMP` or `RTS` byte) that reaches
+    the play routine's `BIT flag / BMI / BVC` within `_ENTRY_REACH` bytes;
+    Delta_Mix-E-Load_loader's `$C012` is five bytes of volume set-up ahead of
+    its `BIT $C55E`, and its init `$CCDD` `JSR`s it at `$CCEE` before `JSR
+    $C00C` (`$CCA1`) sets the flag to `$40`. That call is an ORDINARY update
+    -- it steps the clock and the vibrato counters once -- and the first play
+    call that follows is the new-song call (`_precall`)."""
+    if sid.name not in INIT_CALLS_PLAYER:
+        return None
+    data = sid.data
+    bit = _ENTRY_BIT.search(data)
+    if bit is None:
+        return None
+    entry = set()
+    for t in range(bit.start(), max(bit.start() - _ENTRY_REACH, 0) - 1, -1):
+        if t < bit.start() and data[t] in (0x20, 0x4C, 0x60):
+            break
+        entry.add(sid.to_address(t))
+    pc = sid.to_offset(sid.init_addr)
+    for _ in range(_INIT_SCAN):
+        if not 0 <= pc < len(data) - 2:
+            return None
+        op = data[pc]
+        if op == 0x20 and (data[pc + 1] | data[pc + 2] << 8) in entry:
+            return pc
+        n = int(_OPLEN[op])
+        if n == 0 or op in (0x4C, 0x60):
+            return None
+        pc += n
+    return None
+
+
+def _precall(sid: SidFile) -> bool:
+    """Whether an ordinary update ran inside the PSID init
+    (`_init_entry_call`): the clock's gates and each voice's vibrato counter
+    have stepped once before the first play call."""
+    return _init_entry_call(sid) is not None
+
+
+def _clock_step(cells):
+    """`cells` after one ordinary update call, or None if it fetches a row."""
+    outer, inner, frames, skip = cells
+    outer -= 1
+    if outer < 0:
+        outer = skip
+    else:
+        inner -= 1
+        if inner < 0:
+            inner = frames - 1
+    if outer != 0 and inner == frames - 1:
+        return None
+    return outer, inner, frames, skip
 
 
 def fetch_frames(cells, count: int, new_song_calls: int = 1,
@@ -1017,8 +1163,26 @@ def our_row_starts(blob: bytes, orders: List[bytes], pats, base_calls: int
     return starts
 
 
+def precall_state(sid: SidFile, det: Detection,
+                  start: List[Tuple[int, int]]) -> List[Tuple[int, int]]:
+    """`start` after the ordinary update the PSID init ran (`_precall`): each
+    voice's counter stepped once by the vibrato byte of the record it starts
+    on, as Delta_Mix-E-Load_loader's `$CCEE JSR $C012` does (the cells read
+    1, 2, 0 for the image's 2, 3, 0 after `siddump`'s init). `start`
+    unchanged where the init runs no update."""
+    if not _precall(sid):
+        return start
+    out = list(start)
+    for v in range(3):
+        b = _record_byte(sid, det, _start_instrument(det, v))
+        if b:
+            out[v] = _uv.step(out[v][0], out[v][1],
+                              (b & VIBRATO_BOUND_MASK) >> VIBRATO_BOUND_SHIFT)
+    return out
+
+
 def note_phases(blob: bytes, sid: SidFile, det: Detection,
-                slides: bool = False) -> list:
+                slides: bool = False, trace: Optional[dict] = None) -> list:
     """Every vibrating note of the first lap, with the original's triangle:
     `{place, record, byte, bound, shift, life, frame, offsets}` where `place`
     is `(track, orderlist index, play, row)` and `offsets[j]` (j = 1 .. life
@@ -1030,7 +1194,11 @@ def note_phases(blob: bytes, sid: SidFile, det: Detection,
     `slides` leaves out a note any of whose rows, up to the next fetch, carries
     a pitch command: a wavetable command row takes the whole play call, so at
     -S1 a program that steps every call starves a pattern slide (Trans-Atlantic
-    voice 0's `$0879` notes slide on their rest rows)."""
+    voice 0's `$0879` notes slide on their rest rows).
+
+    `trace`, where given, receives `frames` (the frame each row starts on)
+    and `after` (per voice, the counter state after every frame): what
+    `unroll_laps` reads a lap's start state off."""
     cells_at = _counter_cells(sid, det)
     speeds = _gw_tempo.find_song_speeds(sid, det)
     read = read_subtune(blob, sid)
@@ -1057,7 +1225,7 @@ def note_phases(blob: bytes, sid: SidFile, det: Detection,
         vbyte[k] = _uv._vibrato_byte(bytes(blob[at + _NAME_AT:at + _RECORD_LEN]))
     d = sid.data
     try:
-        start = start_state(sid, cells_at, init_sub)
+        start = precall_state(sid, det, start_state(sid, cells_at, init_sub))
     except Exception:                       # noqa: BLE001 -- unreadable cells
         return []
     # The orderlists' `$FD a b` (`fd_clock_patches`), read in the numbering
@@ -1084,14 +1252,14 @@ def note_phases(blob: bytes, sid: SidFile, det: Detection,
         cur, cur_byte = 0, None
         first = _start_instrument(det, v)
         cur_byte = _record_byte(sid, det, first)
-        for i, p, repeat, _trans, rows in _uv._rows(orders[v], pats, blob):
+        for i, p, repeat, trans, rows in _uv._rows(orders[v], pats, blob):
             for play in range(repeat):
                 for r, (n, k, c) in enumerate(rows):
                     if k:
                         cur, cur_byte = k, vbyte.get(k)
                     fetch = GT_FIRST_NOTE <= n <= GT_LAST_NOTE or n == GT_KEYOFF
                     lane.append((fetch, cur, cur_byte, c,
-                                 (3 * sub + v, i, play, r), n))
+                                 (3 * sub + v, i, play, r), n, trans))
         if not lane:
             continue
         # The original's own events (`_digi_rows`) say what the converted rows
@@ -1127,7 +1295,10 @@ def note_phases(blob: bytes, sid: SidFile, det: Detection,
                 state = _uv.step(state[0], state[1], bound)
         notes = []
         ev_f0 = 0
-        for idx, (fetch, cur_, _b, c, place, nbyte) in enumerate(lane):
+        if trace is not None:
+            trace.setdefault("after", {})[v] = after
+            trace["frames"] = frames
+        for idx, (fetch, cur_, _b, c, place, nbyte, _tr) in enumerate(lane):
             f0, f1 = frames[idx], frames[idx + 1]
             byte, ovr = rowbyte[idx], rowovr[idx]
             if rowstart[idx]:
@@ -1152,6 +1323,8 @@ def note_phases(blob: bytes, sid: SidFile, det: Detection,
         fetch_rows = [i for i, e in enumerate(lane) if e[0]]
         nxt = {a: b for a, b in zip(fetch_rows, fetch_rows[1:])}
         for idx, rec, byte, place, f0 in notes:
+            pitch = (lane[idx][5] - GT_FIRST_NOTE
+                     + (lane[idx][6] if isinstance(lane[idx][6], int) else 0))
             end_row = nxt.get(idx)
             if end_row is None:
                 continue
@@ -1160,6 +1333,7 @@ def note_phases(blob: bytes, sid: SidFile, det: Detection,
                 continue
             life = frames[end_row] - f0
             tie_next = lane[end_row][3] in _PITCH_COMMANDS
+            tie_place = lane[end_row][4] if tie_next else None
             if life < swing_from + 2:
                 continue
             if min_wait is not None and end_row - idx - 1 < min_wait:
@@ -1174,7 +1348,7 @@ def note_phases(blob: bytes, sid: SidFile, det: Detection,
                             shift=byte & VIBRATO_SHIFT_MASK, life=life,
                             frame=f0, offsets=offs, first=swing_from,
                             tie_next=tie_next, rows=end_row - idx,
-                            row0=row0))
+                            tie_place=tie_place, pitch=pitch, row0=row0))
     return out
 
 
@@ -1491,7 +1665,8 @@ def _kept_events(events: Dict[int, tuple], slides: bool = False
 
 
 def respell(body: bytearray, nrows: int, mapping: Dict[int, tuple],
-            name_first: Optional[int] = None
+            name_first: Optional[int] = None,
+            ties: Optional[Dict[int, tuple]] = None
             ) -> Tuple[bytearray, Optional[int]]:
     """`(body, live)`: `body` with every NOTE row that follows a mapped row
     and names no instrument naming the base it played under -- and nothing
@@ -1502,6 +1677,9 @@ def respell(body: bytearray, nrows: int, mapping: Dict[int, tuple],
     `mt_tick0_0`), and with a vibrato delay of 0 runs it at once, so the base
     record's per-call vibrato would start on top of the clone's program. A
     clone therefore stays the current instrument across rests.
+
+    `ties` are rows the caller also names the clone on (`TIE_KEEPS_CLONE`):
+    they leave the clone current as a mapped row does.
 
     `name_first` is the base instrument the pattern's first note plays under
     when the pattern before it left a clone live: the first note row that
@@ -1514,8 +1692,8 @@ def respell(body: bytearray, nrows: int, mapping: Dict[int, tuple],
         n, k = out[r * 4], out[r * 4 + 1]
         if n == 0xFF:               # patterns.GT_END_PATTERN
             break
-        if r in mapping:
-            eff = mapping[r][0]
+        if r in mapping or (ties and r in ties):
+            eff = (mapping[r] if r in mapping else ties[r])[0]
             live = True
             continue
         if k:
@@ -1525,6 +1703,17 @@ def respell(body: bytearray, nrows: int, mapping: Dict[int, tuple],
             out[r * 4 + 1] = eff
             live = False
     return out, (eff if live else None)
+
+
+def _restart_entry(order: bytes, entries: list) -> Optional[int]:
+    """The index into `entries` (`_uv._rows` of `order`) the orderlist's
+    restart (`$FF pos`) goes back to, or None."""
+    for q in range(len(order) - 1):
+        if order[q] == GT_ORDER_RESTART:
+            pos = order[q + 1]
+            return next((n for n, ent in enumerate(entries)
+                         if ent[0] >= pos), None)
+    return None
 
 
 def _quiet_to_note(rows: Optional[list]) -> Optional[bool]:
@@ -1538,6 +1727,31 @@ def _quiet_to_note(rows: Optional[list]) -> Optional[bool]:
         if GT_FIRST_NOTE <= n <= GT_LAST_NOTE:
             return True
     return None
+
+
+def depth_unit(sid: SidFile, pitches, shift: int) -> Optional[int]:
+    """The player's swing step, `(freq(n) - freq(n - 1)) >> shift`, for the
+    single Goattracker note `n` all of `pitches` name, read out of the
+    player's own frequency table (`find_freq_table`: the word at `2 * index`,
+    `index = n - table.shift`). None where the notes are not one pitch, the
+    table is not found or the step is not a positive value under `$8000`
+    (the speed table reads the left byte's top bit as note-relative)."""
+    if len(set(pitches)) != 1:
+        return None
+    table = find_freq_table(sid)
+    if table is None:
+        return None
+    index = next(iter(pitches)) - table.shift
+    if not 1 <= index < table.length:
+        return None
+    at = sid.to_offset(table.addr) + 2 * (index - 1)
+    if at < 0 or at + 3 >= len(sid.data):
+        return None
+    d = sid.data
+    here = d[at + 2] | (d[at + 3] << 8)
+    below = d[at] | (d[at + 1] << 8)
+    unit = (here - below) >> shift
+    return unit if 0 < unit < 0x4000 else None
 
 
 def _entry(stbl: List[tuple], entry: tuple) -> int:
@@ -1603,14 +1817,139 @@ def drop_unplayed_from(blob: bytes, before: Optional[bytes] = None
     return bytes(res), n - len(refs)
 
 
+def unroll_laps(blob: bytes, sid: SidFile, det: Detection) -> Optional[bytes]:
+    """`blob` with the read subtune's orderlists laid out once per lap for as
+    many laps as `WEIGHT_WINDOW` frames take, or None.
+
+    A tune whose lap is shorter than the window meets the free-running
+    triangle in a different phase every lap (Delta_Mix-E-Load_loader: 64
+    rows, 211 frames, the counter state at a lap's start repeats only every
+    20 laps), which one pattern per orderlist position cannot name: the
+    first lap's notes are the only ones the pass walks. Laying the laps out
+    gives the pass a position per lap, so each lap's notes get their own
+    pattern copy (`bodies` dedup the laps whose classes agree). Only the
+    plain case: every orderlist is pattern numbers and no command, ends
+    `$FF 00`, and the three voices' laps are of one row count, so they stay
+    together. The same lap laid out for the files that carry a repeat or
+    transposition byte and a lap under the window (Thanatos 2880 frames,
+    Dragons_Lair_Part_II 3051, Pandora 7491; commands laid out as they are)
+    read `aud` .9614 -> .9612, .9562 -> .9552 (`bend` .76 -> .53) and .9484
+    -> .9486 at v0.5.727, `-t 180 --presets --sound`: not adopted
+    (C:/t/delta-mix-vibrato-phase-duration-gate, historical)."""
+    if effective_gate_skip(sid):
+        return None
+    read = read_subtune(blob, sid)
+    clock = _clock_cells(sid, read[0]) if read is not None else None
+    if read is None or clock is None or first_active(sid, det) is None:
+        return None
+    try:
+        _i, _t, _p, pats = _layout(blob)
+    except ValueError:
+        return None
+    spans, tracks = _tracks_of(blob)
+    sub = read[1]
+    mine = tracks[3 * sub:3 * sub + 3]
+    if len(mine) != 3:
+        return None
+    lap_rows = None
+    for order in mine:
+        if (len(order) < 3 or order[-2] != GT_ORDER_RESTART or order[-1] != 0
+                or any(b >= len(pats) for b in order[:-2])):
+            return None
+        walked = _uv._rows(bytes(order[:-2]), pats, blob)
+        # Row 0 names the instrument, so no lap starts on the one the lap
+        # before ended on and the first lap is no different from the rest.
+        first_row = pats[walked[0][1]][0] if walked else None
+        if first_row is None or not (GT_FIRST_NOTE <= blob[first_row]
+                                     <= GT_LAST_NOTE and blob[first_row + 1]):
+            return None
+        rows = sum(rep * len(rr) for _i, _p, rep, _t, rr in walked)
+        if lap_rows not in (None, rows):
+            return None
+        lap_rows = rows
+    frames = row_frames(clock, lap_rows)
+    lap = frames[-1] - frames[0]
+    if lap <= 0 or lap >= WEIGHT_WINDOW:
+        return None
+    entries = max(len(o) - 2 for o in mine)
+    laps = min(WEIGHT_WINDOW // lap + 1, 250 // entries)
+    if laps < 2:
+        return None
+
+    def laid(count: int, restart_lap: int = 0) -> bytes:
+        out = bytearray(blob[:spans[3 * sub][0] - 1])
+        for t, (a, b) in enumerate(spans):
+            if 3 * sub <= t < 3 * sub + 3:
+                order = tracks[t]
+                body = bytes(order[:-2]) * count
+                out += (bytes([len(body) + 1]) + body
+                        + bytes([GT_ORDER_RESTART,
+                                 restart_lap * len(order[:-2])]))
+            else:
+                out += blob[a - 1:b]
+        out += blob[spans[-1][1]:]
+        return bytes(out)
+
+    longer = laid(laps)
+    # Where the lap-start state repeats the orderlist closes on itself: lap
+    # `pre + period` is lap `pre` again, in the clock's gates and in each
+    # voice's counter and direction, and the pattern rows are the same every
+    # lap, so the laid-out laps are the whole tune and not only the first
+    # `WEIGHT_WINDOW` frames of it.
+    trace: dict = {}
+    note_phases(longer, sid, det, trace=trace)
+    if len(trace.get("after", ())) != 3:
+        return longer
+    marks = [trace["frames"][k * lap_rows] for k in range(laps)]
+    ticks = _clock_ticks(clock, marks[-1] + 1)
+    state = [(ticks[f], tuple(trace["after"][v][f] for v in range(3)))
+             for f in marks]
+    for period in range(1, laps // 2 + 1):
+        for pre in range(0, laps - 2 * period + 1):
+            if all(state[k] == state[k + period]
+                   for k in range(pre, laps - period)):
+                return laid(pre + period, pre)
+    return longer
+
+
+def _clock_ticks(cells, count: int) -> List[Tuple[int, int]]:
+    """`(outer, inner)` the row clock holds at the start of each of the first
+    `count` calls (`fetch_frames`' own step, with no row fetched)."""
+    outer, inner, frames, skip = cells
+    out = []
+    for call in range(count):
+        out.append((outer, inner))
+        if call == 0:
+            continue                    # the new-song call steps no gate
+        outer -= 1
+        if outer < 0:
+            outer = skip
+        else:
+            inner -= 1
+            if inner < 0:
+                inner = frames - 1
+    return out
+
+
 def phase_classic_vibrato(blob: bytes, sid: SidFile, det: Detection,
                           multiplier: int,
                           log: Optional[Callable[[str], None]] = None
                           ) -> bytes:
-    """`blob` with each vibrating note of the first lap that the wavetable has
-    room for started in the original's triangle phase (module docstring).
-    Unchanged where the player's clock, counter or age gate is not read, a
-    pattern commands a vibrato of its own, or nothing fits."""
+    """`blob` with each vibrating note the wavetable has room for started in
+    the original's triangle phase (module docstring): the notes of the first
+    lap, or of every lap inside `WEIGHT_WINDOW` where the lap is shorter
+    (`unroll_laps`). Unchanged where the player's clock, counter or age gate
+    is not read, a pattern commands a vibrato of its own, or nothing fits."""
+    longer = unroll_laps(blob, sid, det) if UNROLL_LAPS else None
+    if longer is None:
+        return _phase_first_lap(blob, sid, det, multiplier, log)
+    out = _phase_first_lap(longer, sid, det, multiplier, log)
+    return blob if out == longer else out
+
+
+def _phase_first_lap(blob: bytes, sid: SidFile, det: Detection,
+                     multiplier: int,
+                     log: Optional[Callable[[str], None]] = None) -> bytes:
     m = multiplier
     if (m < (1 if ALLOW_S1 else 2) or det.vibrato_offset is None
             or det.triangle_vibrato is not None
@@ -1721,15 +2060,20 @@ def phase_classic_vibrato(blob: bytes, sid: SidFile, det: Detection,
             # The explicit cycle is a bare loop: an event after frame 4
             # would have to be merged into it.
             continue
+        unit = None
+        if (early and ABSOLUTE_DEPTH and sid.name in ABSOLUTE_DEPTH_VERIFIED):
+            unit = depth_unit(sid, [n["pitch"] for n in notes
+                                    if n["record"] == k], shift)
         taken[k] = dict(kept=kept_ev, end_t=end_t, bound=bound,
                         shift=shift, byte=byte, wptr=wptr, first=rec_first,
-                        t_l=rec_l)
+                        t_l=rec_l, unit=unit)
 
     # Every class, its weight in frames and its notes.
     classes: Dict[tuple, dict] = {}
     for note in notes:
         k = note["record"]
-        if early and EARLY_SKIP_TIED and note.get("tie_next"):
+        if (early and EARLY_SKIP_TIED and note.get("tie_next")
+                and sid.name not in EARLY_TIED_VERIFIED):
             continue
         cls = (classify(dict(note, first=taken[k]["first"]),
                         explicit=(m == 1 or early))
@@ -1829,8 +2173,12 @@ def phase_classic_vibrato(blob: bytes, sid: SidFile, det: Detection,
                            | (info["bound"] - VIBRATO_CMP_BIAS),
                            info["shift"]))))
             elif left in (_SYM_UP, _SYM_DOWN):
-                ent = _entry(stbl, (SPEED_NOTE_RELATIVE,
-                                    info["shift"] - (right - 1)))
+                if info.get("unit"):
+                    step = info["unit"] << (right - 1)
+                    ent = _entry(stbl, (step >> 8, step & 0xFF))
+                else:
+                    ent = _entry(stbl, (SPEED_NOTE_RELATIVE,
+                                        info["shift"] - (right - 1)))
                 out.append(((WAVECMD_PORTAUP if left == _SYM_UP
                              else WAVECMD_PORTADOWN), ent))
             else:
@@ -1848,14 +2196,14 @@ def phase_classic_vibrato(blob: bytes, sid: SidFile, det: Detection,
 
     def loop_key(info):
         if early:
-            return ((), 0, info["bound"], info["shift"])
+            return ((), 0, info["bound"], info["shift"], info.get("unit"))
         i_l = info["t_l"]
         tail = tuple(sorted((t - i_l, row) for t, row in info["kept"].items()
                             if t >= i_l))
         return (tail, max(0, info["end_t"] - i_l), info["bound"], info["shift"])
 
     def loop_rows_for(lkey, first_row):
-        tail, end, bnd, _s = lkey
+        tail, end, bnd, _s = lkey[:4]
         if early:
             return early_loop(bnd, m, first_row)
         if m == 1:
@@ -2023,6 +2371,10 @@ def phase_classic_vibrato(blob: bytes, sid: SidFile, det: Detection,
     # instruments), only the notes before a cutoff frame, the cutoff taken
     # back a tenth of the lap at a time (`TRIM_TO_FIT`).
     frame_at = {n["place"]: n["frame"] for n in notes}
+    tie_place = ({n["place"]: n["tie_place"] for n in notes
+                  if n.get("tie_place") is not None}
+                 if TIE_KEEPS_CLONE and sid.name in EARLY_TIED_VERIFIED
+                 else {})
     last_frame = max(frame_at.values())
     cutoffs: List[Optional[int]] = [None]
     if TRIM_TO_FIT:
@@ -2032,6 +2384,7 @@ def phase_classic_vibrato(blob: bytes, sid: SidFile, det: Detection,
         # which chain the row after it starts. A note whose next row is missing,
         # is a fetch or carries a command is left as it was.
         want: Dict[Tuple[int, int, int], Dict[int, tuple]] = {}
+        want_tie: Dict[Tuple[int, int, int], Dict[int, int]] = {}
         for key in made:
             nb, _n2 = split(key)
             for place in classes[key]["notes"]:
@@ -2039,6 +2392,9 @@ def phase_classic_vibrato(blob: bytes, sid: SidFile, det: Detection,
                     continue
                 (ti, i, play, r) = place
                 want.setdefault((ti, i, play), {})[r] = (key[0], nb, made[key])
+                tp = tie_place.get(place)
+                if tp is not None and tp[:3] == place[:3]:
+                    want_tie.setdefault((ti, i, play), {})[r] = tp[3]
         subtunes = blob[HEADER_LEN]
         pos = HEADER_LEN + 1
         tracks = []
@@ -2116,8 +2472,16 @@ def phase_classic_vibrato(blob: bytes, sid: SidFile, det: Detection,
                 if not mapping and (ti, e) not in forced:
                     continue
                 start, nrows = pats[p]
+                ties: Dict[int, tuple] = {}
+                for play in range(repeat):
+                    for r, tr_ in want_tie.get((ti, i, play), {}).items():
+                        if (r in mapping and tr_ not in mapping
+                                and tr_ < nrows
+                                and blob[start + tr_ * 4 + 1] in (0, mapping[r][0])
+                                and blob[start + tr_ * 4 + 2] in _PITCH_COMMANDS):
+                            ties[tr_] = mapping[r]
                 body, live = respell(bytearray(blob[start:start + nrows * 4]),
-                                     nrows, mapping, forced.get((ti, e)))
+                                     nrows, mapping, forced.get((ti, e)), ties)
                 if live is not None:
                     # A clone is still the current instrument at the pattern's
                     # end: safe where the next entry's first note names its own,
@@ -2128,6 +2492,21 @@ def phase_classic_vibrato(blob: bytes, sid: SidFile, det: Detection,
                     # at the next entry (Thanatos voice 0's 16-note pattern, three
                     # plays, 48 notes, was given up whole for it).
                     nxt_e = e + 1
+                    if nxt_e >= len(entries) and ties:
+                        # The orderlist's last entry: a tie row left the
+                        # clone current at its end, where the entry before the
+                        # restart left the record. What follows is the
+                        # restart's pattern, which must name its own first note.
+                        nxt_e = _restart_entry(order, entries)
+                        if nxt_e is not None and not first_named.get(
+                                entries[nxt_e][1], False):
+                            nxt_e = None
+                        if nxt_e is not None:
+                            stop_rows[(ti, i)] = stops
+                            plans.append((off + i, p, mapping, body, nrows,
+                                          (ti, i, repeat), ties))
+                            continue
+                        nxt_e = len(entries)
                     if (nxt_e >= len(entries)
                             or (repeat > 1 and not first_named.get(p, False))):
                         lost["live at the end"] += len(mapping)
@@ -2135,22 +2514,25 @@ def phase_classic_vibrato(blob: bytes, sid: SidFile, det: Detection,
                     if not first_named.get(entries[nxt_e][1], False):
                         forced[(ti, nxt_e)] = live
                 stop_rows[(ti, i)] = stops
-                plans.append((off + i, p, mapping, body, nrows, (ti, i, repeat)))
+                plans.append((off + i, p, mapping, body, nrows, (ti, i, repeat),
+                              ties))
         if not plans:
             return blob
-        keys = sorted({(k, nb) for _o, _p, mp, _b, _n, _t in plans
+        keys = sorted({(k, nb) for _o, _p, mp, _b, _n, _t, _ties in plans
                        for (k, nb, _a) in mp.values()})
         clone_of = {key: count + 1 + j for j, key in enumerate(keys)}
         rec_of = dict(new_records)
         bodies: Dict[bytes, int] = {}
         new_patterns: List[bytes] = []
         repoint: Dict[int, int] = {}
-        for at, _p, mapping, body, nrows, _t in plans:
+        for at, _p, mapping, body, nrows, _t, ties in plans:
             for r, (k, nb, chain) in mapping.items():
                 body[r * 4 + 1] = clone_of[(k, nb)]
                 if not early:
                     body[(r + 1) * 4 + 2] = CMD_SETWAVEPTR
                     body[(r + 1) * 4 + 3] = chain
+            for r, (k, nb, _chain) in ties.items():
+                body[r * 4 + 1] = clone_of[(k, nb)]
             for stop in stop_rows.get(_t[:2], {}).values():
                 body[stop * 4 + 2] = CMD_SETWAVEPTR
                 body[stop * 4 + 3] = 0
@@ -2215,7 +2597,7 @@ def phase_classic_vibrato(blob: bytes, sid: SidFile, det: Detection,
             res += raw
     if log:
         frame_of = {n["place"]: n["frame"] for n in notes}
-        covered = [(ti, i, play, r) for _o, _p, mp, _b, _n, (ti, i, rep)
+        covered = [(ti, i, play, r) for _o, _p, mp, _b, _n, (ti, i, rep), _ties
                    in plans for r in mp for play in range(rep)]
         early = sum(1 for pl in covered if frame_of.get(pl, 1 << 30)
                     < WEIGHT_WINDOW)

@@ -1,13 +1,13 @@
 {
  "generated_from": {
-  "head": "93a2e79",
-  "focus": "round 38: Nemesis key adoption; Monty/Chimera doubled pulse; ranking #59",
+  "head": "dc9349d",
+  "focus": "round 39: rework held trades (Delta_Mix, Battle_of_Britain); row clock on more songs; ranking #60",
   "date": "2026-12-20",
   "sources": [
    "runs.jsonl (whole file)",
    "decisions.jsonl",
-   "cycle.jsonl (round 37 held all)",
-   "previous plan (93a2e79, round 37)",
+   "cycle.jsonl (round 38 landed dc9349d)",
+   "previous plan (93a2e79, round 38)",
    "C:/t/aud-replay-floor-ranking-refresh/ranking.md",
    "closed.jsonl",
    "policy.json",
@@ -47,9 +47,9 @@
    "offload": null,
    "why_offload": null,
    "lane": "serial",
-   "id": "nemesis-vibrato-phase-key-adoption",
-   "title": "Nemesis_the_Warlock: land the row-clock fix with the vibrato_phase key on (aud .9615 -> .9653) by making test_counter_gate_hold tell the record's instrument from vibrato_phase's same-named base clone",
-   "source": "runs.jsonl nemesis-vibrato-phase-frame4-dip (partial, 93a2e79)",
+   "id": "delta-mix-lap-unroll-bend-trade",
+   "title": "Delta_Mix: the vibrato_phase lap unroll lifts aud .9348 -> .9381 but bend .94 -> .92 falls and vib/depth move away from 1; remove the trade",
+   "source": "runs.jsonl delta-mix-vibrato-phase-duration-gate (done, held trade)",
    "model": "sonnet",
    "why_model": "diagnosis against a trace, default tier",
    "effort": "high",
@@ -69,10 +69,11 @@
     "r:presets.json",
     "rw:python/h2g/vibrato_phase.py",
     "rw:python/h2g/vibrato_hold.py",
-    "rw:C:/t/nemesis-vibrato-phase-key-adoption",
-    "r:C:/t/nemesis-vibrato-phase-frame4-dip"
+    "rw:C:/t/delta-mix-lap-unroll-bend-trade",
+    "r:C:/t/delta-mix-vibrato-phase-duration-gate",
+    "r:C:/t/aud-gap-delta-mix-e-load-loader"
    ],
-   "verify": "Base = the HEAD the runner launches from (93a2e79, v0.5.727). Copy python/tools/siddump-rt/siddump.exe and build/fidelity.json into the worktree first. Apply C:/t/nemesis-vibrato-phase-frame4-dip/final.patch (row clock; Nemesis aud .9615 -> .9653 with the key on, every moved column up, only Nemesis moves). With songs.\"Nemesis_the_Warlock.sid\".vibrato_phase true in a scratch presets copy, python/tests/test_counter_gate_hold.py::test_converted_block_under_presets[Nemesis_the_Warlock...] fails on `(ins,) = [...]` because vibrato_phase's base clone copies the record's name. Read vibrato_phase.py and decide from the code which instrument(s) the test's claim is about; make the lookup identify them without weakening any assertion (asserting over every same-named instrument is acceptable only if each satisfies the block and vib_delay claims), and keep test_gated_slide_chain.py unchanged and passing. The orchestrator writes presets.json; hand over the key as C:/t/<id>/presets_key.patch. End (a) C:/t/<id>/final.patch derived from player bytes, no tuned constant: corpus byte-hash naming exactly the moved files, A/B fidelity.py -t 180 --presets --sound with the target's aud rising and no printed column falling beyond its noise floor on any moved file, and a new test that fails with the change short-circuited and passes restored; or (b) C:/t/<id>/finding.md with the measured cause and why it cannot be encoded. Write only under the declared touches and C:/t/<id>/."
+   "verify": "Base = the HEAD the runner launches from (dc9349d, v0.5.728). Copy python/tools/siddump-rt/siddump.exe and build/fidelity.json into the worktree first. Start from C:/t/delta-mix-vibrato-phase-duration-gate/final.patch (unroll_laps, the init's player call, EARLY_TIED_VERIFIED). With vibrato_phase on Delta_Mix (phase only) the A/B there reads aud .9348 -> .9381, cents 90 -> 94%, tiefr 19 -> 44%, but bend .94 -> .92, vib (reversal ratio) .98 -> 1.09 and depth .99 -> 1.05. Its finding notes the tied second segment runs a frame off. Find, from the player bytes and a per-frame comparison of the vibrato on Delta_Mix's tied notes, what makes ours bend less and reverse more than the original, and fix it so those columns stop falling. End (a) C:/t/<id>/final.patch derived from player bytes, no tuned constant: corpus byte-hash naming exactly the moved files, A/B fidelity.py -t 180 --presets --sound with the target's aud rising and no printed column falling beyond its noise floor on any moved file, and a new test that fails with the change short-circuited and passes restored; or (b) C:/t/<id>/finding.md with the measured cause and why it cannot be encoded. The orchestrator writes presets.json: hand any preset key over as C:/t/<id>/presets_key.patch. Write only under the declared touches and C:/t/<id>/."
   },
   {
    "mcp": [],
@@ -86,9 +87,9 @@
    "offload": null,
    "why_offload": null,
    "lane": "serial",
-   "id": "monty-chimera-lockstep-doubled-pulse",
-   "title": "Monty_on_the_Run and Chimera: a pair-lockstep doubled-rate pulse entry kind in goatwriter/pulse.py (hybrid +.0037 on Monty)",
-   "source": "runs.jsonl aud-gap-monty-on-the-run (done, 93a2e79) opened item",
+   "id": "battle-of-britain-slide-rate-tie-trade",
+   "title": "Battle_of_Britain: the exact carried slide rate lifts aud .9517 -> .9536 but tie .8767 -> .8760 and oscillation .9927 -> .9917 fall; remove the trade",
+   "source": "runs.jsonl battle-of-britain-carried-slide-rate (done, held trade)",
    "model": "sonnet",
    "why_model": "diagnosis against a trace, default tier",
    "effort": "high",
@@ -106,10 +107,12 @@
     "r:host:C:/Users/mit/claude/c64server/SIDM2/SID/Hubbard_Rob",
     "r:build/fidelity.json",
     "r:presets.json",
-    "rw:C:/t/monty-chimera-lockstep-doubled-pulse",
-    "r:C:/t/aud-gap-monty-on-the-run"
+    "rw:python/h2g/vibrato_phase.py",
+    "rw:python/h2g/vibrato_hold.py",
+    "rw:C:/t/battle-of-britain-slide-rate-tie-trade",
+    "r:C:/t/battle-of-britain-carried-slide-rate"
    ],
-   "verify": "Base = the HEAD the runner launches from (93a2e79, v0.5.727). Copy python/tools/siddump-rt/siddump.exe and build/fidelity.json into the worktree first. At 93a2e79 the original's pulse width on Monty's 80 doubled notes (voices 0 and 1) lifts the hybrid aud .9446 -> .9483 (C:/t/aud-gap-monty-on-the-run/finding.md); Chimera has 273 first-pass doubled reads. Add a direction kind beside HOLD/HOLD_THEN laying the doubled-speed loop with its asymmetric top plateau, read from the player. Monty has 3 spare pulse rows of 255, so the kind must shed rows by the existing score, not a new constant. End (a) C:/t/<id>/final.patch derived from player bytes, no tuned constant: corpus byte-hash naming exactly the moved files, A/B fidelity.py -t 180 --presets --sound with the target's aud rising and no printed column falling beyond its noise floor on any moved file, and a new test that fails with the change short-circuited and passes restored; or (b) C:/t/<id>/finding.md with the measured cause and why it cannot be encoded. Write only under the declared touches and C:/t/<id>/."
+   "verify": "Base = the HEAD the runner launches from (dc9349d, v0.5.728). Copy python/tools/siddump-rt/siddump.exe and build/fidelity.json into the worktree first. Start from C:/t/battle-of-britain-carried-slide-rate/final.patch (dithered exact per-call slide steps, rest-pattern copies for carried slides, _carry_slide skipping CMD_SETTEMPO rows). Find which notes lose tie agreement and oscillation under it (per-note diff against the base) and why, and fix that without giving back the aud, cents or loudness gain. The patch also re-pins two note_rise tests; keep any re-pin only where the log line's change is explained. End (a) C:/t/<id>/final.patch derived from player bytes, no tuned constant: corpus byte-hash naming exactly the moved files, A/B fidelity.py -t 180 --presets --sound with the target's aud rising and no printed column falling beyond its noise floor on any moved file, and a new test that fails with the change short-circuited and passes restored; or (b) C:/t/<id>/finding.md with the measured cause and why it cannot be encoded. The orchestrator writes presets.json: hand any preset key over as C:/t/<id>/presets_key.patch. Write only under the declared touches and C:/t/<id>/."
   },
   {
    "mcp": [],
@@ -123,9 +126,9 @@
    "offload": null,
    "why_offload": null,
    "lane": "serial",
-   "id": "aud-gap-las-vegas-video-poker",
-   "title": "aud-gap: Las_Vegas_Video_Poker (ranking #59, floor gap +.0018)",
-   "source": "C:/t/aud-replay-floor-ranking-refresh/ranking.md rank 59",
+   "id": "vibrato-row-clock-other-songs",
+   "title": "vibrato_phase's per-note row clock (OWN_ROW_CLOCK, Nemesis only): measure it on the other songs whose notes start off the base row length (Wiz, Auf_Wiedersehen_Monty, Pandora, Bangkok_Knights)",
+   "source": "runs.jsonl nemesis-vibrato-phase-key-adoption (done) census",
    "model": "sonnet",
    "why_model": "diagnosis against a trace, default tier",
    "effort": "high",
@@ -143,15 +146,56 @@
     "r:host:C:/Users/mit/claude/c64server/SIDM2/SID/Hubbard_Rob",
     "r:build/fidelity.json",
     "r:presets.json",
-    "rw:C:/t/aud-gap-las-vegas-video-poker",
+    "rw:python/h2g/vibrato_phase.py",
+    "rw:python/h2g/vibrato_hold.py",
+    "rw:C:/t/vibrato-row-clock-other-songs",
+    "r:C:/t/nemesis-vibrato-phase-key-adoption"
+   ],
+   "verify": "Base = the HEAD the runner launches from (dc9349d, v0.5.728). Copy python/tools/siddump-rt/siddump.exe and build/fidelity.json into the worktree first. The census in C:/t/nemesis-vibrato-phase-key-adoption/census.out lists vibrato_phase notes whose first row differs from the base row length: Wiz, IK_plus, Trans-Atlantic_Balloon_Challenge, Auf_Wiedersehen_Monty, Pandora, Bangkok_Knights. IK_plus and Trans-Atlantic were tried and gave no gain. For each of the others, read whether its player shares the gate-3 age gate and tick clock Nemesis' code assumes (from the player bytes, not by score), then widen OWN_CLOCK_VERIFIED / GATE3_VERIFIED only to the songs that do and where the A/B rises. End (a) C:/t/<id>/final.patch derived from player bytes, no tuned constant: corpus byte-hash naming exactly the moved files, A/B fidelity.py -t 180 --presets --sound with the target's aud rising and no printed column falling beyond its noise floor on any moved file, and a new test that fails with the change short-circuited and passes restored; or (b) C:/t/<id>/finding.md with the measured cause and why it cannot be encoded. The orchestrator writes presets.json: hand any preset key over as C:/t/<id>/presets_key.patch. Write only under the declared touches and C:/t/<id>/."
+  },
+  {
+   "mcp": [],
+   "needs_main": false,
+   "needs_main_reason": null,
+   "depends_on": [],
+   "fork": null,
+   "branch": null,
+   "blocked_on": null,
+   "decision": null,
+   "offload": null,
+   "why_offload": null,
+   "lane": "serial",
+   "id": "aud-gap-5-title-tunes",
+   "title": "aud-gap: 5_Title_Tunes (ranking #60, floor gap +.0017)",
+   "source": "C:/t/aud-replay-floor-ranking-refresh/ranking.md rank 60",
+   "model": "sonnet",
+   "why_model": "diagnosis against a trace, default tier",
+   "effort": "high",
+   "why_effort": "attribution by hybrid replay; a plausible single-register fix often loses aud",
+   "mode": "subtask",
+   "why_mode": "confined to h2g/ + scratch, verified by byte-hash and A/B",
+   "touches": [
+    "rw:python/h2g/goatwriter",
+    "rw:python/h2g/detect.py",
+    "rw:python/h2g/convert.py",
+    "rw:python/h2g/cli.py",
+    "rw:python/presets.py",
+    "rw:python/h2g/patterns.py",
+    "rw:python/tests",
+    "r:host:C:/Users/mit/claude/c64server/SIDM2/SID/Hubbard_Rob",
+    "r:build/fidelity.json",
+    "r:presets.json",
+    "rw:python/h2g/vibrato_phase.py",
+    "rw:python/h2g/vibrato_hold.py",
+    "rw:C:/t/aud-gap-5-title-tunes",
     "r:C:/t/aud-replay-floor-ranking-refresh",
     "r:C:/t/aud-gap-chicken-song",
     "r:C:/t/aud-gap-master-of-magic"
    ],
-   "verify": "Base = the HEAD the runner launches from (93a2e79, v0.5.727). Copy python/tools/siddump-rt/siddump.exe and build/fidelity.json into the worktree first. Las_Vegas_Video_Poker.sid: ours .9484, replay floor .9502, gap +.0018. Use the replay-floor tools named in the previous gap tasks (C:/t/aud-gap-chicken-song/floor.py, hybrid.py; per-call emu10.py in C:/t/aud-gap-master-of-magic) copied to C:/t/<id>/ to attribute the gap to a voice and register family. Read every runs.jsonl/closed.jsonl record naming Las_Vegas first and repeat none of their refuted approaches. End (a) C:/t/<id>/final.patch derived from player bytes, no tuned constant: corpus byte-hash naming exactly the moved files, A/B fidelity.py -t 180 --presets --sound with the target's aud rising and no printed column falling beyond its noise floor on any moved file, and a new test that fails with the change short-circuited and passes restored; or (b) C:/t/<id>/finding.md with the measured cause and why it cannot be encoded. Write only under the declared touches and C:/t/<id>/."
+   "verify": "Base = the HEAD the runner launches from (dc9349d, v0.5.728). Copy python/tools/siddump-rt/siddump.exe and build/fidelity.json into the worktree first. 5_Title_Tunes.sid: ours .9750, replay floor .9767, gap +.0017 (its env floor reads .9516, so check the window first). Use the replay-floor tools (C:/t/aud-gap-chicken-song/floor.py, hybrid.py; per-call emu10.py in C:/t/aud-gap-master-of-magic) copied to C:/t/<id>/ to attribute the gap to a voice and register family. Read every runs.jsonl/closed.jsonl record naming 5_Title_Tunes first and repeat none of their refuted approaches. End (a) C:/t/<id>/final.patch derived from player bytes, no tuned constant: corpus byte-hash naming exactly the moved files, A/B fidelity.py -t 180 --presets --sound with the target's aud rising and no printed column falling beyond its noise floor on any moved file, and a new test that fails with the change short-circuited and passes restored; or (b) C:/t/<id>/finding.md with the measured cause and why it cannot be encoded. The orchestrator writes presets.json: hand any preset key over as C:/t/<id>/presets_key.patch. Write only under the declared touches and C:/t/<id>/."
   }
  ],
  "closed_archive": "closed.jsonl",
- "closed_count": 2140,
+ "closed_count": 2143,
  "closed": []
 }
