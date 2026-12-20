@@ -227,6 +227,47 @@ Two things follow from the call being the program's:
 Not recovered: a tied note's slide and vibrato cannot both run on one call at
 -S1, so the original's vibrato under a slide stays unsounded.
 
+**Gate 3 and the slide record** (`GATE3_VERIFIED`: Nemesis_the_Warlock, -S1).
+The update is the classic one with `LDA $E6D7,X / CMP #$03 / BCC` for its age
+gate, so the swing first shows on frame 3 (siddump of the original, voice 2's
+`$0C0A` notes: 1736 1400 then 1360 or 1408 or 1384 on frames 1-3, where our slide
+alone reads 1384, and from frame 4 on `base`, `base + 24`, `base`, `base - 24`
+rotated by the voice's history; the model's direction signs agree with the
+trace on 7272 of 7282 frames (frames 5-23 of the notes the trace holds, v0.5.726,
+historical). Three things kept the pass from reading it:
+
+* the record's own program (`$0C0A`: `65 00`, three `$F2` slide rows, `65 00`
+  on frame 4, stop; `$14A9`: two absolute-note rows and a `65 00`) has pitch
+  commands and a re-base, which every record the pass took was without. The
+  rows are events and keep their calls; a `+0` waveform row after a slide or an
+  absolute-note row re-bases the note and keeps its `+0` (`_kept_events`,
+  `slides`), where it is otherwise written "no note". The class is read from
+  the call after the record's last row, `rec_first` (frame 5 of `$0C0A`), per
+  record and not the gate's: the re-base takes frame 4's call, so that one
+  frame sits at offset 0 where the original's is 0 or +-1 (a wavetable row
+  cannot move and re-base in one call);
+* the copies pass `MAX_PATTERNS` (116 copies on 127 patterns, 243 against 208
+  with 114 of the sources left unplayed afterwards). The pass used to decline.
+  An orderlist byte from `$D0` up is a command, so the copies take the slots of
+  the patterns they leave unplayed (`REUSE_SLOTS`) and, where even that does
+  not fit, only the notes before a cutoff frame are phased, the cutoff taken
+  back a tenth of the lap at a time (`TRIM_TO_FIT`);
+* the wavetable's room: 29 classes at four rows each do not fit with a stem
+  per base clone. A base clone runs the record's own rows (`own_base`: with the
+  instrument vibrato off in the clone and no null steps, the record's rows
+  before the second row's pointer set are what the stem would lay, and the set
+  always takes effect) and a one-depth move that is the cycle's own step before
+  its entry row is no row (`folded`): the chain jumps to row `j - 1`. Both are
+  `COMPACT`, and both are read for the files `GATE3_VERIFIED` names only.
+
+Measured, Nemesis `-t 180 --presets --sound`, `vibrato_phase` on (v0.5.726 +
+this change; historical; C:/t/nemesis-vibrato-phase-m1): `aud` .9615 -> .9655,
+`cents` .9288 -> .9842, `tiefr` .7877 -> .9418, `bend` .79 -> .96, `travel`
+.83 -> .99, `depth` 1.057 -> 1.060 (away from 1), 999 of 1273 vibrating notes
+(357 of 447 in the first 9000 frames) in the original's phase, 385 of 480
+traced vibrating notes in the exact triangle from frame 5 to two frames before
+the next note (70 without).
+
 **The digi dialect** (`DIGI_VERIFIED`: Pygmies_Revenge, -S1). The update at
 `$1247` is the classic all-absolute one and its age gate `$12C4 LDA $1694,X /
 CMP #4 / BCC` is `FIRST_ACTIVE`'s (the swing first shows on frame 4 after a
@@ -290,6 +331,16 @@ from .vibrato_hold import (_NAME_AT, _PLAIN_WAVE_LAST, _STBL_AT, _VIBDELAY_AT,
 # past its note (tests/test_vibrato_phase_s1.py pins both).
 ALLOW_S1 = True
 STOP_AT_FETCH = True
+# The patterns' room caps a file's phased notes at the first part of its lap
+# instead of declining the whole pass (`phase_classic_vibrato`).
+TRIM_TO_FIT = True
+# Where the copies pass `MAX_PATTERNS`, they take the slots of the patterns they
+# leave unplayed rather than being appended (`phase_classic_vibrato`).
+REUSE_SLOTS = True
+# The files `GATE3_VERIFIED` names spend fewer wavetable rows per class: a base
+# clone runs the record's own rows and a one-depth move that is the cycle's own
+# step is no row (`phase_classic_vibrato`, `own_base`, `folded`).
+COMPACT = True
 # The age at which the classic update starts to write the swing: `$E289
 # LDA $E587,X / CMP #$04 / BCC` in ACE_II. The update runs from frame 1.
 FIRST_ACTIVE = 4
@@ -371,6 +422,13 @@ EARLY_MAX_CLONES: Optional[int] = None
 EARLY_SKIP_TIED = True
 CMD_PORTAUP, CMD_PORTADOWN = 1, 2           # gcommon.h
 _AGE_GATE = bytes([0xC9, FIRST_ACTIVE, 0x90])     # CMP #4 / BCC
+# The three-frame age gate (`CMP #3 / BCC`), read for the files named here
+# only: Nemesis_the_Warlock's update (`$E261 LDA $E6D7,X / CMP #$03 / BCC`) is
+# the classic one with the gate at 3, and its record's own wavetable program
+# (a three-row slide, then a re-base on the note) runs through frames 0-4
+# (module docstring, "Gate 3 and the slide record").
+GATE3_VERIFIED = frozenset({"Nemesis the Warlock"})
+_AGE_GATE3 = bytes([0xC9, 3, 0x90])                # CMP #3 / BCC
 _MAX_RECORDS = 62                                  # GT_TEMPO_INSTRUMENT - 1
 # Notes shorter than this (in frames, fetch to next fetch) show no swing the
 # class could differ on: frame 4 is the first, frame 5 the first step.
@@ -717,17 +775,27 @@ def _record_byte(sid: SidFile, det: Detection, rec: Optional[int]
     return sid.data[off] if 0 <= off < len(sid.data) else None
 
 
-def _age_gate(sid: SidFile, det: Detection) -> bool:
-    """Whether the update's swing is written from age `FIRST_ACTIVE` on."""
+def _age_gate_at(sid: SidFile, det: Detection) -> Optional[int]:
+    """The age the update's swing is written from: `FIRST_ACTIVE`, or 3 in a
+    file `GATE3_VERIFIED` names (`LDA abs,X / CMP #g / BCC`), else None."""
     site = _find_vibrato_site(sid, det)
     if site is None:
-        return False
+        return None
     window = bytes(sid.data[site[1]:site[1] + 0x140])
-    return window.find(_AGE_GATE) >= 3 and _age_load(window)
+    if _age_load(window, _AGE_GATE):
+        return FIRST_ACTIVE
+    if sid.name in GATE3_VERIFIED and _age_load(window, _AGE_GATE3):
+        return _AGE_GATE3[1]
+    return None
 
 
-def _age_load(window: bytes) -> bool:
-    at = window.find(_AGE_GATE)
+def _age_gate(sid: SidFile, det: Detection) -> bool:
+    """Whether the update's swing is written from an age the pass reads."""
+    return _age_gate_at(sid, det) is not None
+
+
+def _age_load(window: bytes, gate: bytes = _AGE_GATE) -> bool:
+    at = window.find(gate)
     return at >= 3 and window[at - 3] == 0xBD      # LDA abs,X
 
 
@@ -761,8 +829,9 @@ def first_active(sid: SidFile, det: Detection) -> Optional[int]:
     first writes its swing: `FIRST_ACTIVE` behind an age gate,
     `EARLY_FIRST_ACTIVE` behind a duration gate of a file `EARLY_VERIFIED`
     names, None where neither is read."""
-    if _age_gate(sid, det):
-        return FIRST_ACTIVE
+    gate = _age_gate_at(sid, det)
+    if gate is not None:
+        return gate
     if sid.name in EARLY_VERIFIED and _duration_gate(sid, det):
         return EARLY_FIRST_ACTIVE
     return None
@@ -1092,7 +1161,8 @@ def stem_rows(kept: Dict[int, tuple], nb: int, t_row: int,
 
 
 def chain_rows(kept: Dict[int, tuple], n: int, a_move: int, calls: int,
-               t_row: int, null_row: tuple, move_rows: Dict[int, tuple]
+               t_row: int, null_row: tuple, move_rows: Dict[int, tuple],
+               first: int = FIRST_ACTIVE, ends_at_move: bool = False
                ) -> List[tuple]:
     """The rows `CMD_SETWAVEPTR` on the second pattern row starts, running
     from call `t_row` to the first call of the shared loop (`calls *
@@ -1100,8 +1170,9 @@ def chain_rows(kept: Dict[int, tuple], n: int, a_move: int, calls: int,
     the span, `n` zero-speed steps on the latest free calls before frame 4,
     and on frame 4's first call the move of `a_move` depths. An event that
     falls on the move goes one call after it. `_Unsupported` where the span
-    does not hold it."""
-    t_a = FIRST_ACTIVE * calls
+    does not hold it. `ends_at_move` stops the rows before that call, for a
+    chain whose jump lands on a step of the cycle that IS the move."""
+    t_a = first * calls
     t_l = t_a + calls
     tl = {t: row for t, row in kept.items() if t_row <= t < t_a}
     if a_move:
@@ -1118,7 +1189,8 @@ def chain_rows(kept: Dict[int, tuple], n: int, a_move: int, calls: int,
         raise _Unsupported()
     for t in (free[len(free) - n:] if n else []):
         tl[t] = null_row
-    return _lay_out(tl, t_row, t_l, _last_wave(kept, t_row))
+    return _lay_out(tl, t_row, t_a if ends_at_move else t_l,
+                    _last_wave(kept, t_row))
 
 
 def early_frame_rows(calls: int) -> int:
@@ -1276,18 +1348,31 @@ def simulate(rows: List[tuple], stbl: List[tuple], start: int, calls: int,
     return out
 
 
-def _kept_events(events: Dict[int, tuple]) -> Dict[int, tuple]:
+def _kept_events(events: Dict[int, tuple], slides: bool = False
+                 ) -> Dict[int, tuple]:
     """`vibrato_hold`'s reading of a program's own rows: a waveform row that
-    is not the attack re-bases the pitch on no note."""
+    is not the attack re-bases the pitch on no note.
+
+    `slides` (a record `GATE3_VERIFIED` reads): after a slide row or a row on
+    another note the pitch is off the note, and a waveform row on `+0` is what
+    puts it back (Nemesis' `$0C0A` record: three `$F2` rows, then `65 00` on
+    frame 4; its `$14A9`: two absolute-note rows, then `65 00`), so it keeps
+    its note."""
     kept: Dict[int, tuple] = {}
     gate = None
+    slid = False
     for t in sorted(events):
         left, right = events[t]
         if GT_WAVE_LAST_DELAY < left <= _PLAIN_WAVE_LAST:
             rising = bool(left & 1) and gate is not True
             gate = bool(left & 1)
-            if t > 0 and right == 0 and not rising:
+            if t > 0 and right == 0 and not rising and not (slides and slid):
                 right = GT_WAVE_NO_NOTE
+            # A row on an absolute or offset note moves the pitch off the
+            # note as a slide does.
+            slid = right not in (0, GT_WAVE_NO_NOTE)
+        elif left in (WAVECMD_PORTAUP, WAVECMD_PORTADOWN):
+            slid = True
         kept[t] = (left, right)
     return kept
 
@@ -1451,54 +1536,9 @@ def phase_classic_vibrato(blob: bytes, sid: SidFile, det: Detection,
                     and blob[start + r * 4 + 3]):
                 return blob
     t_a = first * m
-    t_l = t_a + m
-
-    # The records whose program a class can start from.
-    taken: Dict[int, dict] = {}
-    for k in {n["record"] for n in notes}:
-        rec = recs[k - 1]
-        wptr, vptr = rec[_WAVE_AT], rec[_STBL_AT]
-        byte = _uv._vibrato_byte(bytes(rec[_NAME_AT:_RECORD_LEN]))
-        if not wptr or not vptr or not byte or vptr > len(stbl):
-            continue
-        bound = (byte & VIBRATO_BOUND_MASK) >> VIBRATO_BOUND_SHIFT
-        shift = byte & VIBRATO_SHIFT_MASK
-        if bound < 2 or stbl[vptr - 1][0] < SPEED_NOTE_RELATIVE:
-            continue
-        prog = _program(wtbl, wptr)
-        if prog is None:
-            continue
-        events, end_t, last_row = prog
-        if any(WAVECMD_PORTAUP <= left <= _WAVECMD_VIBRATO
-               for left, _right in events.values()):
-            continue
-        if any(wptr <= p <= last_row for p in pointed):
-            continue
-        if _record_delay_frames(sid, det, rec) is not None:
-            continue
-        kept_ev = _kept_events(events)
-        if m == 1 and (end_t > t_l or any(t >= t_l for t in kept_ev)):
-            # The explicit cycle is a bare loop: an event after frame 4
-            # would have to be merged into it.
-            continue
-        taken[k] = dict(kept=kept_ev, end_t=end_t, bound=bound,
-                        shift=shift, byte=byte, wptr=wptr)
-
-    # Every class, its weight in frames and its notes.
-    classes: Dict[tuple, dict] = {}
-    for note in notes:
-        k = note["record"]
-        if early and EARLY_SKIP_TIED and note.get("tie_next"):
-            continue
-        cls = (classify(note, explicit=(m == 1 or early))
-               if k in taken else None)
-        if cls is None or note["byte"] != taken[k]["byte"]:
-            continue
-        key = (k, cls[0], cls[1])
-        c = classes.setdefault(key, dict(weight=0, notes=[]))
-        c["weight"] += (note["life"] if note["frame"] < WEIGHT_WINDOW
-                        else note["life"] * LATE_WEIGHT)
-        c["notes"].append(note["place"])
+    # A record whose own program slides and re-bases (`GATE3_VERIFIED`) starts
+    # its swing on the call after its last row, per record (`rec_first`).
+    slides_ok = m == 1 and sid.name in GATE3_VERIFIED
 
     # The second pattern row's first call: the program time `CMD_SETWAVEPTR`
     # on it takes effect at (`t_row`), the row clock in calls.
@@ -1518,8 +1558,70 @@ def phase_classic_vibrato(blob: bytes, sid: SidFile, det: Detection,
         # The note's call 0 runs no wavetable row: program time is the call
         # - 1.
         t_row = int(row_len * m) - 1
-        if not 1 < t_row < t_a:
+        if not slides_ok and not 1 < t_row < t_a:
             return blob
+
+    def t_row_ok(rec_first: int) -> bool:
+        """Whether a slide record's chain can start on the second row: its
+        pointer is taken no later than the record's own swing begins."""
+        return t_row is not None and 1 < t_row <= rec_first * m
+
+    # The records whose program a class can start from.
+    taken: Dict[int, dict] = {}
+    for k in {n["record"] for n in notes}:
+        rec = recs[k - 1]
+        wptr, vptr = rec[_WAVE_AT], rec[_STBL_AT]
+        byte = _uv._vibrato_byte(bytes(rec[_NAME_AT:_RECORD_LEN]))
+        if not wptr or not vptr or not byte or vptr > len(stbl):
+            continue
+        bound = (byte & VIBRATO_BOUND_MASK) >> VIBRATO_BOUND_SHIFT
+        shift = byte & VIBRATO_SHIFT_MASK
+        if bound < 2 or stbl[vptr - 1][0] < SPEED_NOTE_RELATIVE:
+            continue
+        prog = _program(wtbl, wptr)
+        if prog is None:
+            continue
+        events, end_t, last_row = prog
+        cmds = [left for left, _right in events.values()
+                if WAVECMD_PORTAUP <= left <= _WAVECMD_VIBRATO]
+        if cmds and not (slides_ok and all(
+                c in (WAVECMD_PORTAUP, WAVECMD_PORTADOWN) for c in cmds)):
+            continue
+        if any(wptr <= p <= last_row for p in pointed):
+            continue
+        if _record_delay_frames(sid, det, rec) is not None:
+            continue
+        kept_ev = _kept_events(events, slides=slides_ok)
+        rec_first = first
+        if slides_ok and kept_ev:
+            rec_first = max(first, max(kept_ev) + 1)
+            if not t_row_ok(rec_first):
+                continue
+        rec_l = rec_first * m + m
+        if m == 1 and (end_t > rec_l or any(t >= rec_l for t in kept_ev)):
+            # The explicit cycle is a bare loop: an event after frame 4
+            # would have to be merged into it.
+            continue
+        taken[k] = dict(kept=kept_ev, end_t=end_t, bound=bound,
+                        shift=shift, byte=byte, wptr=wptr, first=rec_first,
+                        t_l=rec_l)
+
+    # Every class, its weight in frames and its notes.
+    classes: Dict[tuple, dict] = {}
+    for note in notes:
+        k = note["record"]
+        if early and EARLY_SKIP_TIED and note.get("tie_next"):
+            continue
+        cls = (classify(dict(note, first=taken[k]["first"]),
+                        explicit=(m == 1 or early))
+               if k in taken else None)
+        if cls is None or note["byte"] != taken[k]["byte"]:
+            continue
+        key = (k, cls[0], cls[1])
+        c = classes.setdefault(key, dict(weight=0, notes=[]))
+        c["weight"] += (note["life"] if note["frame"] < WEIGHT_WINDOW
+                        else note["life"] * LATE_WEIGHT)
+        c["notes"].append(note["place"])
 
     # Programs are built from symbolic rows (a first byte above $FF: the null
     # step, a move, the held step) so that two classes' rows can be compared
@@ -1543,10 +1645,39 @@ def phase_classic_vibrato(blob: bytes, sid: SidFile, det: Detection,
             return nb, n - nb
         raise _Unsupported()
 
+    def own_base(nb):
+        """Whether a base clone runs the record's own rows (`COMPACT`) rather
+        than a stem of its own: with the instrument vibrato off in the clone
+        and no null steps (`nb`), the record's rows before the second pattern
+        row's pointer set are what the stem would lay, and the pointer set
+        always takes effect (a note whose second row is no free row is not
+        mapped), so nothing after them is ever read."""
+        return COMPACT and slides_ok and not early and nb == 0
+
+    def folded(key):
+        """Whether the class's move is the cycle's own step before the row it
+        enters (`COMPACT`): a one-depth move, then the cycle from row `j`, is
+        the cycle from row `j - 1` when that row steps the move's way, and the
+        chain keeps its events and loses the move's row. A chain must keep
+        one row that is no jump, which `CMD_SETWAVEPTR` would run first."""
+        k, j, a = key
+        if not (COMPACT and slides_ok) or early or abs(a) != 1:
+            return False
+        info = taken[k]
+        b = info["bound"]
+        cyc = [1] * b + [-1] * b
+        if cyc[(j - 1) % (2 * b)] != a:
+            return False
+        t_a = info["first"] * m
+        return any(t_row <= t < t_a for t in info["kept"])
+
     def chain_spec(key):
         k, n, a = key
         info = taken[k]
         _nb, n2 = split(key)
+        if folded(key):
+            return chain_rows(info["kept"], n2, 0, m, t_row, (_SYM_NULL, 0),
+                              {}, info["first"], ends_at_move=True)
         moves: Dict[int, tuple] = {}
         if a:
             if abs(a) > 2 or (abs(a) == 2 and info["shift"] < 1):
@@ -1555,7 +1686,8 @@ def phase_classic_vibrato(blob: bytes, sid: SidFile, det: Detection,
         if early:
             return early_rows(info["kept"], info["end_t"], info["bound"],
                               n, m, first, moves.get(a))
-        return chain_rows(info["kept"], n2, a, m, t_row, (_SYM_NULL, 0), moves)
+        return chain_rows(info["kept"], n2, a, m, t_row, (_SYM_NULL, 0), moves,
+                          info["first"])
 
     def concrete(rows, info):
         out = []
@@ -1582,14 +1714,17 @@ def phase_classic_vibrato(blob: bytes, sid: SidFile, det: Detection,
         rotation at -S1, the loop's first row otherwise."""
         if early:
             return early_entry(key[0], key[1])
+        if folded(key):
+            return (key[1] - 1) % (2 * taken[key[0]]["bound"])
         return key[1] if m == 1 else 0
 
     def loop_key(info):
         if early:
             return ((), 0, info["bound"], info["shift"])
-        tail = tuple(sorted((t - t_l, row) for t, row in info["kept"].items()
-                            if t >= t_l))
-        return (tail, max(0, info["end_t"] - t_l), info["bound"], info["shift"])
+        i_l = info["t_l"]
+        tail = tuple(sorted((t - i_l, row) for t, row in info["kept"].items()
+                            if t >= i_l))
+        return (tail, max(0, info["end_t"] - i_l), info["bound"], info["shift"])
 
     def loop_rows_for(lkey, first_row):
         tail, end, bnd, _s = lkey
@@ -1660,7 +1795,7 @@ def phase_classic_vibrato(blob: bytes, sid: SidFile, det: Detection,
                     extra = len(loop_rows_for(lkey, 1))
                 except _Unsupported:
                     continue
-            if not early and (key[0], nb) not in bases:
+            if not early and (key[0], nb) not in bases and not own_base(nb):
                 try:
                     stem = stem_rows(info["kept"], nb, t_row, (_SYM_NULL, 0))
                 except _Unsupported:
@@ -1682,16 +1817,20 @@ def phase_classic_vibrato(blob: bytes, sid: SidFile, det: Detection,
             loops[lkey] = len(wtbl) + 1
             wtbl.extend(concrete(loop_rows_for(lkey, len(wtbl) + 1), info))
         if not early and (key[0], nb) not in bases:
-            stem = stem_rows(info["kept"], nb, t_row, (_SYM_NULL, 0))
-            skey = (tuple(stem), info["bound"] if nb else None)
-            if skey not in stems:
-                # The jump closing a stem is never reached (the second row's
-                # `CMD_SETWAVEPTR` takes the pointer first), so any loop will
-                # do and two records with the same events share the rows.
-                stems[skey] = len(wtbl) + 1
-                wtbl.extend(concrete(stem, info))
-                wtbl.append((GT_WAVE_JUMP, min(loops.values())))
-            bases[(key[0], nb)] = stems[skey]
+            if own_base(nb):
+                bases[(key[0], nb)] = info["wptr"]
+            else:
+                stem = stem_rows(info["kept"], nb, t_row, (_SYM_NULL, 0))
+                skey = (tuple(stem), info["bound"] if nb else None)
+                if skey not in stems:
+                    # The jump closing a stem is never reached (the second
+                    # row's `CMD_SETWAVEPTR` takes the pointer first), so any
+                    # loop will do and two records with the same events share
+                    # the rows.
+                    stems[skey] = len(wtbl) + 1
+                    wtbl.extend(concrete(stem, info))
+                    wtbl.append((GT_WAVE_JUMP, min(loops.values())))
+                bases[(key[0], nb)] = stems[skey]
             rec = bytearray(recs[key[0] - 1])
             rec[_WAVE_AT] = bases[(key[0], nb)]
             rec[_STBL_AT] = 0
@@ -1719,145 +1858,177 @@ def phase_classic_vibrato(blob: bytes, sid: SidFile, det: Detection,
     if not made:
         return blob
 
-    # Which row of which orderlist position names which base clone, and
-    # which chain the row after it starts. A note whose next row is missing,
-    # is a fetch or carries a command is left as it was.
-    want: Dict[Tuple[int, int, int], Dict[int, tuple]] = {}
-    for key in made:
-        nb, _n2 = split(key)
-        for (ti, i, play, r) in classes[key]["notes"]:
-            want.setdefault((ti, i, play), {})[r] = (key[0], nb, made[key])
-    subtunes = blob[HEADER_LEN]
-    pos = HEADER_LEN + 1
-    tracks = []
-    for _ in range(subtunes * 3):
-        n = blob[pos]
-        tracks.append((pos + 1, bytes(blob[pos + 1:pos + n + 2])))
-        pos += n + 2
-    first_named: Dict[int, bool] = {}
-    for p, (start, nrows) in enumerate(pats):
-        first_named[p] = False
-        for r in range(nrows):
-            n = blob[start + r * 4]
-            if n == 0xFF:
-                break
-            if GT_FIRST_NOTE <= n <= GT_LAST_NOTE:
-                first_named[p] = bool(blob[start + r * 4 + 1])
-                break
-    plans = []
-    stop_rows: Dict[Tuple[int, int], Dict[int, int]] = {}
-    forced: Dict[Tuple[int, int], int] = {}
-    lost = {"repeat": 0, "next row": 0, "live at the end": 0}
-    for ti, (off, order) in enumerate(tracks):
-        entries = _uv._rows(order, pats, blob)
-        for e, (i, p, repeat, _trans, rows) in enumerate(entries):
-            maps = [want.get((ti, i, play)) for play in range(repeat)]
-            if maps[0] and any(mp != maps[0] for mp in maps):
-                lost["repeat"] += len(maps[0])
-                maps = [None] * repeat
-            if not maps[0] and (ti, e) not in forced:
-                continue
-            mapping = {}
-            stops: Dict[int, int] = {}
-            for r, val in (maps[0] or {}).items():
-                nxt = rows[r + 1] if r + 1 < len(rows) else None
-                if early:
-                    mapping[r] = val
-                elif (nxt is not None and nxt[2] == 0
-                        and not GT_FIRST_NOTE <= nxt[0] <= GT_LAST_NOTE):
-                    if m == 1 and STOP_AT_FETCH:
-                        # At -S1 the program steps on every call and so
-                        # starves the pattern effect of whatever follows (a
-                        # tie's slide, a slide on a rest row). A next NOTE
-                        # row that is no tie restarts the wavetable and ends
-                        # the program by itself; where a pitch command is in
-                        # the way the program is stopped, `CMD_SETWAVEPTR 0`,
-                        # on the row before that note, which must be free.
-                        note_at = next((q for q in range(r + 1, len(rows))
-                                        if GT_FIRST_NOTE <= rows[q][0]
-                                        <= GT_LAST_NOTE), None)
-                        if note_at is None:
-                            # The note runs to the pattern's end: what
-                            # follows is the pattern again (a repeat) and
-                            # the next entry; both must reach a note
-                            # with no pitch command on the way.
-                            follow = [entries[e + 1][4]
-                                      if e + 1 < len(entries) else None]
-                            if repeat > 1:
-                                follow.append(rows)
-                            if any(_quiet_to_note(f) is not True
-                                   for f in follow):
-                                lost["next row"] += 1
-                                continue
-                        elif any(rows[q][2] in _PITCH_COMMANDS
-                                 for q in range(r + 1, note_at + 1)):
-                            stop = note_at - 1
-                            if (stop < r + 2 or rows[stop][2]
-                                    or stop in stops.values()
-                                    or stop in {x + 1 for x in mapping}):
-                                lost["next row"] += 1
-                                continue
-                            stops[r] = stop
-                    mapping[r] = val
-                else:
-                    lost["next row"] += 1
-            if not mapping and (ti, e) not in forced:
-                continue
-            start, nrows = pats[p]
-            body, live = respell(bytearray(blob[start:start + nrows * 4]),
-                                 nrows, mapping, forced.get((ti, e)))
-            if live is not None:
-                # A clone is still the current instrument at the pattern's
-                # end: safe where the next entry's first note names its own,
-                # else that note is named after it, in a copy of its pattern.
-                # A pattern played `repeat` times meets its own first note
-                # on every play after the first: where that note names an
-                # instrument the clone left live is replaced there, as it is
-                # at the next entry (Thanatos voice 0's 16-note pattern, three
-                # plays, 48 notes, was given up whole for it).
-                nxt_e = e + 1
-                if (nxt_e >= len(entries)
-                        or (repeat > 1 and not first_named.get(p, False))):
-                    lost["live at the end"] += len(mapping)
+    # The notes the patterns have room for: every note of the first lap, and
+    # where the copies would pass `MAX_PATTERNS` (or the clones the 62
+    # instruments), only the notes before a cutoff frame, the cutoff taken
+    # back a tenth of the lap at a time (`TRIM_TO_FIT`).
+    frame_at = {n["place"]: n["frame"] for n in notes}
+    last_frame = max(frame_at.values())
+    cutoffs: List[Optional[int]] = [None]
+    if TRIM_TO_FIT:
+        cutoffs += [last_frame * k // 10 for k in range(9, 0, -1)]
+    for cutoff_i, cutoff in enumerate(cutoffs):
+        # Which row of which orderlist position names which base clone, and
+        # which chain the row after it starts. A note whose next row is missing,
+        # is a fetch or carries a command is left as it was.
+        want: Dict[Tuple[int, int, int], Dict[int, tuple]] = {}
+        for key in made:
+            nb, _n2 = split(key)
+            for place in classes[key]["notes"]:
+                if cutoff is not None and frame_at[place] >= cutoff:
                     continue
-                if not first_named.get(entries[nxt_e][1], False):
-                    forced[(ti, nxt_e)] = live
-            stop_rows[(ti, i)] = stops
-            plans.append((off + i, p, mapping, body, nrows, (ti, i, repeat)))
-    if not plans:
-        return blob
-    keys = sorted({(k, nb) for _o, _p, mp, _b, _n, _t in plans
-                   for (k, nb, _a) in mp.values()})
-    clone_of = {key: count + 1 + j for j, key in enumerate(keys)}
-    rec_of = dict(new_records)
-    bodies: Dict[bytes, int] = {}
-    new_patterns: List[bytes] = []
-    repoint: Dict[int, int] = {}
-    for at, _p, mapping, body, nrows, _t in plans:
-        for r, (k, nb, chain) in mapping.items():
-            body[r * 4 + 1] = clone_of[(k, nb)]
-            if not early:
-                body[(r + 1) * 4 + 2] = CMD_SETWAVEPTR
-                body[(r + 1) * 4 + 3] = chain
-        for stop in stop_rows.get(_t[:2], {}).values():
-            body[stop * 4 + 2] = CMD_SETWAVEPTR
-            body[stop * 4 + 3] = 0
-        raw = bytes([nrows]) + bytes(body)
-        if raw not in bodies:
-            bodies[raw] = len(pats) + len(new_patterns)
-            new_patterns.append(raw)
-        repoint[at] = bodies[raw]
-    if (count + len(keys) > _MAX_RECORDS
-            or len(pats) + len(new_patterns) > MAX_PATTERNS):
-        if log:
-            log(f"Phased vibrato..........: declined, {len(keys)} clone(s) and "
-                f"{len(new_patterns)} pattern copies would need "
-                f"{count + len(keys)} instruments and "
-                f"{len(pats) + len(new_patterns)} patterns")
-        return blob
+                (ti, i, play, r) = place
+                want.setdefault((ti, i, play), {})[r] = (key[0], nb, made[key])
+        subtunes = blob[HEADER_LEN]
+        pos = HEADER_LEN + 1
+        tracks = []
+        for _ in range(subtunes * 3):
+            n = blob[pos]
+            tracks.append((pos + 1, bytes(blob[pos + 1:pos + n + 2])))
+            pos += n + 2
+        first_named: Dict[int, bool] = {}
+        for p, (start, nrows) in enumerate(pats):
+            first_named[p] = False
+            for r in range(nrows):
+                n = blob[start + r * 4]
+                if n == 0xFF:
+                    break
+                if GT_FIRST_NOTE <= n <= GT_LAST_NOTE:
+                    first_named[p] = bool(blob[start + r * 4 + 1])
+                    break
+        plans = []
+        stop_rows: Dict[Tuple[int, int], Dict[int, int]] = {}
+        forced: Dict[Tuple[int, int], int] = {}
+        lost = {"repeat": 0, "next row": 0, "live at the end": 0}
+        for ti, (off, order) in enumerate(tracks):
+            entries = _uv._rows(order, pats, blob)
+            for e, (i, p, repeat, _trans, rows) in enumerate(entries):
+                maps = [want.get((ti, i, play)) for play in range(repeat)]
+                if maps[0] and any(mp != maps[0] for mp in maps):
+                    lost["repeat"] += len(maps[0])
+                    maps = [None] * repeat
+                if not maps[0] and (ti, e) not in forced:
+                    continue
+                mapping = {}
+                stops: Dict[int, int] = {}
+                for r, val in (maps[0] or {}).items():
+                    nxt = rows[r + 1] if r + 1 < len(rows) else None
+                    if early:
+                        mapping[r] = val
+                    elif (nxt is not None and nxt[2] == 0
+                            and not GT_FIRST_NOTE <= nxt[0] <= GT_LAST_NOTE):
+                        if m == 1 and STOP_AT_FETCH:
+                            # At -S1 the program steps on every call and so
+                            # starves the pattern effect of whatever follows (a
+                            # tie's slide, a slide on a rest row). A next NOTE
+                            # row that is no tie restarts the wavetable and ends
+                            # the program by itself; where a pitch command is in
+                            # the way the program is stopped, `CMD_SETWAVEPTR 0`,
+                            # on the row before that note, which must be free.
+                            note_at = next((q for q in range(r + 1, len(rows))
+                                            if GT_FIRST_NOTE <= rows[q][0]
+                                            <= GT_LAST_NOTE), None)
+                            if note_at is None:
+                                # The note runs to the pattern's end: what
+                                # follows is the pattern again (a repeat) and
+                                # the next entry; both must reach a note
+                                # with no pitch command on the way.
+                                follow = [entries[e + 1][4]
+                                          if e + 1 < len(entries) else None]
+                                if repeat > 1:
+                                    follow.append(rows)
+                                if any(_quiet_to_note(f) is not True
+                                       for f in follow):
+                                    lost["next row"] += 1
+                                    continue
+                            elif any(rows[q][2] in _PITCH_COMMANDS
+                                     for q in range(r + 1, note_at + 1)):
+                                stop = note_at - 1
+                                if (stop < r + 2 or rows[stop][2]
+                                        or stop in stops.values()
+                                        or stop in {x + 1 for x in mapping}):
+                                    lost["next row"] += 1
+                                    continue
+                                stops[r] = stop
+                        mapping[r] = val
+                    else:
+                        lost["next row"] += 1
+                if not mapping and (ti, e) not in forced:
+                    continue
+                start, nrows = pats[p]
+                body, live = respell(bytearray(blob[start:start + nrows * 4]),
+                                     nrows, mapping, forced.get((ti, e)))
+                if live is not None:
+                    # A clone is still the current instrument at the pattern's
+                    # end: safe where the next entry's first note names its own,
+                    # else that note is named after it, in a copy of its pattern.
+                    # A pattern played `repeat` times meets its own first note
+                    # on every play after the first: where that note names an
+                    # instrument the clone left live is replaced there, as it is
+                    # at the next entry (Thanatos voice 0's 16-note pattern, three
+                    # plays, 48 notes, was given up whole for it).
+                    nxt_e = e + 1
+                    if (nxt_e >= len(entries)
+                            or (repeat > 1 and not first_named.get(p, False))):
+                        lost["live at the end"] += len(mapping)
+                        continue
+                    if not first_named.get(entries[nxt_e][1], False):
+                        forced[(ti, nxt_e)] = live
+                stop_rows[(ti, i)] = stops
+                plans.append((off + i, p, mapping, body, nrows, (ti, i, repeat)))
+        if not plans:
+            return blob
+        keys = sorted({(k, nb) for _o, _p, mp, _b, _n, _t in plans
+                       for (k, nb, _a) in mp.values()})
+        clone_of = {key: count + 1 + j for j, key in enumerate(keys)}
+        rec_of = dict(new_records)
+        bodies: Dict[bytes, int] = {}
+        new_patterns: List[bytes] = []
+        repoint: Dict[int, int] = {}
+        for at, _p, mapping, body, nrows, _t in plans:
+            for r, (k, nb, chain) in mapping.items():
+                body[r * 4 + 1] = clone_of[(k, nb)]
+                if not early:
+                    body[(r + 1) * 4 + 2] = CMD_SETWAVEPTR
+                    body[(r + 1) * 4 + 3] = chain
+            for stop in stop_rows.get(_t[:2], {}).values():
+                body[stop * 4 + 2] = CMD_SETWAVEPTR
+                body[stop * 4 + 3] = 0
+            raw = bytes([nrows]) + bytes(body)
+            if raw not in bodies:
+                bodies[raw] = len(new_patterns)
+                new_patterns.append(raw)
+            repoint[at] = bodies[raw]
+        # Where each copy goes: appended after the song's patterns, and where
+        # that would pass `MAX_PATTERNS` (an orderlist byte from `$D0` up is a
+        # command, so a number there cannot be named, and the sources the
+        # copies leave unplayed are dropped only afterwards) into the slots
+        # those sources free (`TRIM_TO_FIT`).
+        slot_of = [len(pats) + j for j in range(len(new_patterns))]
+        n_after = len(pats) + len(new_patterns)
+        reuse = REUSE_SLOTS and n_after > MAX_PATTERNS
+        if reuse:
+            now = bytearray(blob)
+            for at in repoint:
+                now[at] = GT_COMMAND_FLOOR          # names no pattern
+            free = sorted(set(pattern_references(_tracks_of(blob)[1]))
+                          - set(pattern_references(_tracks_of(bytes(now))[1])))
+            slot_of = [free[j] if j < len(free) else len(pats) + j - len(free)
+                       for j in range(len(new_patterns))]
+            n_after = len(pats) + max(0, len(new_patterns) - len(free))
+        if count + len(keys) > _MAX_RECORDS or n_after > MAX_PATTERNS:
+            if cutoff_i + 1 < len(cutoffs):
+                continue
+            if log:
+                log(f"Phased vibrato..........: declined, {len(keys)} clone(s) and "
+                    f"{len(new_patterns)} pattern copies would need "
+                    f"{count + len(keys)} instruments and "
+                    f"{n_after} patterns")
+            return blob
+        break
     out = bytearray(blob)
-    for at, p in repoint.items():
-        out[at] = p
+    for at, j in repoint.items():
+        out[at] = slot_of[j]
     res = bytearray(out[:instr_at])
     res.append(count + len(keys))
     res += out[recs_at:recs_at + count * _RECORD_LEN]
@@ -1867,10 +2038,21 @@ def phase_classic_vibrato(blob: bytes, sid: SidFile, det: Detection,
         res += bytes([len(table)])
         res += bytes(left for left, _right in table)
         res += bytes(right for _left, right in table)
-    res.append(len(pats) + len(new_patterns))
-    res += out[patt_at + 1:]
-    for raw in new_patterns:
-        res += raw
+    if reuse:
+        table = [bytes(out[start - 1:start + nrows * 4])
+                 for start, nrows in pats]
+        for j, raw in enumerate(new_patterns):
+            if slot_of[j] < len(table):
+                table[slot_of[j]] = raw
+            else:
+                table.append(raw)
+        res.append(len(table))
+        res += b"".join(table)
+    else:
+        res.append(len(pats) + len(new_patterns))
+        res += out[patt_at + 1:]
+        for raw in new_patterns:
+            res += raw
     if log:
         frame_of = {n["place"]: n["frame"] for n in notes}
         covered = [(ti, i, play, r) for _o, _p, mp, _b, _n, (ti, i, rep)

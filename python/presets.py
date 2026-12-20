@@ -1070,6 +1070,11 @@ EXCLUDED_FROM_ALWAYS = {
     # challenge, v0.5.678, historical: Trans-Atlantic depth .72 -> .85, bend
     # .73 -> .81, Nineteen depth .80 -> 1.05; IK_plus travel .98 -> .96 and
     # Bangkok_Knights aud -.001, so those two stay off; docs/OPTIONS.md).
+    # Nemesis_the_Warlock's three-frame age gate and slide record are read
+    # (v0.5.726 + task nemesis-vibrato-phase-m1; h2g.vibrato_phase, "Gate 3 and the slide record":
+    # `aud` .9615 -> .9655, `cents` .929 -> .984, `tiefr` .788 -> .942,
+    # historical, -t 180 --presets --sound). NOT shipped: 2 of 40 `$0B09` notes
+    # dip to -400 on frame 4 where the original reads 0 (v0.5.727).
     "vibrato_phase",
     # `prev_class_firstwave`: the note-init frame shows the previous note's
     # last waveform, as the original's does (h2g.prev_class_firstwave). Per

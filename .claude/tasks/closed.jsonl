@@ -2114,3 +2114,21 @@
 {"id":"aud-gap-bangkok-knights","closed_by":"measured:2026-12-18","reason":"trade patch HELD at C:/t/aud-gap-bangkok-knights/final.patch (vib 1.00 -> .79, cfrm 96 -> 71%); follow-up bangkok-knights-voice12-frequency opened"}
 {"id":"aud-gap-deep-strike","closed_by":"measured:2026-12-18","reason":"done (b): 3-row lattice plus capped content pieces, no lever"}
 {"id":"aud-gap-sanxion","closed_by":"measured:2026-12-18","reason":"done (b): classic vibrato at m < 3 refused by phase_classic_vibrato, no lever"}
+{"id":"aud-gap-lightforce","closed_by":"256fd63","reason":"landed v0.5.726: filter_priority per-song on Lightforce, aud .9538 -> .9565; corpus-wide default HELD (trades on 7 files)"}
+{"id":"crazy-comets-voice0-vibrato-triangle","closed_by":"measured:2026-12-18","reason":"done (b): speed-table vibrato cannot spell the one-sided global triangle; ceiling +.0022 needs a wavetable program"}
+{"id":"bangkok-knights-voice12-frequency","closed_by":"measured:2026-12-18","reason":"done (b): voice 1/2 offsets are a drum frequency loop; voice 0 is freqtbl rounding under 2 cents"}
+{"id":"aud-gap-wiz","closed_by":"measured:2026-12-18","reason":"done (b): no lever"}
+{"id":"aud-gap-shockway-rider","closed_by":"measured:2026-12-18","reason":"done (b): no lever"}
+{"id":"aud-gap-ik-plus","closed_by":"measured:2026-12-18","reason":"done (b); follow-up ik-plus-0505-frequency-program opened"}
+{"id":"ik-plus-0505-frequency-program","closed_by":"measured:2026-12-18","reason":"done (a) HELD trade: slide_over_held patch C:/t/ik-plus-0505-frequency-program/final.patch (IK_plus aud +.0008, travel .99 -> .79); adopt only on the user's word"}
+{"id":"aud-gap-nemesis-the-warlock","closed_by":"measured:2026-12-18","reason":"done (b); follow-up nemesis-vibrato-phase-m1 opened"}
+{"id":"aud-gap-formula-1-simulator","closed_by":"measured:2026-12-18","reason":"done (b) harness lag bound; follow-up formula-1-simulator-subframe-align-bound opened"}
+{"id":"aud-gap-hollywood-or-bust","closed_by":"measured:2026-12-18","reason":"done (a) HELD trade: lfo_wave patch C:/t/aud-gap-hollywood-or-bust/final.patch (aud .9478 -> .9505, depth 1.00 -> 1.06); follow-up hollywood-voice1-pre-attack-pitch opened"}
+{"id":"aud-gap-delta-13","closed_by":"measured:2026-12-18","reason":"partial HELD trade: pulse stair patch C:/t/aud-gap-delta-13/final.patch moves Kings_of_the_Beach_ingame and W_A_R"}
+{"id":"aud-gap-delta","closed_by":"measured:2026-12-18","reason":"done (b): free-running vibrato phase out of reach at m=2; carried into nemesis-vibrato-phase-m1's census"}
+{"id":"nemesis-vibrato-phase-m1","closed_by":"uncommitted:2026-12-20","reason":"done; patch merged into the main tree, landing failed suite-1; carried as land-round-36-nemesis-vibrato-phase"}
+{"id":"formula-1-simulator-subframe-align-bound","closed_by":"measured:2026-12-20","reason":"done HELD trade: envelope first-difference align moves 15 rows up and 7 down (Master_of_Magic -.0036); patch kept at C:/t/formula-1-simulator-subframe-align-bound/final.patch"}
+{"id":"hollywood-voice1-pre-attack-pitch","closed_by":"measured:2026-12-20","reason":"done HELD trade: pre_frame_pitch aud .9478 -> .9492 but tie .94 -> .89, tiefr 82 -> 77%; patch kept"}
+{"id":"aud-gap-delta-mix-e-load-loader","closed_by":"measured:2026-12-20","reason":"partial; follow-up delta-mix-vibrato-phase-duration-gate"}
+{"id":"aud-gap-battle-of-britain","closed_by":"measured:2026-12-20","reason":"done HELD trade (cents .9636 -> .9379); follow-up battle-of-britain-carried-slide-rate"}
+{"id":"aud-gap-auf-wiedersehen-monty","closed_by":"measured:2026-12-20","reason":"partial, patch inert; superseded by the Nemesis vibrato_phase change (forced on Monty .9618 -> .9629), judged in land-round-36-nemesis-vibrato-phase's cross-song check"}
