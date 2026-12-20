@@ -4,6 +4,10 @@ Versioning: the single source of truth is `__version__` in
 `python/h2g/__init__.py`. Bump the patch on every commit with
 `python python/bump_version.py "short description"`.
 
+## 0.5.728 — 2026-12-20
+
+- Round 38: vibrato_phase reads each note's own first row (Nemesis_the_Warlock aud .9615 -> .9653)
+
 ## 0.5.727 — 2026-12-20
 
 - Round 36: vibrato_phase reads a gate-3 age gate (inert; Nemesis_the_Warlock held)

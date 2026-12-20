@@ -136,8 +136,15 @@ def test_converted_block_under_presets(name, ins_name, block, restore):
     song = SV.parse_sng(convert(str(CORPUS / f"{name}.sid"),
                                 log=lambda _m: None, **opts))
     wtbl = song.tables["WTBL"]
-    (ins,) = [i for i in song.instruments if i.name == ins_name]
-    assert wtbl[ins.wave_ptr - 1:ins.wave_ptr - 1 + len(block)] == block
+    # `vibrato_phase` clones the record under its own name, the base clone
+    # running the record's wave rows with the instrument vibrato OFF
+    # (`vib_ptr` 0, `vib_delay` 0): every same-named instrument carries the
+    # block, and the vibrato claims are about the one that has a vibrato.
+    named = [i for i in song.instruments if i.name == ins_name]
+    assert named
+    for i in named:
+        assert wtbl[i.wave_ptr - 1:i.wave_ptr - 1 + len(block)] == block
+    (ins,) = [i for i in named if i.vib_ptr]
     assert ins.vib_delay >= 1
     calls = _effect_call_list(wtbl, ins.wave_ptr, 32)
     assert calls[ins.vib_delay - 1] > restore

@@ -1073,8 +1073,11 @@ EXCLUDED_FROM_ALWAYS = {
     # Nemesis_the_Warlock's three-frame age gate and slide record are read
     # (v0.5.726 + task nemesis-vibrato-phase-m1; h2g.vibrato_phase, "Gate 3 and the slide record":
     # `aud` .9615 -> .9655, `cents` .929 -> .984, `tiefr` .788 -> .942,
-    # historical, -t 180 --presets --sound). NOT shipped: 2 of 40 `$0B09` notes
-    # dip to -400 on frame 4 where the original reads 0 (v0.5.727).
+    # historical, -t 180 --presets --sound). Held at v0.5.727 for 2 of 40
+    # `$0B09` notes dipping to -400 on frame 4 where the original reads 0;
+    # fixed by `OWN_ROW_CLOCK` (task nemesis-vibrato-phase-frame4-dip: `aud`
+    # .9653, `cents` .9875, `tiefr` .950), so the song entry may carry
+    # `"vibrato_phase": true`.
     "vibrato_phase",
     # `prev_class_firstwave`: the note-init frame shows the previous note's
     # last waveform, as the original's does (h2g.prev_class_firstwave). Per

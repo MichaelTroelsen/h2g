@@ -2877,7 +2877,8 @@
       "regrid": true,
       "regrid_phase": true,
       "rest_wave_silence": true,
-      "row_hard_restart": true
+      "row_hard_restart": true,
+      "vibrato_phase": true
     },
     "Nineteen.sid": {
       "max_rows": 128,

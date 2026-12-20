@@ -268,6 +268,35 @@ this change; historical; C:/t/nemesis-vibrato-phase-m1): `aud` .9615 -> .9655,
 traced vibrating notes in the exact triangle from frame 5 to two frames before
 the next note (70 without).
 
+**The second row's own call** (`OWN_ROW_CLOCK`, `our_row_starts`; Nemesis, -S1).
+The first version put every chain on the song's `t_row` (a row's calls less
+one) and left 2 of 40 `$0B09` notes at `-32 -368 -384 -400` on frames 1-4 where
+the original reads frame 4 = 0 or +-25..39. The re-grid (`regrid_phase`)
+gives some rows an extra call, so the second pattern row of a note whose FIRST
+row is lengthened falls on call 4 and not 3: the base clone had already run the
+record's third slide (`$F2 $07`, -16) on frame 3 and the chain, which begins
+with a copy of that row for the usual call 3, ran it again on frame 4. Traced
+on the packed song: the two notes are original frames 131 and 389, the ones
+`our_row_starts` gives a 5-call first row (34 of Nemesis' 1273 notes; 5 of
+the 7 notes in the first 400 frames are 4, and the original's own grid, which
+the re-grid only approximates, names a third one, 260, that ours puts on 4).
+`our_row_starts` is gplay.c's tick counter over the three orderlists: a row's
+tick 0 runs its `CMD_SETTEMPO`, the next call reloads from the tempo of that
+moment (a later voice of the call that set it sees it, an earlier one does
+not) and the row ends `T + 1` calls on. Each note's chain is then laid from
+its own call (`trow`, the fourth element of the class key); a class whose
+chain an allocated one already runs from that call takes that chain's row
+(`derive`), so a lengthened row costs no wavetable room where the chain it
+joins is allocated (the wavetable is 254 of 255 rows), and `share` compares
+the calls a chain begins on. Nemesis only (`OWN_CLOCK_VERIFIED`): extended to
+every file at -S1, IK_plus (`travel` .9918 -> .9882) and Trans-Atlantic (`bend`
++.0005, `aud` -.00007) move and neither gains (v0.5.727, historical,
+C:/t/nemesis-vibrato-phase-frame4-dip). Measured, Nemesis `-t 180 --presets
+--sound` with `vibrato_phase` on: `aud` .9615 -> .9653, `cents` .9288 -> .9875,
+`tiefr` .788 -> .950, `bend` .79 -> .96, `travel` .83 -> .99; 923 of 1273
+vibrating notes (353 of 447 in the first 9000 frames) in the original's phase,
+no `$0B09` note at -400 on frame 4.
+
 **The digi dialect** (`DIGI_VERIFIED`: Pygmies_Revenge, -S1). The update at
 `$1247` is the classic all-absolute one and its age gate `$12C4 LDA $1694,X /
 CMP #4 / BCC` is `FIRST_ACTIVE`'s (the swing first shows on frame 4 after a
@@ -308,7 +337,8 @@ from .detect import (Detection, VIBRATO_BOUND_MASK, VIBRATO_BOUND_SHIFT,
 from .goatwriter import HEADER_LEN
 from .goatwriter import arpeggio as _arp
 from .goatwriter import tempo as _gw_tempo
-from .goatwriter.constants import (CMD_SETWAVEPTR, CMD_TONEPORTA, CMD_VIBRATO,
+from .goatwriter.constants import (CMD_SETTEMPO, CMD_SETWAVEPTR,
+                                   CMD_TONEPORTA, CMD_VIBRATO,
                                    GT_FIRST_NOTE,
                                    GT_KEYOFF, GT_LAST_NOTE, GT_MAX_TABLELEN,
                                    GT_WAVE_FIRST_CMD, GT_WAVE_JUMP,
@@ -912,6 +942,81 @@ def start_state(sid: SidFile, cells_at: Tuple[int, int], init_sub: int
     return out
 
 
+# A note's chain starts on the call its OWN second pattern row falls on, read
+# off our row clock (`our_row_starts`), for a file `GATE3_VERIFIED` names. False
+# restores the one `t_row` for every note, which a lengthened first row (the
+# re-grid's extra call) leaves a call early: the chain's first row, a copy of
+# the record's own slide, ran a second time (tests/test_gate3_row_clock.py).
+OWN_ROW_CLOCK = True
+# The files that read it (`GATE3_VERIFIED`'s: the row clock is validated on
+# their packed siddump only).
+OWN_CLOCK_VERIFIED = GATE3_VERIFIED
+
+
+def our_row_starts(blob: bytes, orders: List[bytes], pats, base_calls: int
+                   ) -> Optional[List[List[int]]]:
+    """The call each row of each voice starts on in OUR song (the three
+    orderlists of one subtune, one lap), `starts[v][r]` for r in 0 .. rows
+    (the last is the call after the lap): gplay.c's tick counter. A row's
+    tick 0 runs its `CMD_SETTEMPO` (under `$80` it sets all three channels'
+    tempo `T`, `T = value - 1` from 3 up, gplay.c:494-505), the next call
+    reloads the counter from the tempo of that moment (the later voices of the
+    call that set it see it, the earlier ones do not) and the row ends
+    `T + 1` calls after its start. `base_calls` is the tempo before any
+    command. None where a funk tempo (`T` under 2) or an unreadable table is
+    met."""
+    rows: List[List[int]] = []
+    for order in orders:
+        lane: List[int] = []                    # CMD_SETTEMPO data, or -1
+        for _i, p, repeat, _trans, rs in _uv._rows(order, pats, blob):
+            start = pats[p][0]
+            for _play in range(repeat):
+                for r, (_n, _k, c) in enumerate(rs):
+                    lane.append(blob[start + r * 4 + 3]
+                                if c == CMD_SETTEMPO else -1)
+        rows.append(lane)
+    tempo = [max(base_calls - 1, 0)] * len(rows)
+    nxt = [0] * len(rows)                       # the call the next row starts on
+    idx = [0] * len(rows)
+    starts: List[List[int]] = [[] for _ in rows]
+    cur_start = [0] * len(rows)
+    reload_at = [-1] * len(rows)
+    done = [not lane for lane in rows]
+    call = 0
+    limit = 64 + 16 * sum(len(lane) for lane in rows) + base_calls
+    while not all(done) and call < limit:
+        for v, lane in enumerate(rows):
+            if done[v]:
+                continue
+            if call == nxt[v]:
+                starts[v].append(call)
+                cur_start[v] = call
+                reload_at[v] = call + 1
+                if idx[v] < len(lane):
+                    data = lane[idx[v]]
+                    if data >= 0:
+                        t = data & 0x7F
+                        if t >= 3:
+                            t -= 1
+                        if data >= 0x80:
+                            tempo[v] = t
+                        else:
+                            tempo = [t] * len(rows)
+                idx[v] += 1
+                if idx[v] > len(lane):
+                    done[v] = True
+                    continue
+                nxt[v] = -1                     # fixed at the reload call
+            if call == reload_at[v]:
+                if tempo[v] < 2:
+                    return None
+                nxt[v] = cur_start[v] + tempo[v] + 1
+        call += 1
+    if not all(done):
+        return None
+    return starts
+
+
 def note_phases(blob: bytes, sid: SidFile, det: Detection,
                 slides: bool = False) -> list:
     """Every vibrating note of the first lap, with the original's triangle:
@@ -970,6 +1075,9 @@ def note_phases(blob: bytes, sid: SidFile, det: Detection,
         if q >= 3 * sub:
             orders.append(bytes(blob[pos + 1:pos + n + 2]))
         pos += n + 2
+    ours = None
+    if slides and OWN_ROW_CLOCK and sid.name in OWN_CLOCK_VERIFIED:
+        ours = our_row_starts(blob, orders, pats, speeds.frames_for(sub))
     out: list = []
     for v in range(3):
         lane = []
@@ -1058,10 +1166,15 @@ def note_phases(blob: bytes, sid: SidFile, det: Detection,
                 continue                # the update's length gate is shut
             bound = (byte & VIBRATO_BOUND_MASK) >> VIBRATO_BOUND_SHIFT
             offs = {j: after[f0 + j][0] - (bound >> 1) for j in range(1, life)}
+            # Where OUR second pattern row falls, in calls after the fetch
+            # (`our_row_starts`): the call the chain's pointer is set on.
+            row0 = (ours[v][idx + 1] - ours[v][idx]
+                    if ours is not None and idx + 1 < len(ours[v]) else None)
             out.append(dict(place=place, record=rec, byte=byte, bound=bound,
                             shift=byte & VIBRATO_SHIFT_MASK, life=life,
                             frame=f0, offsets=offs, first=swing_from,
-                            tie_next=tie_next, rows=end_row - idx))
+                            tie_next=tie_next, rows=end_row - idx,
+                            row0=row0))
     return out
 
 
@@ -1539,6 +1652,7 @@ def phase_classic_vibrato(blob: bytes, sid: SidFile, det: Detection,
     # A record whose own program slides and re-bases (`GATE3_VERIFIED`) starts
     # its swing on the call after its last row, per record (`rec_first`).
     slides_ok = m == 1 and sid.name in GATE3_VERIFIED
+    own_clock = m == 1 and OWN_ROW_CLOCK and sid.name in OWN_CLOCK_VERIFIED
 
     # The second pattern row's first call: the program time `CMD_SETWAVEPTR`
     # on it takes effect at (`t_row`), the row clock in calls.
@@ -1560,6 +1674,11 @@ def phase_classic_vibrato(blob: bytes, sid: SidFile, det: Detection,
         t_row = int(row_len * m) - 1
         if not slides_ok and not 1 < t_row < t_a:
             return blob
+
+    def trow(key) -> Optional[int]:
+        """The program time the class's chain starts at: its note's own
+        second row (`own_clock`, a fourth key element), else the song's."""
+        return key[3] if len(key) > 3 else t_row
 
     def t_row_ok(rec_first: int) -> bool:
         """Whether a slide record's chain can start on the second row: its
@@ -1618,6 +1737,14 @@ def phase_classic_vibrato(blob: bytes, sid: SidFile, det: Detection,
         if cls is None or note["byte"] != taken[k]["byte"]:
             continue
         key = (k, cls[0], cls[1])
+        if own_clock:
+            # The chain starts on the call this note's own second row falls
+            # on (`our_row_starts`); a note whose row is not read, or falls
+            # outside the record's own program, keeps the record's vibrato.
+            tr = note.get("row0")
+            if tr is None or not 1 < tr * m - 1 <= taken[k]["first"] * m:
+                continue
+            key += (tr * m - 1,)
         c = classes.setdefault(key, dict(weight=0, notes=[]))
         c["weight"] += (note["life"] if note["frame"] < WEIGHT_WINDOW
                         else note["life"] * LATE_WEIGHT)
@@ -1630,7 +1757,7 @@ def phase_classic_vibrato(blob: bytes, sid: SidFile, det: Detection,
         """(nulls in the base clone, nulls in the chain) of a class: the base
         clone runs the record's events with `nb` nulls (0 or `STEM_NULLS`)
         and the chain the rest."""
-        k, n, a = key
+        k, n, a = key[:3]
         info = taken[k]
         if early:
             return (n, a), 0
@@ -1660,7 +1787,7 @@ def phase_classic_vibrato(blob: bytes, sid: SidFile, det: Detection,
         the cycle from row `j - 1` when that row steps the move's way, and the
         chain keeps its events and loses the move's row. A chain must keep
         one row that is no jump, which `CMD_SETWAVEPTR` would run first."""
-        k, j, a = key
+        k, j, a = key[:3]
         if not (COMPACT and slides_ok) or early or abs(a) != 1:
             return False
         info = taken[k]
@@ -1669,15 +1796,16 @@ def phase_classic_vibrato(blob: bytes, sid: SidFile, det: Detection,
         if cyc[(j - 1) % (2 * b)] != a:
             return False
         t_a = info["first"] * m
-        return any(t_row <= t < t_a for t in info["kept"])
+        return any(trow(key) <= t < t_a for t in info["kept"])
 
     def chain_spec(key):
-        k, n, a = key
+        k, n, a = key[:3]
         info = taken[k]
         _nb, n2 = split(key)
         if folded(key):
-            return chain_rows(info["kept"], n2, 0, m, t_row, (_SYM_NULL, 0),
-                              {}, info["first"], ends_at_move=True)
+            return chain_rows(info["kept"], n2, 0, m, trow(key),
+                              (_SYM_NULL, 0), {}, info["first"],
+                              ends_at_move=True)
         moves: Dict[int, tuple] = {}
         if a:
             if abs(a) > 2 or (abs(a) == 2 and info["shift"] < 1):
@@ -1686,8 +1814,8 @@ def phase_classic_vibrato(blob: bytes, sid: SidFile, det: Detection,
         if early:
             return early_rows(info["kept"], info["end_t"], info["bound"],
                               n, m, first, moves.get(a))
-        return chain_rows(info["kept"], n2, a, m, t_row, (_SYM_NULL, 0), moves,
-                          info["first"])
+        return chain_rows(info["kept"], n2, a, m, trow(key), (_SYM_NULL, 0),
+                          moves, info["first"])
 
     def concrete(rows, info):
         out = []
@@ -1746,18 +1874,20 @@ def phase_classic_vibrato(blob: bytes, sid: SidFile, det: Detection,
     def calls_of(row):
         return row[0] + 1 if row[0] <= GT_WAVE_LAST_DELAY else 1
 
-    def share(rows, lkey):
+    def share(rows, lkey, start=0):
         """`rows` (symbolic, closing in the jump to the loop) with its longest
         suffix that an allocated chain of the same loop runs from the same
-        call replaced by a jump into it."""
+        call replaced by a jump into it. `start` is the call `rows` begins
+        on, and a chain's own is `prog["tr"]`."""
         best = rows
         for prog in programs.get(lkey, ()):
             prows = prog["rows"]
             for i in range(1, len(rows) - 1):
-                t_x = sum(calls_of(r) for r in rows[:i])
+                t_x = start + sum(calls_of(r) for r in rows[:i])
                 for j in range(len(prows) - 1):
                     if prows[j:] == rows[i:] and (
-                            sum(calls_of(r) for r in prows[:j]) == t_x):
+                            prog["tr"] + sum(calls_of(r) for r in prows[:j])
+                            == t_x):
                         cand = rows[:i] + [(GT_WAVE_JUMP,
                                             ("A", prog["at"] + j))]
                         if len(cand) < len(best):
@@ -1779,16 +1909,45 @@ def phase_classic_vibrato(blob: bytes, sid: SidFile, det: Detection,
     stems: Dict[tuple, int] = {}                # stem rows -> first row
     made: Dict[tuple, int] = {}                 # class -> chain's 1-based row
     new_records: List[tuple] = []               # ((record, nulls), bytearray)
+    def derive(key) -> Optional[int]:
+        """The wavetable row a class's chain can be entered at when an
+        allocated chain of the same loop already runs the class's rows from
+        the call its note's second row falls on (`own_clock`): a note whose
+        row 0 is a call longer than the song's takes the later row of the
+        class's chain, the record's own slide it already ran left out, and
+        needs no row of its own."""
+        if (key[0], 0) not in bases:
+            return None
+        info = taken[key[0]]
+        lkey = loop_key(info)
+        full = (chain_spec(key)
+                + [(GT_WAVE_JUMP, ("L", lkey, entry_row(key)))])
+        for prog in programs.get(lkey, ()):
+            for j in range(len(prog["rows"])):
+                if (prog["tr"] + sum(calls_of(r) for r in prog["rows"][:j])
+                        == trow(key) and prog["rows"][j:] == full):
+                    return prog["at"] + j
+        return None
+
     while (pending and count + len(bases) < _MAX_RECORDS
            and (not early or EARLY_MAX_CLONES is None
                 or len(bases) < EARLY_MAX_CLONES)):
+        if own_clock:
+            for key in list(pending):
+                at_row = derive(key) if trow(key) != t_row else None
+                if at_row is not None:
+                    made[key] = at_row
+                    del pending[key]
+            if not pending:
+                break
         best = None
         for key, rows in pending.items():
             info = taken[key[0]]
             nb, _n2 = split(key)
             lkey = loop_key(info)
             shared = share(rows[:-1] + [(GT_WAVE_JUMP,
-                                         ("L", lkey, entry_row(key)))], lkey)
+                                         ("L", lkey, entry_row(key)))], lkey,
+                           trow(key) or 0)
             extra = 0
             if lkey not in loops:
                 try:
@@ -1844,7 +2003,8 @@ def phase_classic_vibrato(blob: bytes, sid: SidFile, det: Detection,
                          if right[0] == "L" else right[1])
             rows_c.append((left, right))
         wtbl.extend(concrete(rows_c, info))
-        programs.setdefault(lkey, []).append(dict(rows=shared, at=at))
+        programs.setdefault(lkey, []).append(dict(rows=shared, at=at,
+                                                  tr=trow(key) or 0))
         made[key] = at
         if early:
             # The class is its own instrument: the record, started at the

@@ -2132,3 +2132,9 @@
 {"id":"aud-gap-delta-mix-e-load-loader","closed_by":"measured:2026-12-20","reason":"partial; follow-up delta-mix-vibrato-phase-duration-gate"}
 {"id":"aud-gap-battle-of-britain","closed_by":"measured:2026-12-20","reason":"done HELD trade (cents .9636 -> .9379); follow-up battle-of-britain-carried-slide-rate"}
 {"id":"aud-gap-auf-wiedersehen-monty","closed_by":"measured:2026-12-20","reason":"partial, patch inert; superseded by the Nemesis vibrato_phase change (forced on Monty .9618 -> .9629), judged in land-round-36-nemesis-vibrato-phase's cross-song check"}
+{"id":"land-round-36-nemesis-vibrato-phase","closed_by":"f337050","reason":"landed v0.5.727 with Nemesis preset held; pushed 93a2e79"}
+{"id":"nemesis-vibrato-phase-frame4-dip","closed_by":"measured:2026-12-20","reason":"partial; carried as nemesis-vibrato-phase-key-adoption"}
+{"id":"delta-mix-vibrato-phase-duration-gate","closed_by":"measured:2026-12-20","reason":"done; held trade (bend falls, vib/depth away from 1), patch C:/t/delta-mix-vibrato-phase-duration-gate/final.patch"}
+{"id":"battle-of-britain-carried-slide-rate","closed_by":"measured:2026-12-20","reason":"done; held trade (tie/oscillation fall, bend ratio away), patch C:/t/battle-of-britain-carried-slide-rate/final.patch"}
+{"id":"aud-gap-rasputin","closed_by":"measured:2026-12-20","reason":"done; finding only (pulse accumulators never reseeded)"}
+{"id":"aud-gap-monty-on-the-run","closed_by":"measured:2026-12-20","reason":"done; finding, follow-up monty-chimera-lockstep-doubled-pulse"}
