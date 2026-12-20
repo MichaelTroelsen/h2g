@@ -2141,3 +2141,7 @@
 {"id":"nemesis-vibrato-phase-key-adoption","closed_by":"bd34c2d","reason":"landed v0.5.728, pushed dc9349d"}
 {"id":"monty-chimera-lockstep-doubled-pulse","closed_by":"measured:2026-12-20","reason":"finding: needs ~26-30 pulse rows, Monty has 3 spare; freeing rows costs more than the +.0037 ceiling"}
 {"id":"aud-gap-las-vegas-video-poker","closed_by":"measured:2026-12-20","reason":"finding: +.0018 gap inside the noise"}
+{"id":"delta-mix-lap-unroll-bend-trade","closed_by":"c4d2b20","reason":"landed v0.5.729, pushed 419f4da"}
+{"id":"battle-of-britain-slide-rate-tie-trade","closed_by":"measured:2026-12-20","reason":"partial: cause narrowed to a note-row slide one frame late; continued as battle-of-britain-note-row-slide-late"}
+{"id":"vibrato-row-clock-other-songs","closed_by":"measured:2026-12-20","reason":"finding: the four songs read gate 4 and carry no slide record; widening lowers aud"}
+{"id":"aud-gap-5-title-tunes","closed_by":"measured:2026-12-20","reason":"finding: register write-order artefact of the replay floor; continued as replay-floor-write-order-rerank"}

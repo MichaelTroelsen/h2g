@@ -4,6 +4,10 @@ Versioning: the single source of truth is `__version__` in
 `python/h2g/__init__.py`. Bump the patch on every commit with
 `python python/bump_version.py "short description"`.
 
+## 0.5.730 — 2026-12-20
+
+- Round 40: vibrato_phase carries Delta_Mix's counter across the tie (tiefr 48 -> 96%)
+
 ## 0.5.729 — 2026-12-20
 
 - Round 39: vibrato_phase reads Delta_Mix's short lap (aud .9348 -> .9385)

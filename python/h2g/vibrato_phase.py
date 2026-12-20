@@ -168,6 +168,53 @@ laps) -- tests/test_vibrato_phase_short_lap.py. The clone cost is 16 of the 62
 instruments and 192 of 255 wavetable rows, and the file grows from 1145 to
 5648 bytes (16 pattern copies of 64 rows).
 
+**The tied segment as a class of its own** (`TIE_CHAINS`, `tie_chains`,
+`EARLY_TIED_VERIFIED`). The segment after the tie kept the loop but not the
+phase, and the cause is the tie row's `CMD_TONEPORTA` (data 0): it stays the
+voice's command until a row with none runs its tick 0 (`CMD_SETWAVEPTR` does
+not clear it, gplay.c:436-444, where `CMD_DONOTHING`'s `command = 0` is
+line 407), and every call that runs no wavetable command
+ends in the tick-N effect that sets the frequency to the note (gplay.c:805-813;
+player.s `mt_effect_3` with speed 0). The clone's loop therefore shows nothing
+until the row after the tie (frames 1-3), and then swings about the base from
+whatever cycle row it had reached, where the original's counter resumes at
+its offset one stalled frame after the fetch. `note_phases` reads the segment
+(`tie2`: the same counter, its offsets from the tie's fetch to the next
+fetch) where the two rows after the tie are free, and the second of them
+carries a `CMD_SETWAVEPTR` to a chain of the class `(record, rotation, A)`: a
+waveform row on note +0 (the base: the segment's own pitch is under the
+reset until then), the move to the original's offset on the frame the move
+shows on (`classify` with that frame as `first`, a `$F1`/`$F2` of up to two
+depths), the delay to the same call of the next frame and a jump into the
+record's shared loop at the cycle row of the original's next step. A frame
+holds one step, so the chain is right whatever call of its frame it starts on;
+only the frame the move shows on depends on the row's call, which the frame
+fit gives (`ROW` calls a row from a first row on call `c0` of its frame, the
+one `c0` of ten whose `(ROW * i + c0) // m` is the frame the original fetches
+row `i` on for all 1300 rows read: 2, because the original's extra frames fall
+elsewhere than a flat 3.3 a row; the fit anchors the row's gate rise, which the
+wavetable's first row writes on the call after the row's tick 0, siddump of
+the packed song at one call a frame: `$40` at call 61, `$41` at 62 on voice 1,
+so the chain's re-base runs one call before the anchor and the move on it).
+Eight chains a record (the eight cycle positions), 16 in all, 60 wavetable rows
+(252 of 255), and 26 pattern copies (the file grows from 5648 to 7804 bytes).
+Measured, `-t 180 --presets --sound` (historical, C:/t/delta-mix-tied-segment-
+phase-class, v0.5.729): `aud` .9385 -> .9392, `cents` 98.4 -> 99.9%, `tiefr`
+48 -> 96%, `travel` .988 -> .989, `vib` .985 -> 1.002 (`reversal_ratio`),
+`loud` .9726 -> .9728; the second segment's frames over 20 cents of the
+original 3118 -> 283 (voice 1) and 1669 -> 194 (voice 0) of 4558, the rest
+being the frames before the chain lands and the lap the window cuts. `bend`
+.9868 -> .9862, `tie` .9944 -> .9931 and `slides` 15443 -> 15425 (the
+original's 15624) are the one thing that moved the wrong way: the landing frame
+shows no change where the old loop's wrong value happens to be the new one
+(21 of the 86 landings), and the frames before it stay flat or off exactly as
+before. Tried and rejected: a small portamento speed on the tie row (the loop
+then shows through, the chain can land on the row after the tie), `aud` .9393
+but `bend` 1.031, `tie` .874 and `slides` 15948 (the pull is a change on every
+call); the pointer on the row after the tie with the instant portamento (the
+reset runs under the chain: nothing shows for the segment).
+(tests/test_vibrato_phase_tie_chain.py).
+
 **The length gate** (`_min_wait`): the update writes its swing only while the
 row's stored length (`wait`, rows - 1) is at least the gate's operand (`$C253
 LDA $C4A3,X / AND #$1F / CMP #$03 / BCC` skips the multiply that fills the
@@ -510,6 +557,21 @@ EARLY_TIED_VERIFIED = frozenset({"Delta Mix-E-Load (loader)"})
 # original's triangle runs on (`bend` .94 -> .92, `vib` .98 -> 1.09 with the
 # first segment alone phased). False leaves the tie row as the pattern named it.
 TIE_KEEPS_CLONE = True
+# The tied segment as a class of its own (`tie_chains`). The tie row's
+# `CMD_TONEPORTA` (data 0) is the voice's command until a row with none runs
+# its tick 0, and every call that runs no wavetable command ends in the
+# tick-N effect `cptr->freq = targetfreq` (gplay.c:805-813, player.s `mt_effect_3`
+# with speed 0): the clone's loop shows nothing until the row after the tie
+# and then swings about the base where the original's swing resumes at its
+# counter's offset (a fetch frame steps none of it). That row clears the
+# command, so the row after IT carries a `CMD_SETWAVEPTR` to a chain: a
+# re-base, the move to the original's offset on the frame the move shows on
+# (up to two depths) and a jump into the shared loop at the cycle row of the
+# original's next step. False leaves the segment to the loop's own phase.
+TIE_CHAINS = True
+# The rows after the tie the chain's pointer is set on (the first clears the
+# portamento, so a pointer set on it would run its chain under the reset).
+TIE_CHAIN_ROW = 2
 # A swing step of the player's own size where every phased note of a record is
 # one pitch (`depth_unit`). The player moves a note by `(freq(n) - freq(n-1))
 # >> shift` a frame, the gap BELOW the note (Warhawk `$1251`); Goattracker's
@@ -1344,11 +1406,30 @@ def note_phases(blob: bytes, sid: SidFile, det: Detection,
             # (`our_row_starts`): the call the chain's pointer is set on.
             row0 = (ours[v][idx + 1] - ours[v][idx]
                     if ours is not None and idx + 1 < len(ours[v]) else None)
+            # The tied segment, from the tie row's fetch to the next fetch: the
+            # same counter (a fetch frame steps none of it, so the frame after
+            # resumes where it was), read as a note of its own where the row
+            # after the tie is free to carry a `CMD_SETWAVEPTR`.
+            tie2 = None
+            after_row = nxt.get(end_row, len(lane)) if tie_next else None
+            if (tie_next and after_row is not None
+                    and end_row + TIE_CHAIN_ROW < after_row
+                    and rowbyte[end_row] == byte
+                    and not any(lane[q][0] or lane[q][3]
+                                for q in range(end_row + 1,
+                                               end_row + TIE_CHAIN_ROW + 1))):
+                life2 = frames[after_row] - frames[end_row]
+                tie2 = dict(idx=end_row, rel=frames[end_row] - frames[0],
+                            frames=frames,
+                            frame=frames[end_row], life=life2,
+                            offsets={j: after[frames[end_row] + j][0]
+                                     - (bound >> 1) for j in range(1, life2)})
             out.append(dict(place=place, record=rec, byte=byte, bound=bound,
                             shift=byte & VIBRATO_SHIFT_MASK, life=life,
                             frame=f0, offsets=offs, first=swing_from,
                             tie_next=tie_next, rows=end_row - idx,
-                            tie_place=tie_place, pitch=pitch, row0=row0))
+                            tie_place=tie_place, pitch=pitch, row0=row0,
+                            tie2=tie2))
     return out
 
 
@@ -1931,6 +2012,113 @@ def _clock_ticks(cells, count: int) -> List[Tuple[int, int]]:
     return out
 
 
+def tie_chains(notes: list, classes: dict, made: dict, taken: dict,
+               loops: dict, wtbl: list, m: int, sid: SidFile,
+               det: Detection, loop_key: Callable, concrete: Callable
+               ) -> Tuple[Dict[tuple, int], Dict[tuple, int]]:
+    """`(chain_at, chain_of)`: the wavetable rows `TIE_CHAINS` appends to
+    `wtbl`, keyed `(record, rotation, A)`, and the chain row each phased note's
+    tied segment starts, keyed by the note's place.
+
+    The row after the tie runs at call `R` after the tie row's own (`R` the
+    row's calls, `row_len * m`), and `CMD_SETWAVEPTR` on its tick 0 puts the
+    chain's first row on that very call (gplay.c:437, then `WAVEEXEC`): the
+    frame it lands on is `(R * idx % m + R) // m` frames after the tie's, from
+    the row's place on the song's grid (`R * idx` calls from the first row's,
+    which the first segment's exactness says starts a frame). The chain is a
+    move to the original's offset on that frame (`A`, up to two depths) and the
+    delay to the same call of the next frame, then a jump into the record's
+    shared loop at the cycle row of the original's step on that next frame
+    (`cycle_rotation`): one step a frame, the move being the landing frame's.
+    A note whose segment is not read (a grid that does not place the tie on
+    the frame the original does, an offset that is no triangle) keeps the
+    loop's own phase."""
+    speeds = _gw_tempo.find_song_speeds(sid, det)
+    row_len = speeds.exact_row(0) if speeds is not None else None
+    if row_len is None or (row_len * m).denominator != 1:
+        return {}, {}
+    row_calls = int(row_len * m)
+    # Where on its frame our grid starts the first row: the call phase `c0`
+    # whose `(row_calls * i + c0) // m` is the frame the original fetches row
+    # `i` on, for every row of the lap (Delta_Mix: 2, the one phase of ten that
+    # holds for all 1300 rows read; the two clocks differ in where they put the
+    # extra frame of a row, and the call a row starts on follows from it).
+    frames = next((n["tie2"]["frames"] for n in notes if n.get("tie2")), None)
+    if frames is None:
+        return {}, {}
+    fit = [c for c in range(m)
+           if all((row_calls * i + c) // m == frames[i] - frames[0]
+                  for i in range(len(frames)))]
+    if len(fit) != 1:
+        return {}, {}
+    c0 = fit[0]
+    in_made = {place: key[0] for key in made
+               for place in classes[key]["notes"]}
+    weight: Dict[tuple, float] = {}
+    where: Dict[tuple, tuple] = {}
+    for note in notes:
+        k = in_made.get(note["place"])
+        t2 = note.get("tie2")
+        if k is None or t2 is None:
+            continue
+        info = taken[k]
+        c_tie = row_calls * t2["idx"] + c0
+        if c_tie // m != t2["rel"]:
+            continue
+        # The pointer's row is `TIE_CHAIN_ROW` on. The frame fit above anchors
+        # a row's gate rise, which the wavetable's first row writes on the call
+        # after the row's tick 0 (siddump of the packed song at one call a
+        # frame, Delta_Mix voice 1: `$40` at call 61, `$41` and the first
+        # waveform row at 62), so the tick 0 the pointer is set on, and the
+        # re-base that runs on it, is one call before the row's anchor and the
+        # move after it on the anchor itself.
+        pos = c_tie % m + TIE_CHAIN_ROW * row_calls
+        land = pos // m
+        cls = classify(dict(offsets=t2["offsets"], bound=note["bound"],
+                            life=t2["life"], first=land), explicit=True)
+        if cls is None:
+            continue
+        rot, a = cls
+        if abs(a) > 2 or (abs(a) == 2 and not info.get("unit")
+                          and info["shift"] < 1):
+            continue
+        key = (k, rot, a)
+        where[note["place"]] = key
+        weight[key] = weight.get(key, 0) + (t2["life"] - land) * (
+            1 if note["frame"] < WEIGHT_WINDOW else LATE_WEIGHT)
+
+    def rows_for(key):
+        k, rot, a = key
+        wave = _last_wave(taken[k]["kept"], 1 << 30)
+        if wave is None:
+            raise _Unsupported()
+        rows: List[tuple] = [(wave, 0)]         # the base the move is from
+        if a:
+            rows.append((_SYM_UP if a > 0 else _SYM_DOWN, abs(a)))
+            _wait(rows, [wave], m - 1)
+        else:
+            _wait(rows, [wave], m)
+        rows.append((GT_WAVE_JUMP,
+                     loops[loop_key(taken[k])] + rot * early_frame_rows(m)))
+        return rows
+
+    chain_at: Dict[tuple, int] = {}
+    ok = {}
+    for key in weight:
+        try:
+            ok[key] = rows_for(key)
+        except _Unsupported:
+            pass
+    for key in sorted(ok, key=lambda c: (-weight[c] / len(ok[c]), c)):
+        rows = ok[key]
+        if len(wtbl) + len(rows) > GT_MAX_TABLELEN:
+            continue
+        chain_at[key] = len(wtbl) + 1
+        wtbl.extend(concrete(rows, taken[key[0]]))
+    return chain_at, {place: chain_at[key] for place, key in where.items()
+                      if key in chain_at}
+
+
 def phase_classic_vibrato(blob: bytes, sid: SidFile, det: Detection,
                           multiplier: int,
                           log: Optional[Callable[[str], None]] = None
@@ -2365,6 +2553,12 @@ def _phase_first_lap(blob: bytes, sid: SidFile, det: Detection,
             new_records.append(((key[0], nb), rec))
     if not made:
         return blob
+    chain_at: Dict[tuple, int] = {}             # (record, rot, A) -> 1-based row
+    chain_of: Dict[tuple, int] = {}             # note place -> chain row
+    if early and TIE_CHAINS and sid.name in EARLY_TIED_VERIFIED:
+        chain_at, chain_of = tie_chains(
+            notes, classes, made, taken, loops, wtbl, m, sid, det,
+            loop_key, concrete)
 
     # The notes the patterns have room for: every note of the first lap, and
     # where the copies would pass `MAX_PATTERNS` (or the clones the 62
@@ -2479,7 +2673,24 @@ def _phase_first_lap(blob: bytes, sid: SidFile, det: Detection,
                                 and tr_ < nrows
                                 and blob[start + tr_ * 4 + 1] in (0, mapping[r][0])
                                 and blob[start + tr_ * 4 + 2] in _PITCH_COMMANDS):
-                            ties[tr_] = mapping[r]
+                            # The chain the row after the tie starts: where
+                            # that row is free (no note, no command).
+                            ch = chain_of.get((ti, i, play, r))
+                            if ch is not None and not (
+                                    tr_ + TIE_CHAIN_ROW < nrows and all(
+                                        blob[start + q * 4 + 2] == 0
+                                        and blob[start + q * 4 + 3] == 0
+                                        and not (GT_FIRST_NOTE
+                                                 <= blob[start + q * 4]
+                                                 <= GT_LAST_NOTE)
+                                        and blob[start + q * 4] != GT_KEYOFF
+                                        for q in range(tr_ + 1,
+                                                       tr_ + TIE_CHAIN_ROW
+                                                       + 1))):
+                                ch = None
+                            if ties.get(tr_, (0, 0, ch))[2] != ch:
+                                ch = None
+                            ties[tr_] = mapping[r][:2] + (ch,)
                 body, live = respell(bytearray(blob[start:start + nrows * 4]),
                                      nrows, mapping, forced.get((ti, e)), ties)
                 if live is not None:
@@ -2531,8 +2742,11 @@ def _phase_first_lap(blob: bytes, sid: SidFile, det: Detection,
                 if not early:
                     body[(r + 1) * 4 + 2] = CMD_SETWAVEPTR
                     body[(r + 1) * 4 + 3] = chain
-            for r, (k, nb, _chain) in ties.items():
+            for r, (k, nb, chain2) in ties.items():
                 body[r * 4 + 1] = clone_of[(k, nb)]
+                if chain2 is not None:
+                    body[(r + TIE_CHAIN_ROW) * 4 + 2] = CMD_SETWAVEPTR
+                    body[(r + TIE_CHAIN_ROW) * 4 + 3] = chain2
             for stop in stop_rows.get(_t[:2], {}).values():
                 body[stop * 4 + 2] = CMD_SETWAVEPTR
                 body[stop * 4 + 3] = 0
