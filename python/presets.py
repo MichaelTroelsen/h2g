@@ -523,6 +523,10 @@ EXCLUDED_FROM_ALWAYS = {
     # sweep's phases take to come round (`patterns._unroll_passes`). Needs
     # `pulse_phase`. Proposed for 5_Title_Tunes.
     "pulse_phase_passes",
+    # Per song and never a default: where the pulse table cannot hold every
+    # planned phase, each record keeps the best few and every note enters at
+    # the nearest (`phase_thin.thin_plan`). Needs `pulse_phase`. Mozart.
+    "pulse_phase_thin",
     # Per song and never a default: the plain accumulate pulse engine's phase
     # planned like the triangle's (`goatwriter.lo_phase`), each note opening
     # on the width the record's never-reseeded low byte has reached. Needs

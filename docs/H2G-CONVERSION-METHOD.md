@@ -17909,3 +17909,23 @@ Nemesis' vibrato update (`$E261 LDA $E6D7,X / CMP #$03 / BCC`) opens its swing a
 Delta_Mix-E-Load (loader) loops a 64-row lap of 211 frames at -S10; each vibrating note is held 32 rows and tied for 32 more. Three things kept `vibrato_phase` from reading it, all from the player bytes: the PSID init itself calls the player's entry once (`JSR $C012`), so the row clock and the vibrato counters have already stepped before the first play call (`INIT_CALLS_PLAYER`, the init interpreter run with `PHA`/`PLA`); the lap-start counter state repeats only every 20 laps, so the pass lays the orderlists out lap by lap until it does (`unroll_laps`); and the tied second segment is phased too (`EARLY_TIED_VERIFIED`). Two further rules make the phased notes match: the tie row names the note's clone, because the instrument a toneporta row names becomes current and `player.s` re-reads its vibrato every row (`TIE_KEEPS_CLONE`); and the swing step is the gap BELOW the note shifted right, read from the player's own frequency table, not Goattracker's note-relative step (the gap above), which overshot by one semitone ratio (`ABSOLUTE_DEPTH`). Gated to Delta_Mix. Delta_Mix aud .9348 -> .9385, cents 90 -> 98%, bend .94 -> .99, tie 1.37 -> .99, depth .993 -> 1.000; no printed column falls; only Delta_Mix moves. Pinned by `tests/test_vibrato_phase_short_lap.py` and `tests/test_vibrato_phase_tie_depth.py`.
 
 **Shipped (v0.5.730): the tied segment resumes at the counter's offset.** The tie row's `CMD_TONEPORTA` data 0 stays the voice's command until a row with command 0 runs its tick 0 (`gplay.c:406/436/805-813`; `CMD_SETWAVEPTR` does not clear it), so every call that runs no wavetable command ends at the target frequency, and the clone swung from the wrong cycle row after the tie. The original's counter resumes at its offset one stalled frame after the fetch. `vibrato_phase.TIE_CHAINS` leaves row tie+1 free and puts `CMD_SETWAVEPTR` on row tie+2, pointing at a per-(record, rotation, A) chain: a re-base row, a `$F1`/`$F2` move to the original's offset, a delay, and a jump into the shared loop at the cycle row of the original's next step. The landing frame comes from the frame fit plus one call; no tuned constant. Delta_Mix uses 16 chains, 60 wavetable rows (252 of 255). Delta_Mix aud .9385 -> .9392, tiefr 48 -> 96%, cents 98 -> 100%; the slide count moves 15443 -> 15425 (original 15624) and bend and tie ratio move below print precision. Gated by `EARLY_TIED_VERIFIED`, so only Delta_Mix moves (`tests/test_vibrato_phase_tie_chain.py`).
+
+### Pulse phases thinned to fit the table (`pulse_phase_thin`, v0.5.731)
+
+Where the pulse table cannot hold every planned phase, `--pulse-phase` used to
+give whole records their phases until the table was full and leave the rest
+on the reserve's static width. `pulse_phase_thin` (`goatwriter/phase_thin.py`)
+instead keeps the best few phases of every record: a weighted 1-D k-median per
+record (weight = the note's span in pattern rows), rows spent where they remove
+the most width error per row the table builder actually lays (its own count,
+not a flat three a phase), and the largest budget the builder accepts found by
+bisection. Every planned note enters at the nearest kept phase of its own
+direction. The objective is stated, not tuned: no constant in it was picked by
+score.
+
+Shipped on Last_V8_C128_version only (aud .9363 -> .9384, no printed column
+moves). Mozart (aud .9341 -> .9385) and Ninja (.9442 -> .9457) also gain but
+trade columns (Mozart pspan .93 -> .89 and pphase .83 -> .77, Ninja poff
+92 -> 91%), so they stay off; Last_V8 moves below the noise floor. The
+reserve tests (`tests/test_pulse_phase_reserve.py`) pin the un-thinned layout
+and force the option off.

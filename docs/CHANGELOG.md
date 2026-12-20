@@ -4,6 +4,10 @@ Versioning: the single source of truth is `__version__` in
 `python/h2g/__init__.py`. Bump the patch on every commit with
 `python python/bump_version.py "short description"`.
 
+## 0.5.731 — 2026-12-20
+
+- Rounds 41-42: pulse_phase_thin keeps every pulse record a width (Last_V8_C128_version aud .9363 -> .9384)
+
 ## 0.5.730 — 2026-12-20
 
 - Round 40: vibrato_phase carries Delta_Mix's counter across the tie (tiefr 48 -> 96%)

@@ -481,6 +481,9 @@ def _first_walk(name: str, passes: bool | None = None) -> dict:
     # v0.5.718: held off -- pulse_lo_phase walks extra records; this pins the
     # planner's walk (test_pulse_lo_phase pins the lo walk).
     kwargs["pulse_lo_phase"] = False
+    # v0.5.731: pulse_phase_thin (Last_V8_C128_version) thins phases to fit;
+    # these pin the planner and the reserve it would otherwise reach.
+    kwargs["pulse_phase_thin"] = False
     cap: dict = {}
     real = C.collect_pulse_phases
 
@@ -736,6 +739,9 @@ def _forced_pulse_phase_logs(name: str, passes: bool = False) -> list[str]:
     kwargs["pulse_phase"] = True
     # v0.5.709: held off unless asked -- the tests on the anchored layout.
     kwargs["pulse_phase_passes"] = passes
+    # v0.5.731: pulse_phase_thin (Last_V8_C128_version) thins phases to fit;
+    # these pin the reserve and the planner alone.
+    kwargs["pulse_phase_thin"] = False
     logs: list[str] = []
     convert(str(path), log=logs.append, **kwargs)
     return [l for l in logs if "PULSE" in l.upper() and "PHASE" in l.upper()]
@@ -760,6 +766,9 @@ def _forced_table_args(name: str) -> tuple:
     # v0.5.718: pulse_lo_phase (shipped on Gerry_the_Germ, Master_of_Magic,
     # Zoids) lays its own block beside the plan; these pin the planner alone.
     kwargs["pulse_lo_phase"] = False
+    # v0.5.731: pulse_phase_thin (Last_V8_C128_version) thins phases to fit;
+    # these pin the planner and the reserve it would otherwise reach.
+    kwargs["pulse_phase_thin"] = False
     cap: dict = {}
     real = C.build_pulse_phase_table
 

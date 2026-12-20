@@ -2145,3 +2145,11 @@
 {"id":"battle-of-britain-slide-rate-tie-trade","closed_by":"measured:2026-12-20","reason":"partial: cause narrowed to a note-row slide one frame late; continued as battle-of-britain-note-row-slide-late"}
 {"id":"vibrato-row-clock-other-songs","closed_by":"measured:2026-12-20","reason":"finding: the four songs read gate 4 and carry no slide record; widening lowers aud"}
 {"id":"aud-gap-5-title-tunes","closed_by":"measured:2026-12-20","reason":"finding: register write-order artefact of the replay floor; continued as replay-floor-write-order-rerank"}
+{"id":"delta-mix-tied-segment-phase-class","closed_by":"c6c693b","reason":"landed v0.5.730, pushed 71eef66"}
+{"id":"replay-floor-write-order-rerank","closed_by":"measured:2026-12-20","reason":"done: ranking.md; continued as ours-register-write-order-ceiling"}
+{"id":"battle-of-britain-note-row-slide-late","closed_by":"measured:2026-12-20","reason":"partial, held trade (slides/bend/travel move away); continued as battle-of-britain-rest-event-fetch-skip"}
+{"id":"auf-wiedersehen-monty-vibrato-phase-key","closed_by":"measured:2026-12-20","reason":"partial: no trade-free variant; the reversal fall was two cancelling errors; patch held"}
+{"id":"ours-register-write-order-ceiling","closed_by":"measured:2026-12-20","reason":"finding: order alone ~0; the remaining lever needs a modified gt2reloc player (ctrl before AD/SR on the gate edge), which is the user's decision"}
+{"id":"aud-gap-mozart","closed_by":"measured:2026-12-20","reason":"partial; continued as mozart-pulse-phase-thin-ab"}
+{"id":"aud-gap-gremlins","closed_by":"measured:2026-12-20","reason":"partial; max_rows 110 is a bend trade; continued as noise-drum-last-tick-sr-cut"}
+{"id":"battle-of-britain-rest-event-fetch-skip","closed_by":"measured:2026-12-20","reason":"held trade: base note-row patch's slides/bend/travel moves remain; patch kept at C:/t/battle-of-britain-rest-event-fetch-skip/final.patch"}

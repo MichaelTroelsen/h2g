@@ -320,6 +320,13 @@ def main(argv=None) -> int:
              "phases take to come round (5_Title_Tunes: 3). Triangle engine "
              "only. Per song. Off by default")
     parser.add_argument(
+        "--pulse-phase-thin", action="store_true",
+        help="--pulse-phase where the table cannot hold every planned phase: "
+             "each record keeps the few phases that serve its notes best "
+             "(weighted k-median) and every other note enters at the nearest "
+             "kept one, where the full plan would drop a record to a static "
+             "width. Needs --pulse-phase. Per song. Off by default")
+    parser.add_argument(
         "--pulse-lo-phase", action="store_true",
         help="--pulse-phase for the plain accumulate pulse engine "
              "(`lo = (lo + rate) & $FF` kept in the instrument record, never "
@@ -1079,6 +1086,7 @@ def main(argv=None) -> int:
                           ("--ilv-start-cutoff", "ilv_start_cutoff"),
                           ("--drum-alt-sweep", "drum_alt_sweep"),
                           ("--pulse-phase-passes", "pulse_phase_passes"),
+                          ("--pulse-phase-thin", "pulse_phase_thin"),
                           ("--pulse-lo-phase", "pulse_lo_phase"),
                           ("--filter-strike-lag", "filter_strike_lag"),
                           ("--filter-priority", "filter_priority"),
@@ -1234,6 +1242,7 @@ def main(argv=None) -> int:
                       ilv_start_cutoff=args.ilv_start_cutoff,
                       drum_alt_sweep=args.drum_alt_sweep,
                       pulse_phase_passes=args.pulse_phase_passes,
+                      pulse_phase_thin=args.pulse_phase_thin,
                       pulse_lo_phase=args.pulse_lo_phase,
                       filter_strike_lag=args.filter_strike_lag,
                       filter_priority=args.filter_priority,

@@ -533,6 +533,8 @@ from .dead_blocks import (DeadBlocks, dead_records, named_records, plan_dead_blo
                           setwaveptr_operands, WAVE_SETPTR,
                           _targets)  # noqa: F401
 from .shared_blocks import (SharedBlocks, plan_shared_blocks)  # noqa: F401
+from .phase_thin import (FAR, _allocate, _curve,  # noqa: F401
+                         _dist, _plain, note_span, thin_plan)
 from .build import (_arp_phase_distinct, _block_is_steady, _build_sng,
                     _build_sng_split, _heard_splits, _RetryDeadBlocks,
                     _note_split_displaces, _RetrySplit, build_sng,

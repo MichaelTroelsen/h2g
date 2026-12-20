@@ -50,6 +50,7 @@ from .patterns import (DEFAULT_TRACK, GT_COMMAND_FLOOR, GT_DEFAULT_ROWS,
                        collect_pulse_phases, apply_pulse_phase,
                        inherit_free_rows, inherit_event_rows, IlvArps,
                        PULSE_TIE_HOLD_ROWS, PULSE_TIE_HOLD_RESERVE)
+from .goatwriter.phase_thin import note_span, thin_plan
 from .ilv_arp_default import ilv_default_arps
 from .master_fade import (park_end_wave as _mf_park_wave,
                           park_end_volume as _mf_park_end,
@@ -428,6 +429,7 @@ def convert(sid_path: str, log: Logger = print,
             ilv_start_cutoff: bool = False,
             drum_alt_sweep: bool = False,
             pulse_phase_passes: bool = False,
+            pulse_phase_thin: bool = False,
             pulse_lo_phase: bool = False,
             filter_strike_lag: bool = False,
             filter_priority: bool = False) -> bytes:
@@ -2026,6 +2028,28 @@ def convert(sid_path: str, log: Logger = print,
                     if ti not in written:
                         tracks[ti] = list(kept)
             table = None
+            if plan and pulse_phase_thin:
+                def _rows(ph: dict) -> Optional[int]:
+                    """The table rows the builder ships for `ph`, None
+                    where it loses a record's entries or cannot fit."""
+                    lines: list = []
+                    t = build_pulse_phase_table(
+                        sid, det, _instruments_used(det, None, lead), pulse,
+                        multiplier, ph, lines.append, lead,
+                        prefer_short=(not isinstance(sid, PlayerView)
+                                      and len(det.players) >= 2),
+                        usage=pulse_usage(tracks, new_patterns, lead))
+                    if t is None or any(
+                            "LOSE THEIR PHASE ENTRIES" in m or "NEEDS" in m
+                            for m in lines):
+                        return None
+                    return len(t[0])
+                thin = thin_plan(
+                    plan[0], plan[1], _rows, log,
+                    span=lambda ti, pos, r: note_span(
+                        tracks, new_patterns, ti, pos, r))
+                if thin is not None:
+                    plan = thin
             if plan:
                 phases, writes = plan
                 if pulse_lo_phase:

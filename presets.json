@@ -2365,7 +2365,8 @@
       "pre_note_wave": true,
       "prev_class_firstwave": true,
       "pulse_phase": true,
-      "pulse_phase_passes": true
+      "pulse_phase_passes": true,
+      "pulse_phase_thin": true
     },
     "Lightforce.sid": {
       "max_rows": 94,
