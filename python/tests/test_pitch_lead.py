@@ -53,8 +53,16 @@ def _quiet(sid, **kw) -> bytes:
 
 
 def _monty_opts() -> dict:
+    # slide_command and vibrato_phase held off (Monty's preset after
+    # v0.5.732): both run after the lead on the finished bytes and neither
+    # commutes with it. The lead's 49 pattern copies fill the 208 and the
+    # phase classes then decline (30 copies wanted); run first, the classes
+    # leave the lead 7. With the slide alone one tie row's instrument column
+    # reads 03 in one order and 00 in the other. So `lead_ties(plain) ==
+    # got` is a statement about the lead only without them.
     doc = json.loads((REPO_ROOT / "presets.json").read_text(encoding="utf-8"))
-    return pinned_preset_opts(doc, MONTY)
+    return dict(pinned_preset_opts(doc, MONTY), slide_command=False,
+                vibrato_phase=False)
 
 
 def test_off_by_default_changes_no_byte():

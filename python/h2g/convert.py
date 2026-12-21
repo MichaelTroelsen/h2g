@@ -75,6 +75,8 @@ from .goatwriter.pre_note_hr import (
     write_pre_note_hr as _pre_note_hr_pass)
 from .goatwriter.drum_pre_onset import (
     write_drum_pre_onset as _drum_pre_onset_pass)
+from .goatwriter.slide_command import (
+    write_slide_commands as _slide_command_pass)
 from . import past_table_wave as _past_table_wave
 from .past_table_wave import pin_past_table_wave_notes, wave_rows_short
 from .sidfile import SidFile, load_sid
@@ -417,6 +419,7 @@ def convert(sid_path: str, log: Logger = print,
             release_row: bool = False,
             pre_note_hr: bool = False,
             drum_pre_onset: bool = False,
+            slide_command: bool = False,
             master_fade: bool = False,
             park_wave: bool = False,
             keep_hard_restart: bool = False,
@@ -894,6 +897,16 @@ def convert(sid_path: str, log: Logger = print,
     call BEFORE the attack, where the original still holds $0000
     (`goatwriter/drum_pre_onset.py`). Needs `cut_release` and `effects`.
     Per song, off by default.
+
+    slide_command writes a wave program's slide frame at `-S1` as the
+    player's own 16-bit step: the slide's wavetable entry leaves the
+    frequency alone and the pattern row the frame falls in carries a
+    `CMD_PORTADOWN` whose speed is the opcode's operand, which both
+    Goattracker players run on a call whose wavetable row writes no note
+    (`goatwriter/slide_command.py`). Per note, on the free row most of its
+    plays put the frame in from tick 1, where that is the smaller pitch
+    error over all of them; the other notes keep the whole-semitone entry.
+    Needs `wave_program`. Per song, off by default.
 
     pre_note_hr writes the player's pre-note hard restart: the six
     interleaved-classic players write a constant attack/decay and
@@ -2380,6 +2393,12 @@ def convert(sid_path: str, log: Logger = print,
             # or renumbers an instrument column; before the startup record,
             # which keeps instrument 63.
             sng = chorus_doubled_notes(sng, sid, det, log)
+        if slide_command and wave_program:
+            # On the finished rows and records, before the passes that
+            # spend what is left of the wavetable (the phase classes) and
+            # the ones that clone a record as every other pass left it
+            # (goatwriter.slide_command).
+            sng = _slide_command_pass(sng, sid, det, multiplier, log)
         if vibrato_phase:
             # On the finished rows and records, before the held program
             # (which turns every record's vibrato into rows this reads as

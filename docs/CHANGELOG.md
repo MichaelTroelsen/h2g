@@ -4,6 +4,10 @@ Versioning: the single source of truth is `__version__` in
 `python/h2g/__init__.py`. Bump the patch on every commit with
 `python python/bump_version.py "short description"`.
 
+## 0.5.733 — 2026-12-21
+
+- Round 46: vibrato_phase reads the new-song row-gate clear; slide_command (Auf_Wiedersehen_Monty aud .9618 -> .9656)
+
 ## 0.5.732 — 2026-12-21
 
 - Round 43: drum release held until the gate on 10 songs, I_Ball per-drum bandpass (I_Ball aud .9257 -> .9371)

@@ -219,6 +219,15 @@ def main(argv=None) -> int:
              "Needs --cut-release and --effects; a program with no repeated "
              "gate-on row is left alone. Per song. Off by default")
     parser.add_argument(
+        "--slide-command", action="store_true",
+        help="write a wave program's slide frame at -S1 as the player's "
+             "own 16-bit step: the slide's wavetable entry leaves the "
+             "frequency alone and the pattern row the frame falls in "
+             "carries a portamento whose speed is the opcode's operand. "
+             "Per note, on the free row most of its plays put the frame "
+             "in from tick 1, where that is the smaller pitch error over "
+             "all of them. Needs --wave-program. Per song. Off by default")
+    parser.add_argument(
         "--master-fade", action="store_true",
         help="reproduce a $D418 volume the player derives from a voice's "
              "orderlist position (Sanxion's fade to silence): one pattern "
@@ -1079,6 +1088,7 @@ def main(argv=None) -> int:
                           ("--release-row", "release_row"),
                           ("--pre-note-hr", "pre_note_hr"),
                           ("--drum-pre-onset", "drum_pre_onset"),
+                          ("--slide-command", "slide_command"),
                           ("--master-fade", "master_fade"),
                           ("--park-wave", "park_wave"),
                           ("--keep-hard-restart", "keep_hard_restart"),
@@ -1238,6 +1248,7 @@ def main(argv=None) -> int:
                       release_row=args.release_row,
                       pre_note_hr=args.pre_note_hr,
                       drum_pre_onset=args.drum_pre_onset,
+                      slide_command=args.slide_command,
                       master_fade=args.master_fade,
                       park_wave=args.park_wave,
                       keep_hard_restart=args.keep_hard_restart,

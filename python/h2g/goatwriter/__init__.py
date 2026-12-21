@@ -324,6 +324,15 @@ from .drum_pre_onset import (DRUM_RESTORE_REPLACE, DRUM_RESTORE_SPLIT,  # noqa: 
                             _DRUM_AD, _DRUM_PTR, _DRUM_SR,
                             drum_record_index, free_row, pointed_instruments,
                             write_drum_pre_onset)
+from .slide_command import (SLIDE_COMMAND, _SC_DEFAULT_TEMPO,  # noqa: F401
+                            _SC_END_PATTERN, _SC_FIRST_CMD, _SC_FIRST_WAVE,
+                            _SC_JUMP, _SC_LAPS, _SC_NAME_AT, _SC_ORDER_END,
+                            _SC_PORTADOWN, _SC_PROVISIONAL,
+                            _SC_QUIET_COMMANDS, _SC_RECORD_LEN, _SC_WAVE_PTR,
+                            _sc_is_note, _sc_join, _sc_lapped, _sc_plain_row,
+                            _sc_settle, _sc_split, slide_lanes,
+                            slide_note_writes, slide_plan, slide_site,
+                            slide_table_site, write_slide_commands)
 from .pre_note_hr import (HR_LEAD_FRAMES, HR_MIN_NOTE_FRAMES,  # noqa: F401
                           delay_rows, find_hr_pair, hr_block, min_note_rows,
                           onset_calls, program_calls, write_pre_note_hr,

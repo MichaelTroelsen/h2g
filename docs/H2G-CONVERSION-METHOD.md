@@ -17955,3 +17955,46 @@ rewrites drum programs that their own tests pin as design rules (no `$F6`
 in Rasputin's wavetable, Rasputin's release nibble, Kentilla's record 4/5
 climbs, its arp-overwrite drum), so adopting it there needs those rules
 re-derived against the original first.
+
+### 7.NEW The new-song row-gate clear, and a drum slide written as a row command (Auf_Wiedersehen_Monty)
+
+The new-song call's set-up loop clears the outer row-gate counter
+(`$E419 LDA #$00 ... $E430 STA $EA46`); the PSID init never writes that cell
+and the image holds `$19`. `vibrato_phase` now starts the counter from the
+cleared value, so the carried vibrato swing lands on the original's phase.
+That brought Auf_Wiedersehen_Monty's voice 0 travel from .75 to .98 of the
+original and exposed a standing voice-1 overshoot: drum records 02 and 06 share
+the program `set 81 30 / slide 11 0000 / slide 40 04C0 / ...`, and at -S1 one
+wavetable entry names a note, so the 16-bit `SBC #$04C0` on frame 3 was
+written as a whole semitone count ($22D0 -> $1F04 where the original reads
+$1E10).
+
+`slide_command` (per song, -S1 only, off by default): in both GoatTracker
+players a wavetable row that leaves the frequency alone falls through to the
+pattern row's continuous command in the same call (player.s
+`lda mt_notetbl-2,y / bne mt_wavefreq`; gplay.c TICKNEFFECTS). The slide's
+entry becomes `40 80` in a clone block, and the row its frame falls in carries
+CMD_PORTADOWN with a speed-table entry equal to the opcode's operand. Of the
+original's 412 voice-1 slide frames in 180 s, ours steps by exactly $04C0 on
+398; 10 land on a tick 0 that runs no command, 4 keep the semitone entry
+(`tests/test_slide_command.py`).
+
+Both run on the finished bytes after every build-time pass and only append:
+instruments, wavetable and speed table keep the earlier passes' bytes as a
+prefix (`tests/test_monty_late_passes_add_only.py`). With them on, Monty's
+wavetable fills to 255 because `vibrato_phase` spends whatever is left, by
+design. Tests that compare one earlier pass on and off, and read its clones by
+position, therefore hold these two off in their helper, as they already did
+for `prev_class_firstwave` (test_free_note_variant, test_legato_tie,
+test_dead_blocks, test_pitch_lead).
+
+A/B `-t 180 --presets --sound` against v0.5.732: Auf_Wiedersehen_Monty aud
+.9618 -> .9656, travel .94 -> .99, bend .72 -> .91, depth .79 -> 1.06, tie
+.88 -> .99, cents 94 -> 98%, slides 4987 -> 6099 (original 7004);
+Trans-Atlantic_Balloon_Challenge aud .9568 -> .9590; Nineteen .9421 -> .9428;
+Pygmies_Revenge .9512 -> .9516. Pygmies_Revenge's file travel reads 1.02 ->
+1.04, away from 1.00, while every voice moves toward the original (voice 0
+.875 -> .914, voice 2 .916 -> .917, voice 1 unchanged at 1.350): the shipped
+1.02 was voice 1's excess cancelling the other two voices' shortfall. That
+excess is a separate drum (`set 80 F0 / set 80 F5` quantised onto the table's
+top notes) and is open.

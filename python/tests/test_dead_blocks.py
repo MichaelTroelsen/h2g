@@ -421,15 +421,19 @@ def test_a_cut_note_block_moves_with_the_rows_dropped_before_it(monkeypatch):
     declared dead (and the revival check silenced) and every pointer command
     must still land on the program it landed on. `rest_wave_silence` is
     shipped on for Monty; it is passed False here so the pointer set under
-    comparison is the cut-note pass's alone, as when this was written."""
+    comparison is the cut-note pass's alone, as when this was written.
+    `vibrato_phase` (Monty's preset after v0.5.732) likewise: it spends
+    whatever the wavetable has left, so the 3 rows the dead record frees
+    become one more phase chain (36 -> 37) and the table reads 254 -> 255
+    where this asserts it shrinks."""
     name = "Auf_Wiedersehen_Monty"
-    plain, _ = _convert(name, rest_wave_silence=False)
+    plain, _ = _convert(name, rest_wave_silence=False, vibrato_phase=False)
     ref = songview.parse_sng(plain)
     _progs, ref_ptrs, _named = _plays(ref)
     assert ref_ptrs, "the cut-note pass wrote no pointer command here"
     monkeypatch.setattr(D, "dead_records", lambda *a, **k: [0])
     monkeypatch.setattr(D, "named_records", lambda *a, **k: frozenset())
-    sng, lines = _convert(name, rest_wave_silence=False)
+    sng, lines = _convert(name, rest_wave_silence=False, vibrato_phase=False)
     (msg,) = [m for m in lines if m.startswith("Dead wavetable blocks")]
     assert "1 record(s)" in msg
     song = songview.parse_sng(sng)

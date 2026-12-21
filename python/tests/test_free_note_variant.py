@@ -65,8 +65,14 @@ def _convert(name, free=True):
         # Likewise prev_class_firstwave (Auf_Wiedersehen_Monty's preset since
         # v0.5.668), which appends its clones after the variants and re-points
         # their rows.
+        # ... and slide_command and vibrato_phase (Monty's preset after
+        # v0.5.732): both run on the finished bytes, so the slide's and the
+        # phase classes' clones are appended after the variants, and the
+        # pass-off build has them where the pass-on one has the variants.
+        # That they only add is tests/test_monty_late_passes_add_only.py.
         sng = convert(str(CORPUS / name), log=lines.append,
-                      **dict(_preset_opts(name), prev_class_firstwave=False))
+                      **dict(_preset_opts(name), prev_class_firstwave=False,
+                             slide_command=False, vibrato_phase=False))
     finally:
         NP.free_note_skips_two_stage = real
         _C.split_funk_gatetimers = real_split

@@ -307,7 +307,9 @@
       "regrid_per_play": true,
       "regrid_phase": true,
       "rest_envelope_silence": true,
-      "rest_wave_silence": true
+      "rest_wave_silence": true,
+      "slide_command": true,
+      "vibrato_phase": true
     },
     "Bangkok_Knights.sid": {
       "max_rows": 94,

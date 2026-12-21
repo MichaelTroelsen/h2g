@@ -470,6 +470,10 @@ EXCLUDED_FROM_ALWAYS = {
     # release one call after the attack (`goatwriter/drum_pre_onset.py`). Needs
     # `cut_release` and `effects`.
     "drum_pre_onset",
+    # Per song and never a default: a wave program's slide frame at -S1 as
+    # the player's own 16-bit step, by a portamento on the pattern row the
+    # frame falls in (`goatwriter/slide_command.py`). Needs `wave_program`.
+    "slide_command",
     # Per song and never a default: reproduces a $D418 volume the player
     # derives from a voice's orderlist position (`detect.find_master_fade`),
     # one pattern copy per fading position. Reaches Sanxion.sid alone.
