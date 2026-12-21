@@ -734,7 +734,8 @@ def _build_raw_pattern(data: bytes, addr: int,
                        top_rows: Optional[Dict[int, int]] = None,
                        event_span: Optional[List[tuple]] = None,
                        wave_depth: Optional[Dict[int, int]] = None,
-                       status_continue: bool = False
+                       status_continue: bool = False,
+                       stored_steps: bool = False
                        ) -> Optional[List[int]]:
     """Flat event stream for one Hubbard pattern, or None if out of range.
 
@@ -1336,6 +1337,19 @@ def _build_raw_pattern(data: bytes, addr: int,
             # (`stored_wave.HELD`), so its fixture never reaches this line.
             if wave_notes and ordinal in wave_notes:
                 g_note = wave_notes[ordinal]
+                # **The wavetable's relative steps are added to the byte the
+                # PLAYER indexes, not to this stand-in** (`stored_wave_steps`).
+                # The row's note column holds the entry nearest the stored
+                # cells' frequency, but the player's arpeggio step reads
+                # `table[index - nibble]` from the byte itself (Proteus `$0BEB
+                # SBC nibble` on `$68`): a relative step `-15` that lands on
+                # entry 56 from the stand-in 71 lands on entry 89 from 104.
+                # `top_rows` carries the difference NEGATIVE, which
+                # `past_table_wave` reads as a stored-wave row (a top row's
+                # entries above 92 are positive).
+                if (stored_steps and top_rows is not None
+                        and 0 < g_note < 0x5C and log_entry > g_note):
+                    top_rows[len(events) // 4] = g_note - log_entry
             # **THE CLAMP IS RIGHT FOR EVERY BYTE BUT ONE, AND THE ONE IS
             # NOTE 104 ON COMMANDO -- PRICED AT v0.5.461 AND BLOCKED ONLY BY
             # THE BYTE-EXACT FIXTURE.** (Since 2026-10-02 the other nine
@@ -2939,7 +2953,9 @@ def decode_entry(sid: SidFile, det: Detection, i: int,
                               top_rows=top_rows,
                               event_span=event_span,
                               wave_depth=_note_wave_depth(
-                                  sid, det, i, wave_notes))
+                                  sid, det, i, wave_notes),
+                              stored_steps=getattr(det, "stored_wave_steps",
+                                                   False))
 
 
 def _note_wave_depth(sid: SidFile, det: Detection, i: int,

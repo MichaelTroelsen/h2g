@@ -4,6 +4,10 @@ Versioning: the single source of truth is `__version__` in
 `python/h2g/__init__.py`. Bump the patch on every commit with
 `python python/bump_version.py "short description"`.
 
+## 0.5.734 — 2026-12-21
+
+- Round 48: stored_wave_steps (Proteus aud .9370 -> .9393); Geoff_Capes keys pulse_phase, pulse_lo_phase, keep_hard_restart (aud .9294 -> .9394)
+
 ## 0.5.733 — 2026-12-21
 
 - Round 46: vibrato_phase reads the new-song row-gate clear; slide_command (Auf_Wiedersehen_Monty aud .9618 -> .9656)

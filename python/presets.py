@@ -577,6 +577,11 @@ EXCLUDED_FROM_ALWAYS = {
     # (`stored_wave.HELD`) for the corpus rip, so the byte-exact fixture,
     # converted without presets, keeps the clamp (user decision 2026-10-31).
     "release_held_stored_wave",
+    # Per song and never a default: a `$68` stored-wave note's relative
+    # wavetable steps read the table at the player's own index
+    # (`past_table_wave`, `patterns.stored_steps`). Reaches the stored-wave
+    # files whose records carry a relative step.
+    "stored_wave_steps",
     # A LIST of instrument numbers, not a toggle, so the boolean --fidelity
     # walk cannot search it and there is no single value for `always`. It
     # names the instruments whose first frame should carry the record's own

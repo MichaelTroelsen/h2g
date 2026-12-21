@@ -1394,7 +1394,10 @@
         61,
         62
       ],
-      "prev_class_firstwave": true
+      "prev_class_firstwave": true,
+      "keep_hard_restart": true,
+      "pulse_lo_phase": true,
+      "pulse_phase": true
     },
     "Gerry_the_Germ.sid": {
       "max_rows": 128,
@@ -3316,7 +3319,8 @@
       "max_hard_restart": true,
       "drum_gate_off": true,
       "drum_held": true,
-      "drum_sustain_gate_off": true
+      "drum_sustain_gate_off": true,
+      "stored_wave_steps": true
     },
     "Pygmies_Revenge.sid": {
       "max_rows": 128,

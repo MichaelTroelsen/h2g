@@ -425,6 +425,7 @@ def convert(sid_path: str, log: Logger = print,
             keep_hard_restart: bool = False,
             drum_sustain_gate_off: bool = False,
             release_held_stored_wave: bool = False,
+            stored_wave_steps: bool = False,
             drum_long: bool = False,
             drum_fall_loop: bool = False,
             drum_held: bool = False,
@@ -1063,6 +1064,17 @@ def convert(sid_path: str, log: Logger = print,
     2026-10-31). Measured at -t 180 --sound: melody 97% -> 100%, pitch and
     seq 95% -> 100%, loud -0.0003 on both subtunes.
 
+    stored_wave_steps makes a stored-wave note's relative wavetable steps read
+    the table where the PLAYER does. A `$68` note lands on the voices'
+    stored-waveform cells, and its row carries the entry nearest that
+    frequency; the player's arpeggio step still reads `table[index - nibble]`
+    from the BYTE (Proteus `$0BEB SBC #nibble` on 104: entry 89, `$B9C8`),
+    where a relative wavetable step added to the stand-in reads an entry
+    `index - stand-in` lower (56, `$1BA2`). The row is recorded in
+    `det.top_cols` as a stored-wave row and `past_table_wave` points it at a
+    copy of its wave program with those steps absolute. Per song, off by
+    default.
+
     keep_hard_restart overrides `no_hard_restart` for one song: every
     instrument keeps Goattracker's hard restart (gatetimer bit $80 clear),
     which writes `adparam` ahead of each note and lowers the envelope's rate
@@ -1223,6 +1235,7 @@ def convert(sid_path: str, log: Logger = print,
     det.drum_gate_off = drum_gate_off
     det.drum_sustain_gate_off = drum_sustain_gate_off
     det.release_held_stored_wave = release_held_stored_wave
+    det.stored_wave_steps = stored_wave_steps
     det.drum_long = drum_long
     det.drum_fall_loop = drum_fall_loop
     det.drum_held = drum_held

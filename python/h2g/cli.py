@@ -366,6 +366,13 @@ def main(argv=None) -> int:
              "instead of the clamp's G#7. Per song; off by default so "
              "Commando.sng stays the byte-exact fixture")
     parser.add_argument(
+        "--stored-wave-steps", action="store_true",
+        help="a $68 stored-waveform note's relative wavetable steps (the "
+             "nibble arpeggio's second pitch) read the table at the byte's "
+             "own index, as the player does, not at the stand-in note the "
+             "row carries: the row plays a copy of its wave program with "
+             "those steps absolute. Per song; off by default")
+    parser.add_argument(
         "--force-park", action="store_true",
         help="park every voice on the silent pattern even where the restart "
              "is ALREADY LEGAL. --silent-park only acts on a tune whose data "
@@ -1095,6 +1102,7 @@ def main(argv=None) -> int:
                           ("--drum-sustain-gate-off", "drum_sustain_gate_off"),
                           ("--release-held-stored-wave",
                            "release_held_stored_wave"),
+                          ("--stored-wave-steps", "stored_wave_steps"),
                           ("--drum-long", "drum_long"),
                           ("--drum-fall-loop", "drum_fall_loop"),
                           ("--drum-held", "drum_held"),
@@ -1254,6 +1262,7 @@ def main(argv=None) -> int:
                       keep_hard_restart=args.keep_hard_restart,
                       drum_sustain_gate_off=args.drum_sustain_gate_off,
                       release_held_stored_wave=args.release_held_stored_wave,
+                      stored_wave_steps=args.stored_wave_steps,
                       drum_long=args.drum_long,
                       drum_fall_loop=args.drum_fall_loop,
                       drum_held=args.drum_held,

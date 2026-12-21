@@ -180,7 +180,19 @@ def top_rows_of(top_cols: Optional[dict]) -> Dict[tuple, Dict[int, int]]:
 
 
 def _row_deltas(top: Optional[dict], pat) -> Dict[int, int]:
-    """{byte offset of a row of `pat`: entries above 92 its note sounds}."""
+    """{byte offset of a row of `pat`: entries above 92 its note sounds}.
+    A stored-wave row (recorded NEGATIVE, `_row_signed`) is not one of them:
+    its column holds the stand-in the wavetable's own steps keep."""
+    if not top:
+        return {}
+    return {4 * r: d for r, d in top.get(note_column(pat), {}).items()
+            if d > 0}
+
+
+def _row_signed(top: Optional[dict], pat) -> Dict[int, int]:
+    """`_row_deltas` plus the stored-wave rows, as the NEGATIVE of the entries
+    the player's own index lies above the note column's stand-in
+    (`patterns._build_raw_pattern`, `stored_wave_steps`): {byte offset: d}."""
     if not top:
         return {}
     return {4 * r: d for r, d in top.get(note_column(pat), {}).items()}
@@ -285,7 +297,7 @@ def _walk(song, top=None):
             if 0xD0 <= b < 0xE0 or b >= len(song.patterns):
                 continue
             pat = song.patterns[b]
-            deltas = _row_deltas(top, pat)
+            deltas = _row_signed(top, pat)
             rows = []
             for k in range(0, len(pat) - 3, 4):
                 nt, ins, cmd, data = pat[k:k + 4]
@@ -301,7 +313,7 @@ def _walk(song, top=None):
                 if (cmd & 0x0F) == _CMD_SETWAVEPTR and data and note is not None:
                     start = data
                 if start is not None and note is not None:
-                    rows.append((k, start, note + delta, instr, delta))
+                    rows.append((k, start, note + abs(delta), instr, delta))
             yield ti, pos, b, rows
 
 
@@ -423,7 +435,16 @@ def _split_key(song, sid, det, start: int, note: int, cache: dict,
 
     Where the row's note is an entry above 92 (`delta`, the note column
     having said 92) every relative step is pinned, to the absolute note the
-    player sounds: none of them is where the note column would put it."""
+    player sounds: none of them is where the note column would put it.
+
+    A STORED-WAVE row (`delta` < 0, `note` already the player's own index)
+    plays its stand-in on a step that keeps the note or is relative `$00`
+    -- the stored cells are what sound there -- but a relative step that
+    reads INSIDE the original's table from the player's index is pinned to
+    that entry: the player adds the step to the byte it indexes with, not to
+    the entry the row stands in for. A step that reads past the table from
+    the byte too is judged from the stand-in, as without the option
+    (`stored_wave_steps`)."""
     wave = song.tables[0]
     if start not in cache:
         cache[start] = _closure(wave, start)
@@ -435,6 +456,20 @@ def _split_key(song, sid, det, start: int, note: int, cache: dict,
         for row in range(a, b + 1):
             left, right = wave[row - 1]
             if left >= _WAVE_CMD or right >= _KEEP:
+                continue
+            if delta < 0:
+                index = (note - det.note_base + right) & 0x7F
+                inside = (note + right) & 0x7F
+                if (note - det.note_base >= det.freq_table.length
+                        and 0 < inside < GT_NOTES
+                        and index < det.freq_table.length):
+                    pins.append((row, inside))
+                else:
+                    # Past the table from the byte too: as before the
+                    # option, from the stand-in the row's column holds.
+                    target = _pin_target(sid, det, note + delta, right)
+                    if target is not None:
+                        pins.append((row, target))
                 continue
             target = _pin_target(sid, det, note, right)
             if target is None and delta:
@@ -557,7 +592,7 @@ def retarget_mixed_steps(song, sid, det,
     plans: Dict[Tuple[int, int], tuple] = {}
     conflict = busy = edge = 0
     for (b, k), visits in _reach(song, top).items():
-        delta = _row_deltas(top, song.patterns[b]).get(k, 0)
+        delta = _row_signed(top, song.patterns[b]).get(k, 0)
         keys = {_split_key(song, sid, det, st, n, cache, delta)
                 for st, n, _i in visits}
         if keys == {None}:

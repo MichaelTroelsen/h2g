@@ -17998,3 +17998,33 @@ Pygmies_Revenge .9512 -> .9516. Pygmies_Revenge's file travel reads 1.02 ->
 1.02 was voice 1's excess cancelling the other two voices' shortfall. That
 excess is a separate drum (`set 80 F0 / set 80 F5` quantised onto the table's
 top notes) and is open.
+
+### 7.NEW A stored-wave note's relative wavetable step reads from the byte's own index (Proteus); Geoff_Capes takes three existing keys
+
+`stored_wave_steps` (per song, off by default). Proteus voice 2 plays record
+$090F (nibble-arp effect $F5) on note $68, the past-table index whose waveform
+is the player's stored cell (`stored_wave.py`). The record's relative wavetable
+step $71 (-15) is added by the player to the byte $68 itself, so the second
+frame plays table[104-15 = 89] = $B9C8. We wrote the step against the stand-in
+note 71 and landed on entry 56 ($1BA2). With the option, a stored-wave row's
+relative steps that read inside the table from the byte's own index are pinned
+to that absolute entry ($80|89); a step that would leave the table from the
+byte is judged from the stand-in as before (`past_table_wave`,
+`tests/test_stored_wave_steps.py`). Forced on the whole corpus it moves only
+Proteus and Warhawk; Warhawk is not keyed, because the pinned copies take the
+wavetable rows its held-drum programs need (ctrl .9858 -> .9808).
+A/B `-t 180 --presets --sound`: Proteus aud .9370 -> .9393, cents agreement
+.938 -> .960, no printed column falls.
+
+Geoff_Capes_Strongman_Challenge now ships `pulse_phase`, `pulse_lo_phase` and
+`keep_hard_restart`, all existing options. Its effect-$08 pulse block sweeps
+the record's low byte in place (`$1233 LDA $1596,Y / ADC $1507 / STA
+$1596,Y`) while the note fetch only copies it, so a note opens where the last
+sweep left off; and its note end writes $0000 to AD/SR on the last tick of
+every untied note, drums included, which the hard restart reproduces
+(`tests/test_geoff_capes_hybrid_adoption.py`). A/B: aud .9294 -> .9394, loud
+.9760 -> .9827. The pulse-change count moves 2017 -> 1985 against the
+original's 2074, away from it (voice 2 617 -> 585 of 636); adopted under the
+fidelity-autonomy rule as the W_A_R pulse trade was, for the aud and loudness
+gain. Commando.sid's `pulse_lo_phase` (Commando aud .9401 -> .9420) is held:
+the same key drops subtune 1's loudness .9781 -> .9763.
