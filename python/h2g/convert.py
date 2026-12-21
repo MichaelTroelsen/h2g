@@ -73,6 +73,8 @@ from .goatwriter.hard_restart import _hard_restart_ticks
 from .goatwriter.pre_note_hr import (
     find_hr_pair as _find_hr_pair,
     write_pre_note_hr as _pre_note_hr_pass)
+from .goatwriter.drum_pre_onset import (
+    write_drum_pre_onset as _drum_pre_onset_pass)
 from . import past_table_wave as _past_table_wave
 from .past_table_wave import pin_past_table_wave_notes, wave_rows_short
 from .sidfile import SidFile, load_sid
@@ -414,6 +416,7 @@ def convert(sid_path: str, log: Logger = print,
             rest_wave_restart: bool = False,
             release_row: bool = False,
             pre_note_hr: bool = False,
+            drum_pre_onset: bool = False,
             master_fade: bool = False,
             park_wave: bool = False,
             keep_hard_restart: bool = False,
@@ -883,6 +886,14 @@ def convert(sid_path: str, log: Logger = print,
     no gatetimer reaches alone (`gplay.c:334`). W_A_R: the original clears the
     gate 3 frames before every note, ours 2 (gate 77%). Per song, off by
     default: set it with `hard_restart_frames` the original's lead.
+
+    drum_pre_onset writes each per-frame (effect bit $01) record of a player
+    that ends a note with an $0000 envelope cut at release 0 and points it at
+    a copy of its wavetable program with `$F6 sr` after the first gate-on row,
+    so the record's own release no longer arrives on the note-init call, a
+    call BEFORE the attack, where the original still holds $0000
+    (`goatwriter/drum_pre_onset.py`). Needs `cut_release` and `effects`.
+    Per song, off by default.
 
     pre_note_hr writes the player's pre-note hard restart: the six
     interleaved-classic players write a constant attack/decay and
@@ -2408,6 +2419,10 @@ def convert(sid_path: str, log: Logger = print,
             # on the command column (goatwriter.pre_note_hr).
             sng = _pre_note_hr_pass(sng, group_tempos, multiplier,
                                     _find_hr_pair(sid.data), log)
+        if drum_pre_onset:
+            # Last, on the finished rows and records (goatwriter.drum_pre_onset).
+            sng = _drum_pre_onset_pass(sng, sid, det, sustain_exact,
+                                       cut_release, effects, log)
         return sng
 
     sng = _assemble(tracks, new_patterns,

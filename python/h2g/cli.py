@@ -210,6 +210,15 @@ def main(argv=None) -> int:
              "program is still running on its last row is left alone. Per "
              "song. Off by default")
     parser.add_argument(
+        "--drum-pre-onset", action="store_true",
+        help="write each per-frame (effect bit $01) drum record of a player "
+             "that cuts a note's envelope to $0000 at release 0 and restore "
+             "the release with a `$F6` wavetable row on the program's "
+             "repeated gate-on row, so the record's own release no longer "
+             "arrives on the note-init call, a call before the attack. "
+             "Needs --cut-release and --effects; a program with no repeated "
+             "gate-on row is left alone. Per song. Off by default")
+    parser.add_argument(
         "--master-fade", action="store_true",
         help="reproduce a $D418 volume the player derives from a voice's "
              "orderlist position (Sanxion's fade to silence): one pattern "
@@ -1069,6 +1078,7 @@ def main(argv=None) -> int:
                           ("--rest-wave-restart", "rest_wave_restart"),
                           ("--release-row", "release_row"),
                           ("--pre-note-hr", "pre_note_hr"),
+                          ("--drum-pre-onset", "drum_pre_onset"),
                           ("--master-fade", "master_fade"),
                           ("--park-wave", "park_wave"),
                           ("--keep-hard-restart", "keep_hard_restart"),
@@ -1227,6 +1237,7 @@ def main(argv=None) -> int:
                       rest_wave_restart=args.rest_wave_restart,
                       release_row=args.release_row,
                       pre_note_hr=args.pre_note_hr,
+                      drum_pre_onset=args.drum_pre_onset,
                       master_fade=args.master_fade,
                       park_wave=args.park_wave,
                       keep_hard_restart=args.keep_hard_restart,

@@ -320,6 +320,10 @@ from .rest_reseed import (_rest_reseed_pattern, _rest_reseed_plan,
 from .release_row import (instrument_release_ticks, release_calls,  # noqa: F401
                           release_row_keyoffs, release_row_plan,
                           release_ticks, _release_walk)
+from .drum_pre_onset import (DRUM_RESTORE_REPLACE, DRUM_RESTORE_SPLIT,  # noqa: F401
+                            _DRUM_AD, _DRUM_PTR, _DRUM_SR,
+                            drum_record_index, free_row, pointed_instruments,
+                            write_drum_pre_onset)
 from .pre_note_hr import (HR_LEAD_FRAMES, HR_MIN_NOTE_FRAMES,  # noqa: F401
                           delay_rows, find_hr_pair, hr_block, min_note_rows,
                           onset_calls, program_calls, write_pre_note_hr,

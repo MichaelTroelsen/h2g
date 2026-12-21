@@ -466,7 +466,8 @@
         62
       ],
       "prev_class_firstwave": true,
-      "pulse_phase": true
+      "pulse_phase": true,
+      "drum_pre_onset": true
     },
     "BMX_Kidz.sid": {
       "max_rows": 94,
@@ -1105,7 +1106,8 @@
         62
       ],
       "prev_class_firstwave": true,
-      "pulse_phase": true
+      "pulse_phase": true,
+      "drum_pre_onset": true
     },
     "Dragons_Lair_Part_II.sid": {
       "max_rows": 94,
@@ -1297,7 +1299,8 @@
         62
       ],
       "pre_note_wave": true,
-      "prev_class_firstwave": true
+      "prev_class_firstwave": true,
+      "drum_pre_onset": true
     },
     "Game_Killer.sid": {
       "max_rows": 128,
@@ -1761,6 +1764,7 @@
       "rest_envelope_silence": true,
       "rest_park_twin": true,
       "rest_wave_silence": true,
+      "sfx_drum_bandpass": true,
       "vibrato_hold": true
     },
     "IK_plus.sid": {
@@ -1861,7 +1865,8 @@
       "drum_gate_off": true,
       "drum_held": true,
       "hard_restart_frames": 3,
-      "tie_pulse_restart": true
+      "tie_pulse_restart": true,
+      "drum_pre_onset": true
     },
     "Kentilla.sid": {
       "max_rows": 94,
@@ -2285,7 +2290,8 @@
       "pre_note_wave": true,
       "prev_class_firstwave": true,
       "pulse_phase": true,
-      "pulse_phase_passes": true
+      "pulse_phase_passes": true,
+      "drum_pre_onset": true
     },
     "Last_V8_C128_version.sid": {
       "max_rows": 94,
@@ -2366,7 +2372,8 @@
       "prev_class_firstwave": true,
       "pulse_phase": true,
       "pulse_phase_passes": true,
-      "pulse_phase_thin": true
+      "pulse_phase_thin": true,
+      "drum_pre_onset": true
     },
     "Lightforce.sid": {
       "max_rows": 94,
@@ -2547,7 +2554,8 @@
       ],
       "pre_note_wave": true,
       "pulse_lo_phase": true,
-      "pulse_phase": true
+      "pulse_phase": true,
+      "drum_pre_onset": true
     },
     "Mega_Apocalypse.sid": {
       "max_rows": 94,
@@ -2707,7 +2715,8 @@
         62
       ],
       "pulse_phase": true,
-      "wobble_copy_depth": true
+      "wobble_copy_depth": true,
+      "drum_pre_onset": true
     },
     "Mozart.sid": {
       "max_rows": 94,
@@ -3077,7 +3086,8 @@
         61,
         62
       ],
-      "prev_class_firstwave": true
+      "prev_class_firstwave": true,
+      "drum_pre_onset": true
     },
     "One_on_One_Jordan_vs_Bird.sid": {
       "max_rows": 128,
@@ -4035,7 +4045,8 @@
         62
       ],
       "prev_class_firstwave": true,
-      "pulse_phase": true
+      "pulse_phase": true,
+      "drum_pre_onset": true
     },
     "Thrust.sid": {
       "max_rows": 94,

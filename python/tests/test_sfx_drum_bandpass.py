@@ -326,8 +326,13 @@ def test_the_drum_blocks_that_set_a_passband_are_these_files():
 # holds the measurement). Every other test here compares ON against the
 # option's own OFF, so `_opts` pins the flag off whatever the preset says.
 # v0.5.710: Pandora joined (exact filter program, tests/test_presets_below_99_round23.py).
-ADOPTED = {"Nineteen", "Pandora",
+ADOPTED = {"I_Ball", "Nineteen", "Pandora",
            "Trans-Atlantic_Balloon_Challenge"}  # v0.5.714, round 27
+# I_Ball joined (task aud-gap-i-ball, measured at v0.5.731, `-t 180 --presets --sound`):
+# the filter registers of the replay hybrid, not a voice register, held 55% of
+# its aud gap (the original writes $2F bandpass and a $60 cutoff on every drum
+# hit, 1491 frames, which ours never wrote); aud .9257 -> .9371, band 83 ->
+# 100%, bnote 0 -> 99%, cfrm 83 -> 90%, loud_ratio .917 -> .996.
 
 
 def _shipped(stem):
@@ -486,7 +491,7 @@ def _since_attack(frames, attacks):
 @needs_presets
 @needs_siddump
 @needs_gt2reloc
-@pytest.mark.parametrize("stem", ["Nineteen", "Pandora",
+@pytest.mark.parametrize("stem", ["I_Ball", "Nineteen", "Pandora",
                                   "Trans-Atlantic_Balloon_Challenge"])
 def test_the_blip_is_on_our_noise_frame_and_off_without_the_option(
         stem, tmp_path):

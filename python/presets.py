@@ -465,6 +465,11 @@ EXCLUDED_FROM_ALWAYS = {
     # writes the player's own constant AD/SR pair 2 frames before the attack
     # (`goatwriter/pre_note_hr.py`). Reaches the six interleaved-classic files.
     "pre_note_hr",
+    # Per song and never a default: each per-frame (effect bit $01) drum record
+    # written at release 0 and pointed at a copy of its program restoring the
+    # release one call after the attack (`goatwriter/drum_pre_onset.py`). Needs
+    # `cut_release` and `effects`.
+    "drum_pre_onset",
     # Per song and never a default: reproduces a $D418 volume the player
     # derives from a voice's orderlist position (`detect.find_master_fade`),
     # one pattern copy per fading position. Reaches Sanxion.sid alone.

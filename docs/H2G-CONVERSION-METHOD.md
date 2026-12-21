@@ -17929,3 +17929,29 @@ trade columns (Mozart pspan .93 -> .89 and pphase .83 -> .77, Ninja poff
 92 -> 91%), so they stay off; Last_V8 moves below the noise floor. The
 reserve tests (`tests/test_pulse_phase_reserve.py`) pin the un-thinned layout
 and force the option off.
+
+### Drum release held until the gate (`drum_pre_onset`, v0.5.732)
+
+`cut_release` zeroes every record's release at note init except the
+per-frame (effect bit $01) drum records, so the packed player's note-init call
+loads a drum's SR -- release R -- one call before the gate rises, where the
+original still holds AD/SR $0000 until the gate-on call. `drum_pre_onset`
+(`goatwriter/drum_pre_onset.py`) writes the record's SR with release 0 and
+restores it with a `$F6 sr` (CMD_SETSR) wavetable row on the call after the
+first gate-on row. The restore REPLACES a repeated gate-on row or a delay-0 row,
+or SPLITS a delay d >= 1 into `$F6` plus delay d-1: no call moves. A program
+with no such slot is left alone. Inserting the row instead (the literal shape)
+pushes a one-call gate's gate-off a call late and was measured and refused:
+gate and tie fall on Gremlins, Commando, Zoids.
+
+Shipped on 10 songs (aud +.0003 to +.0052, Thing_on_a_Spring .9507 -> .9560,
+Master_of_Magic .9513 -> .9543, Last_V8_C128_version .9384 -> .9416; no
+printed column falls). Off on 5_Title_Tunes, Spellbound (aud falls),
+Warhawk, Game_Killer, Proteus (no gain). Gremlins, the song that found it, has
+no free slot: its one-call gate is the case the insert shape broke.
+
+Held on Rasputin and Kentilla (measured +.0011 and +.0018): the change
+rewrites drum programs that their own tests pin as design rules (no `$F6`
+in Rasputin's wavetable, Rasputin's release nibble, Kentilla's record 4/5
+climbs, its arp-overwrite drum), so adopting it there needs those rules
+re-derived against the original first.
