@@ -1,5 +1,5 @@
 {
-  "generator": "h2g 0.5.733 presets.py",
+  "generator": "h2g 0.5.734 presets.py",
   "corpus": "..\\..\\c64server\\SIDM2\\SID\\Hubbard_Rob",
   "always": {
     "format": "gts5",
@@ -1394,8 +1394,8 @@
         61,
         62
       ],
-      "prev_class_firstwave": true,
       "keep_hard_restart": true,
+      "prev_class_firstwave": true,
       "pulse_lo_phase": true,
       "pulse_phase": true
     },
