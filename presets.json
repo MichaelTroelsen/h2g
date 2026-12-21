@@ -1,5 +1,5 @@
 {
-  "generator": "h2g 0.5.731 presets.py",
+  "generator": "h2g 0.5.732 presets.py",
   "corpus": "..\\..\\c64server\\SIDM2\\SID\\Hubbard_Rob",
   "always": {
     "format": "gts5",
@@ -401,6 +401,7 @@
       "subtunes": 1,
       "rows": 20903,
       "multiplier": 2,
+      "drum_pre_onset": true,
       "gate_off_firstwave_instruments": [
         1,
         2,
@@ -466,8 +467,7 @@
         62
       ],
       "prev_class_firstwave": true,
-      "pulse_phase": true,
-      "drum_pre_onset": true
+      "pulse_phase": true
     },
     "BMX_Kidz.sid": {
       "max_rows": 94,
@@ -1041,6 +1041,7 @@
       "multiplier": 2,
       "drum_fall_loop": true,
       "drum_long": true,
+      "drum_pre_onset": true,
       "gate_off_firstwave_instruments": [
         1,
         2,
@@ -1106,8 +1107,7 @@
         62
       ],
       "prev_class_firstwave": true,
-      "pulse_phase": true,
-      "drum_pre_onset": true
+      "pulse_phase": true
     },
     "Dragons_Lair_Part_II.sid": {
       "max_rows": 94,
@@ -1234,6 +1234,7 @@
       "max_hard_restart": true,
       "drum_fall_loop": true,
       "drum_gate_off": true,
+      "drum_pre_onset": true,
       "gate_off_firstwave_instruments": [
         1,
         2,
@@ -1299,8 +1300,7 @@
         62
       ],
       "pre_note_wave": true,
-      "prev_class_firstwave": true,
-      "drum_pre_onset": true
+      "prev_class_firstwave": true
     },
     "Game_Killer.sid": {
       "max_rows": 128,
@@ -1864,9 +1864,9 @@
       "max_hard_restart": true,
       "drum_gate_off": true,
       "drum_held": true,
+      "drum_pre_onset": true,
       "hard_restart_frames": 3,
-      "tie_pulse_restart": true,
-      "drum_pre_onset": true
+      "tie_pulse_restart": true
     },
     "Kentilla.sid": {
       "max_rows": 94,
@@ -2223,6 +2223,7 @@
       "multiplier": 2,
       "no_test_restart": false,
       "drum_fall_loop": true,
+      "drum_pre_onset": true,
       "gate_off_firstwave_instruments": [
         1,
         2,
@@ -2290,8 +2291,7 @@
       "pre_note_wave": true,
       "prev_class_firstwave": true,
       "pulse_phase": true,
-      "pulse_phase_passes": true,
-      "drum_pre_onset": true
+      "pulse_phase_passes": true
     },
     "Last_V8_C128_version.sid": {
       "max_rows": 94,
@@ -2304,6 +2304,7 @@
       "multiplier": 2,
       "drum_fall_loop": true,
       "drum_gate_off": true,
+      "drum_pre_onset": true,
       "gate_off_firstwave_instruments": [
         1,
         2,
@@ -2372,8 +2373,7 @@
       "prev_class_firstwave": true,
       "pulse_phase": true,
       "pulse_phase_passes": true,
-      "pulse_phase_thin": true,
-      "drum_pre_onset": true
+      "pulse_phase_thin": true
     },
     "Lightforce.sid": {
       "max_rows": 94,
@@ -2488,6 +2488,7 @@
       "rows": 27980,
       "multiplier": 2,
       "no_test_restart": false,
+      "drum_pre_onset": true,
       "gate_off_firstwave_instruments": [
         1,
         2,
@@ -2554,8 +2555,7 @@
       ],
       "pre_note_wave": true,
       "pulse_lo_phase": true,
-      "pulse_phase": true,
-      "drum_pre_onset": true
+      "pulse_phase": true
     },
     "Mega_Apocalypse.sid": {
       "max_rows": 94,
@@ -2650,6 +2650,7 @@
       "drum_fall_loop": true,
       "drum_gate_off": true,
       "drum_long": true,
+      "drum_pre_onset": true,
       "gate_off_firstwave_instruments": [
         1,
         2,
@@ -2715,8 +2716,7 @@
         62
       ],
       "pulse_phase": true,
-      "wobble_copy_depth": true,
-      "drum_pre_onset": true
+      "wobble_copy_depth": true
     },
     "Mozart.sid": {
       "max_rows": 94,
@@ -3022,6 +3022,7 @@
       "rows": 26519,
       "multiplier": 2,
       "drum_gate_off": true,
+      "drum_pre_onset": true,
       "gate_off_firstwave_instruments": [
         1,
         2,
@@ -3086,8 +3087,7 @@
         61,
         62
       ],
-      "prev_class_firstwave": true,
-      "drum_pre_onset": true
+      "prev_class_firstwave": true
     },
     "One_on_One_Jordan_vs_Bird.sid": {
       "max_rows": 128,
@@ -3979,6 +3979,7 @@
       "rows": 17381,
       "multiplier": 2,
       "drum_fall_loop": true,
+      "drum_pre_onset": true,
       "drum_sustain_gate_off": true,
       "gate_off_firstwave_instruments": [
         1,
@@ -4045,8 +4046,7 @@
         62
       ],
       "prev_class_firstwave": true,
-      "pulse_phase": true,
-      "drum_pre_onset": true
+      "pulse_phase": true
     },
     "Thrust.sid": {
       "max_rows": 94,
