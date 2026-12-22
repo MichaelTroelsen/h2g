@@ -2600,9 +2600,14 @@ def _build_sng(sid: SidFile, det: Detection, tracks: List[List[int]],
     # walks, the tie respells, the decoy search -- reads a step as a note,
     # and before the speed table, which gains its zero-speed row here.
     # Gated on `effects` like every read of +7.
-    if effects and ((det.effect_rise and det.effect_arp)
-                    or det.effect_fall is not None):
-        stair_records = {g: g - lead - 1 for g in range(lead + 1, instr_used + 1)}
+    #
+    # The DELAYED fall (`rise_stair.DelayedFall`) is the exception, run after
+    # the filter passes below: those walk the note rows for the events a
+    # free-running sweep holds on, and a step row (a note) reads as one,
+    # closing the window their hold row is searched in.
+    def _rise_stair_pass(patterns, tracks):
+        stair_records = {g: g - lead - 1
+                         for g in range(lead + 1, instr_used + 1)}
         for plan in (duty_split.clones if duty_split is not None else [],
                      phase_split.clones if phase_split is not None else []):
             for record, number, _x in plan:
@@ -2613,13 +2618,19 @@ def _build_sng(sid: SidFile, det: Detection, tracks: List[List[int]],
                 stair_records[number] = stair_records[base]
         stair = _gw_rise_stair.rise_stair_plan(sid, det, tracks, patterns,
                                                stair_records, fmt, table,
-                                               log=log)
+                                               log=log,
+                                               top_cols=det.top_cols)
         if stair is not None:
             # Its copies repoint orderlist positions: same length, same
             # place, as `rest_reseed`'s do.
             patterns, tracks = stair
             for at, track in zip(track_at, tracks):
                 out[at:at + len(track)] = bytes(track)
+        return patterns, tracks
+
+    if effects and ((det.effect_rise and det.effect_arp)
+                    or det.effect_fall is not None):
+        patterns, tracks = _rise_stair_pass(patterns, tracks)
     # A free-running filter sweep holds for one call on every event its
     # driving voice fetches, and a tie or a KEYOFF is an event that loads no
     # instrument, so nothing holds it (`free_running_fetch_holds`). Last of
@@ -2671,6 +2682,10 @@ def _build_sng(sid: SidFile, det: Detection, tracks: List[List[int]],
             tracks, patterns, ptr_of, log=log)
         for at, track in zip(track_at, tracks):
             out[at:at + len(track)] = bytes(track)
+    if (effects and _gw_rise_stair.DELAYED_FALL
+            and det.effect_fall is None
+            and _gw_rise_stair.find_delayed_fall(sid, det) is not None):
+        patterns, tracks = _rise_stair_pass(patterns, tracks)
     if fmt == FORMAT_GTS5:
         # Fourth table (STBL), stored only in GTS3+. A GTS2 file has none: its
         # loader builds one while reading, both from each instrument's vibrato

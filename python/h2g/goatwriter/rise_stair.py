@@ -8,6 +8,18 @@ addition is a record with no arpeggio program (`stair_kinds`), whose stair
 steps are TIES (`CMD_TONEPORTA 00`) because it has no note entry for a
 zero-speed toneportamento to be heard through.
 
+**And the DELAYED fall** (`DelayedFall`, Star_Paws $B370, the corpus's only
+file with it): bit $08 drops the note index a semitone every other frame of
+the note's AGE once the age reaches the record's own delay byte, the age
+being the frames since the voice's last event fetch -- not a global counter,
+so the steps fall at `delayed_stair_steps` from the note's fetch and need no
+counter phase. Records 7, 8 and 18 set it (delays 8, 14, 8); the pitch
+sequence (bit $10) adds its step to the falling index, which the wavetable's
+relative note entries do on a toneportamento that moves nothing. It runs
+AFTER the filter passes (`build_sng`), which read a step row as an event, and
+files each patched pattern's note column in `det.top_cols` beside the old
+one (`_carry_top`), or the past-table pass loses the pattern's top rows.
+
 **So does a record that RISES with no arpeggio** (`rise_only_records`: bit $02
 set, bit $04 clear -- Thrust `$04` effect $02 and `$13` effect $03). The rise
 block runs for it all the same and there is no arpeggio block after it, so
@@ -104,6 +116,12 @@ RISE_BLOCK_INCREMENTS = ("FE", "F6")
 # Seam for tests/test_thrust_below_99.py: False restores the glide for a record
 # that sets the rise and no arpeggio (`rise_only_records`).
 RISE_ONLY_STAIR = True
+# Seam for tests/test_delayed_fall.py: False leaves a delayed fall
+# (`DelayedFall`) unemitted, as it was before the stair learned it.
+DELAYED_FALL = True
+# How a delayed fall's step is spelled: "arp" (a zero-speed toneportamento, the
+# program's own note entries play the stepped note) or "tie" (CMD_TONEPORTA 00).
+DELAYED_FALL_KIND = "arp"
 
 
 @dataclass(frozen=True)
@@ -279,6 +297,113 @@ def stair_kinds(sid: SidFile, det: Detection, records: int,
     return out
 
 
+@dataclass(frozen=True)
+class DelayedFall:
+    """A bit's note-index fall that waits for the record's own delay."""
+    at: int         # file offset of the block's effect-byte load
+    bit: int        # the effect-byte bit that switches it on
+    steps: int      # semitones per step: how many `DEC note,X` the block runs
+    mask: int       # one step every `mask + 1` frames of the note's age
+    age: int        # address of the per-voice frames-since-fetch counter
+    delay: int      # address the delay is read from, indexed by the record
+    note: int       # address of the per-voice note index it decrements
+
+
+# Star_Paws $B370, the corpus's only file in this dialect (a corpus scan of
+# `{effect} 29 bb F0 ?? BD ?? ?? D9 ?? ?? 90 ?? 29 mm D0 ?? DE` finds no
+# other, tests/test_delayed_fall.py):
+#
+#     B370  29 08        AND #$08 / BEQ out
+#           BD AD B8     LDA age,X        ; frames since the event's fetch
+#           D9 17 BA     CMP delay,Y      ; the RECORD's delay byte
+#           90 07        BCC out          ; younger than the delay: no step
+#           29 01        AND #$01 / BNE out   ; every other frame of age
+#           DE 2C B5     DEC note,X       ; a semitone down
+#
+# The compare leaves A as the age, so the `AND` divides the AGE (not a global
+# counter): the steps land on the frames where the age is a multiple of
+# `mask + 1`, from the first such frame at or past the delay. `age` is zeroed
+# on every event the voice fetches (Star_Paws $B0C5), and the fetch frame
+# runs no effect, so the age on the k-th frame after a fetch is k.
+def find_delayed_fall(sid: SidFile, det: Detection) -> Optional[DelayedFall]:
+    found = _effect_byte_address(sid, det)
+    if not found:
+        return None
+    addr, zp = found
+    if zp:
+        return None
+    load = f"AD {addr & 0xFF:02X} {addr >> 8:02X}"
+    data = sid.data
+    for bit in (0x08, 0x04, 0x01, 0x02, 0x10, 0x20, 0x40, 0x80):
+        at = search_file(
+            data, f"{load} 29 {bit:02X} F0 ?? BD ?? ?? D9 ?? ?? 90 ?? "
+                  f"29 ?? D0 ?? DE ?? ??")
+        if at >= 1:
+            break
+    else:
+        return None
+    mask = data[at + 16]
+    if mask == 0 or mask & (mask + 1):       # 1, 3, 7 ...: a low-bits mask
+        return None
+    age = data[at + 8] | data[at + 9] << 8
+    delay = data[at + 11] | data[at + 12] << 8
+    op = at + 19
+    note = data[op + 1] | data[op + 2] << 8
+    first = data[op:op + 3]
+    steps = 0
+    while data[op + steps * 3:op + (steps + 1) * 3] == first and steps < 12:
+        steps += 1
+    return DelayedFall(at=at, bit=bit, steps=steps, mask=mask, age=age,
+                       delay=delay, note=note)
+
+
+def delayed_fall_delays(sid: SidFile, det: Detection,
+                        records: int) -> Dict[int, int]:
+    """{0-based record: the delay byte} for every record that sets the
+    delayed fall's bit (`DelayedFall`). The delay is read from the
+    player's own table, `delay + stride * record` (the compare's `CMP
+    delay,Y` with Y the record's offset)."""
+    df = find_delayed_fall(sid, det)
+    out: Dict[int, int] = {}
+    if df is None:
+        return out
+    for i in range(records):
+        base = det.instr_start + i * det.instr_stride
+        if base + 7 >= len(sid.data):
+            break
+        if not sid.data[base + 7] & df.bit:
+            continue
+        at = sid.to_offset(df.delay + det.instr_stride * i)
+        if 0 <= at < len(sid.data):
+            out[i] = sid.data[at]
+    return out
+
+
+def delayed_stair_steps(span: int, fetches: frozenset, delay: int,
+                        mask: int) -> List[Tuple[int, int]]:
+    """[(working frame from the note's fetch, semitones fallen after it)]
+    for the delayed fall (`DelayedFall`).
+
+    The block steps on a frame whose AGE -- the frames since the voice's
+    last event fetch, 1 on the frame after it -- is at least `delay` and a
+    multiple of `mask + 1`. Every later event the note fetches (`fetches`,
+    working frames from the note's) zeroes the age, runs no effect on its own
+    frame, and starts the wait again; the note index it steps is the note's,
+    so the count `k` runs on across them.
+    """
+    out = []
+    k = 0
+    starts = [0] + sorted(f for f in fetches if 0 < f < span)
+    for n, start in enumerate(starts):
+        stop = starts[n + 1] if n + 1 < len(starts) else span
+        for w in range(start + 1, stop):
+            age = w - start
+            if age >= delay and not age & mask:
+                k += 1
+                out.append((w, k))
+    return out
+
+
 def stair_steps(counter: int, span: int, fetches: frozenset,
                 mask: int = RISE_STEP_MASK) -> List[Tuple[int, int]]:
     """[(working frame from the fetch, semitones climbed after it)].
@@ -355,11 +480,33 @@ def _played_rows(track: List[int], count: int, patterns: List[List[int]]):
             repeat = 1
 
 
+def _carry_top(top_cols: dict, old: List[int], new: List[int]) -> None:
+    """Enter a patched pattern's note column in `top_cols` beside the one it
+    came from.
+
+    `det.top_cols` files the rows that sound an entry above Goattracker's
+    note column under the pattern's NOTE COLUMN, and the finished song's
+    patterns are looked up by it (`past_table_wave.top_rows_of`). A step is a
+    note in a row that was a rest, so the column changes and the pattern's
+    top rows would be lost to the lookup (Star_Paws' climb: its `$FFFF` wrap
+    came back). The rows stay where they were, so the record is the old
+    column's; one the new column already holds differently is in dispute and
+    is recorded None, as `patterns._record_top` records it."""
+    from ..patterns import note_column
+    old_col, new_col = note_column(old), note_column(new)
+    if old_col not in top_cols or old_col == new_col:
+        return
+    value = top_cols[old_col]
+    if new_col in top_cols and top_cols[new_col] != value:
+        value = None
+    top_cols[new_col] = value
+
+
 def rise_stair_plan(sid: SidFile, det: Detection, tracks: List[List[int]],
                     patterns: List[List[int]], record_of: Dict[int, int],
                     fmt: str, speed_table: List[tuple],
-                    log=None) -> Optional[Tuple[List[List[int]],
-                                                List[List[int]]]]:
+                    log=None, top_cols: Optional[dict] = None
+                    ) -> Optional[Tuple[List[List[int]], List[List[int]]]]:
     """(patterns, tracks) with every rise+arp note's stair written in, or
     None where nothing is.
 
@@ -373,9 +520,12 @@ def rise_stair_plan(sid: SidFile, det: Detection, tracks: List[List[int]],
     repointed -- same orderlist length, so the caller rewrites the bytes in
     place. Everything declined is counted in the log line.
     """
-    falling = det.effect_fall is not None
-    label = "Fall stair (bit $02)....: " if falling else \
-        "Rise stair (bit $02)....: "
+    delayed = (find_delayed_fall(sid, det)
+               if DELAYED_FALL and det.effect_fall is None else None)
+    falling = det.effect_fall is not None or delayed is not None
+    label = ("Fall stair (bit $%02X)....: " % delayed.bit if delayed else
+             "Fall stair (bit $02)....: " if falling else
+             "Rise stair (bit $02)....: ")
 
     def say(msg: str) -> None:
         if log:
@@ -384,13 +534,22 @@ def rise_stair_plan(sid: SidFile, det: Detection, tracks: List[List[int]],
     if not falling and (not (det.effect_rise and det.effect_arp)
                         or det.arp_fixed_up):
         return None
-    block = rise_block(sid, det)
-    if block is None and falling:
-        return None
-    kinds = (stair_kinds(sid, det, det.instr_used, block)
-             if block is not None else
-             {i: ("arp", 0) for i in rise_arp_records(sid, det,
-                                                    det.instr_used)})
+    delays: Dict[int, int] = {}
+    if delayed is not None:
+        say(f"read: bit ${delayed.bit:02X} drops {delayed.steps} semitone(s) "
+            f"every {delayed.mask + 1} frames once the note is older than "
+            f"the record's delay byte at ${delayed.delay:04X}")
+        block = None
+        delays = delayed_fall_delays(sid, det, det.instr_used)
+        kinds = {i: (DELAYED_FALL_KIND, 0) for i in delays}
+    else:
+        block = rise_block(sid, det)
+        if block is None and falling:
+            return None
+        kinds = (stair_kinds(sid, det, det.instr_used, block)
+                 if block is not None else
+                 {i: ("arp", 0) for i in rise_arp_records(sid, det,
+                                                        det.instr_used)})
     if fmt != FORMAT_GTS5:
         # A GTS2 file stores no speed table: only the ties are spellable.
         arps = sum(1 for k, _low in kinds.values() if k == "arp")
@@ -406,9 +565,18 @@ def rise_stair_plan(sid: SidFile, det: Detection, tracks: List[List[int]],
     base = rise_counter_base(sid, block) if block is not None else None
     first = _gw_arpeggio.fixed_arp_first_fetch(sid, det)
     speeds = _gw_tempo.find_song_speeds(sid, det)
-    if block is None or base is None or first is None or speeds is None:
+    if delayed is not None:
+        # The block divides the note's own age, not a global counter: only
+        # the row clock is needed.
+        if speeds is None:
+            say("row clock not read, not emitted")
+            return None
+        step, mask = -delayed.steps, delayed.mask
+    elif block is None or base is None or first is None or speeds is None:
         say("counter or row clock not read, not emitted")
         return None
+    else:
+        step, mask = block.step, block.mask
     if len(tracks) // 3 > max(sid.subtunes, 1):
         return None                      # a split subtune shifted the numbering
 
@@ -460,13 +628,17 @@ def rise_stair_plan(sid: SidFile, det: Detection, tracks: List[List[int]],
             fetches = frozenset(
                 (e - a) * frames for e in range(a + 1, end)
                 if patterns[rows[e][2]][4 * rows[e][3]] != GT_REST)
-            counter = base + first + a * frames
             absolute = note + transpose
             notes += 1
             want: Dict[int, int] = {}
-            for w, k in stair_steps(counter, (end - a) * frames, fetches,
-                                    block.mask):
-                delta = block.step * k
+            if delayed is not None:
+                found = delayed_stair_steps((end - a) * frames, fetches,
+                                            delays[record], mask)
+            else:
+                found = stair_steps(base + first + a * frames,
+                                    (end - a) * frames, fetches, mask)
+            for w, k in found:
+                delta = step * k
                 # The arpeggio plays `low` semitones under the stepped note,
                 # and a note under the lowest wraps to the top of the range.
                 if not (GT_FIRST_NOTE <= absolute + delta - low
@@ -490,8 +662,8 @@ def rise_stair_plan(sid: SidFile, det: Detection, tracks: List[List[int]],
                     decline("no free row")
             for j, k in want.items():
                 vis, _pos, _sp, sr, st = rows[a + j]
-                wants[vis][sr] = (absolute + block.step * k - st, tie)
-                top = max(top, k * abs(block.step))
+                wants[vis][sr] = (absolute + step * k - st, tie)
+                top = max(top, k * abs(step))
             if want:
                 played.add(current)
         for vis, want in wants.items():
@@ -528,6 +700,8 @@ def rise_stair_plan(sid: SidFile, det: Detection, tracks: List[List[int]],
         if (_gw_pulse.packed_pattern_size(_gw_pulse.pattern_rows(rows_))
                 > PACKED_PATTERN_LIMIT):
             return None
+        if top_cols is not None:
+            _carry_top(top_cols, patterns[b], rows_)
         return rows_
 
     out_patterns = [list(pat) for pat in patterns]

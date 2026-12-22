@@ -4,6 +4,10 @@ Versioning: the single source of truth is `__version__` in
 `python/h2g/__init__.py`. Bump the patch on every commit with
 `python python/bump_version.py "short description"`.
 
+## 0.5.739 — 2026-12-22
+
+- Round 53: delayed age-clocked pitch fall (Star_Paws aud .9401 -> .9406)
+
 ## 0.5.738 — 2026-12-22
 
 - Round 52: spelled pulse lo-phase legs (Hunter_Patrol aud .9514 -> .9527); vibrato_phase runs through an own-pitch tie (Nemesis_the_Warlock aud .9653 -> .9661)
