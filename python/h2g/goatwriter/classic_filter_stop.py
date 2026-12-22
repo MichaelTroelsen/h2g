@@ -146,9 +146,57 @@ def classic_filter_stops(tracks: List[List[int]], patterns: List[List[int]],
     return lengths, sites, stats
 
 
+def voice0_clear_sites(tracks: List[List[int]], patterns: List[List[int]],
+                       records: set, instr_base: int) -> tuple:
+    """(sites, stats): the rows of voice 0 that take the clear program.
+
+    A row is the note start (not a tie) of voice 0 -- every third orderlist,
+    `tracks[3 * k]` -- whose playing record is in `records`
+    (`filters.classic_voice0_clear_records`), on its own row where the command
+    column is free. A position every play of which wants the same rows is a
+    site; `apply_stops(..., data=<clear program>)` writes them."""
+    wanted: dict = {}
+    plays_at: dict = {}
+    stats = {"wanted": 0, "placed": 0, "no column": 0, "disagree": 0}
+    if not records:
+        return {}, stats
+    for ti, track in enumerate(tracks):
+        if ti % 3:
+            continue
+        live = 1
+        for pos, n, p, r in _ilv_voice_rows(track, patterns):
+            plays_at.setdefault((ti, pos), set()).add(n)
+            note, ins, cmd, _dat = patterns[p][4 * r:4 * r + 4]
+            if ins:
+                live = ins
+            if not (GT_FIRST_NOTE <= note <= GT_LAST_NOTE
+                    and cmd != CMD_TONEPORTA
+                    and live - instr_base in records):
+                continue
+            stats["wanted"] += 1
+            if cmd:
+                stats["no column"] += 1
+            else:
+                wanted.setdefault((ti, pos), []).append(r)
+    sites: dict = {}
+    for key, rows in wanted.items():
+        agreed = {r for r, n in Counter(rows).items()
+                  if n == len(plays_at[key])}
+        stats["placed"] += sum(n for r, n in Counter(rows).items()
+                               if r in agreed)
+        stats["disagree"] += sum(n for r, n in Counter(rows).items()
+                                 if r not in agreed)
+        if agreed:
+            sites[key] = frozenset(agreed)
+    return sites, stats
+
+
 def apply_stops(tracks: List[List[int]], patterns: List[List[int]],
-                sites: dict, log=None) -> tuple:
-    """(patterns, tracks, written): `A 00` at every site. Changed patterns and
+                sites: dict, log=None, data: int = 0,
+                label: str = "Classic filter stop.....") -> tuple:
+    """(patterns, tracks, written): `CMD_SETFILTERPTR data` (default `A 00`,
+    the stop; voice 0's clear passes its program's pointer and `label`) at every
+    site. Changed patterns and
     tracks are COPIES, a pattern wanted differently at its positions cloned
     and only those positions repointed (same length, same place); past
     `_SONG_MAX_PATTERNS` or `PACKED_PATTERN_LIMIT` a position keeps its old
@@ -181,7 +229,7 @@ def apply_stops(tracks: List[List[int]], patterns: List[List[int]],
                 continue
             edited = list(patterns[p])
             for r in sig:
-                edited[4 * r + 2], edited[4 * r + 3] = CMD_SETFILTERPTR, 0
+                edited[4 * r + 2], edited[4 * r + 3] = CMD_SETFILTERPTR, data
             if packed_pattern_size(pattern_rows(edited)) > PACKED_PATTERN_LIMIT:
                 dropped += len(sig)
                 number[sig] = p
@@ -200,7 +248,7 @@ def apply_stops(tracks: List[List[int]], patterns: List[List[int]],
         for ti, pos in occs:
             new_tracks[ti][pos] = number[sigs[(ti, pos)]]
     if log and (written or dropped):
-        log(f"Classic filter stop.....: CMD_SETFILTERPTR 0 on {written} "
+        log(f"{label}: CMD_SETFILTERPTR {data} on {written} "
             f"row(s), {clones} pattern copy(ies)"
             + (f", {dropped} DROPPED (pattern table / packed size)"
                if dropped else ""))

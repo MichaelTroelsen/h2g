@@ -4,6 +4,10 @@ Versioning: the single source of truth is `__version__` in
 `python/h2g/__init__.py`. Bump the patch on every commit with
 `python python/bump_version.py "short description"`.
 
+## 0.5.735 — 2026-12-22
+
+- Round 49: voice-0 filter clear (Dragons_Lair_Part_II aud .9562 -> .9582); slide_tie_row (Thanatos aud .9614 -> .9627)
+
 ## 0.5.734 — 2026-12-21
 
 - Round 48: stored_wave_steps (Proteus aud .9370 -> .9393); Geoff_Capes keys pulse_phase, pulse_lo_phase, keep_hard_restart (aud .9294 -> .9394)

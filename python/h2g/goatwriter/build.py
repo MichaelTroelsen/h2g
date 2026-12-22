@@ -11,7 +11,7 @@ from .constants import (CMD_SETPULSEPTR, CMD_SETWAVEPTR, CMD_TONEPORTA,
                         FIRSTWAVE_TESTBIT, FORMAT_GTS5, GT_WAVE_FIRST_CMD,
                         GT_WAVE_JUMP, GT_WAVE_LAST_CMD, GT_WAVE_LAST_DELAY,
                         GT_WAVE_NO_NOTE, WAVE_SILENT_BASE,
-                        FORMATS, GATETIMER_LEGATO, GT_MAX_FILT,
+                        FILT_STOP, FORMATS, GATETIMER_LEGATO, GT_MAX_FILT,
                         GT_MAX_INSTRUMENTS, WAVE_ENTRIES_PER_INSTR)
 from .instruments import (_build_header, _instruments_used, record_envelope,
                           _table_length_byte, _write_instruments)
@@ -1201,9 +1201,19 @@ def _build_sng(sid: SidFile, det: Detection, tracks: List[List[int]],
     classic_clearing: set = set()
     sweep_lengths: dict = {}
     stop_sites: dict = {}
+    clear_sites: dict = {}
     if filters:
         classic_clearing = _classic_clearing_instruments(
             sid, det, tracks, patterns, 1 if compact_instruments else 2)
+        # The clears the instrument-level gate refuses but voice 0 may make:
+        # its filter write is the frame's last (`classic_voice0_clear_records`).
+        clear_sites, _clear_stats = (
+            _gw_classic_filter_stop.voice0_clear_sites(
+                tracks, patterns,
+                _gw_filters.classic_voice0_clear_records(
+                    sid, det, tracks, patterns,
+                    1 if compact_instruments else 2),
+                1 if compact_instruments else 2))
         filter_entries, filter_ptrs = _filter_entries(
             sid, det, instr_used, lead, multiplier, classic_clearing,
             loop=filter_loop)
@@ -1249,6 +1259,23 @@ def _build_sng(sid: SidFile, det: Detection, tracks: List[List[int]],
         filter_entries = list(filter_entries) + filter_loop.block(loop_start)
         assert len(filter_entries) <= GT_MAX_FILT
         _gw_filters.start_filter_loop(patterns, filter_loop, loop_start)
+    # Voice 0's clear program, last in the table: the params row that routes
+    # nothing, a frame after the strike where the player's block has skipped
+    # the fetch frame (`filters._strike_lag_head`). Named by a
+    # CMD_SETFILTERPTR on voice 0's own rows, so it is no instrument's.
+    clear_ptr = 0
+    if clear_sites:
+        program = (_gw_filters._strike_lag_head(det.filter.passband, 0x00,
+                                                multiplier)
+                   + [(FILT_STOP, 0x00)])
+        if len(filter_entries) + len(program) <= GT_MAX_FILT:
+            clear_ptr = len(filter_entries) + 1
+            filter_entries = list(filter_entries) + program
+        else:
+            clear_sites = {}
+            if log:
+                log("Voice 0 filter clear......: no room in the filter "
+                    "table; not emitted")
     det.drum_tick_ratios = {}
     if pulse_plan is not None:
         # Precomputed by convert() under --pulse-phase: the phase entries had
@@ -2591,6 +2618,14 @@ def _build_sng(sid: SidFile, det: Detection, tracks: List[List[int]],
     if stop_sites and filter_ptrs:
         patterns, tracks, _stopped = _gw_classic_filter_stop.apply_stops(
             tracks, patterns, stop_sites, log=log)
+        for at, track in zip(track_at, tracks):
+            out[at:at + len(track)] = bytes(track)
+    # Voice 0's clears of a multi-voice routing union: the clear program on
+    # its own note rows, after the stops (it takes only a free column).
+    if clear_sites:
+        patterns, tracks, _cleared = _gw_classic_filter_stop.apply_stops(
+            tracks, patterns, clear_sites, log=log,
+            data=clear_ptr, label="Voice 0 filter clear......")
         for at, track in zip(track_at, tracks):
             out[at:at + len(track)] = bytes(track)
     # The classic sweep's restarts: the player resets the cutoff accumulator

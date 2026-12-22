@@ -116,7 +116,11 @@ def test_off_by_default():
 
 def _opts(name, on):
     doc = json.loads(PRESETS.read_text())
-    return dict(fidelity._preset_opts(doc, name), vibrato_hold=on)
+    # `slide_tie_row` is pinned off: it keys on a record's loop, which only the
+    # held program gives, so a song that ships it would change the two arms'
+    # patterns by itself (Thanatos).
+    return dict(fidelity._preset_opts(doc, name), vibrato_hold=on,
+                slide_tie_row=False)
 
 
 @needs_corpus

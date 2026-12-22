@@ -63,6 +63,7 @@ from .funk_gatetimers import split_funk_gatetimers
 from .pitch_lead import lead_ties
 from .unison_vibrato import chorus_doubled_notes
 from .vibrato_hold import hold_classic_vibrato, keyed_records
+from .goatwriter.slide_tie_row import slide_tie_rows as _slide_tie_rows
 from .vibrato_phase import fd_clock_patches, phase_classic_vibrato
 from .prev_class_firstwave import prev_class_firstwave as _prev_class_firstwave
 from .rest_late_keyoff import rest_late_keyoff as _rest_late_keyoff
@@ -409,6 +410,7 @@ def convert(sid_path: str, log: Logger = print,
             voice_arp: bool = False,
             unison_vibrato_phase: bool = False,
             vibrato_hold: bool = False,
+            slide_tie_row: bool = False,
             vibrato_phase: bool = False,
             prev_class_firstwave: bool = False,
             rest_late_keyoff: bool = False,
@@ -701,6 +703,11 @@ def convert(sid_path: str, log: Logger = print,
     half-period, a looping or pointed-into wave program, or a song whose
     update is stretched (outer gate, dwell, extra depth shift) keep the
     per-call entry.
+
+    slide_tie_row starts a tied slide event's slide on its own row where
+    the tied note is the note the voice already sounds (`slide_tie_row`):
+    the tie's `CMD_TONEPORTA 00` has nothing to land, so row 0 carries the
+    slide and a multispeed row's worth of slide is no longer lost.
 
     vibrato_phase starts each vibrating note of the first
     lap, where the wavetable has room, in the original's free-running
@@ -2425,6 +2432,10 @@ def convert(sid_path: str, log: Logger = print,
             sng = hold_classic_vibrato(
                 sng, sid, det, multiplier, log,
                 only=None if vibrato_hold else keyed_records(sid))
+        if slide_tie_row:
+            # On the finished rows, after every pass that reads a tie row
+            # (the vibrato and pulse phases): it only rewrites a row 0.
+            sng = _slide_tie_rows(sng, group_tempos, multiplier, log)
         if prev_class_firstwave:
             # Last of the record/row passes, before the startup record: the
             # clones are made from the records as every other pass left them.

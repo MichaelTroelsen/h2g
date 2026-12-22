@@ -1113,6 +1113,7 @@
     },
     "Dragons_Lair_Part_II.sid": {
       "max_rows": 94,
+      "max_hard_restart": true,
       "pack": true,
       "prune": true,
       "dedup": true,
@@ -3973,7 +3974,8 @@
       "hard_restart_frames": 4,
       "pulse_tie_hold": true,
       "vibrato_hold": true,
-      "vibrato_phase": true
+      "vibrato_phase": true,
+      "slide_tie_row": true
     },
     "Thing_on_a_Spring.sid": {
       "max_rows": 94,

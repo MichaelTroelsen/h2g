@@ -230,7 +230,8 @@ from .filters import (_clamp_frames, _clamped_block, _free_running_block,
                       classic_sweep_calls,
                       free_running_start, _pattern_bytes, _entry_position,
                       _classic_clearing_instruments, _filter_entries,
-                      CLASSIC_CLEAR_MULTI_VOICE,
+                      CLASSIC_CLEAR_MULTI_VOICE, VOICE0_CLEAR,
+                      classic_voice0_clear_records,
                       _filter_step_per_call, _highest_instrument_referenced,
                       _fractional_period_rows, _fractional_sweep_applies,
                       FRACTIONAL_SWEEP_TOLERANCE,
@@ -254,7 +255,8 @@ from .filters import (_clamp_frames, _clamped_block, _free_running_block,
                       sfx_bandpass_plan, SfxBlips, _prefix_share_pool,
                       sfx_drum_hit_lattice, _write_filtertable)  # noqa: F401
 from .classic_filter_stop import (apply_stops, classic_filter_stops,
-                                    SweepLengths, _stop_row)  # noqa: F401
+                                    SweepLengths, _stop_row,
+                                    voice0_clear_sites)  # noqa: F401
 from .exact_step import (DRIFT_FLOOR, EXACT_FRAME_STEP,  # noqa: F401
                          EXACT_STEP_WINDOWS, PHASE_GATE, exact_step_rows,
                          fractional, phase_free, wanted)
@@ -333,6 +335,10 @@ from .slide_command import (SLIDE_COMMAND, _SC_DEFAULT_TEMPO,  # noqa: F401
                             _sc_settle, _sc_split, slide_lanes,
                             slide_note_writes, slide_plan, slide_site,
                             slide_table_site, write_slide_commands)
+from .slide_tie_row import (SLIDE_TIE_MIN_MULTIPLIER, _ST_DELAY_MAX,  # noqa: F401
+                            _ST_KEYON, _ST_RECORD_LEN, _ST_SLIDES, _ST_WAVE_PTR,
+                            _st_delay_rows, loop_target, plan_pattern,
+                            slide_tie_program, slide_tie_rows)
 from .pre_note_hr import (HR_LEAD_FRAMES, HR_MIN_NOTE_FRAMES,  # noqa: F401
                           delay_rows, find_hr_pair, hr_block, min_note_rows,
                           onset_calls, program_calls, write_pre_note_hr,

@@ -631,6 +631,13 @@ def main(argv=None) -> int:
              "call. Needs --format gts5. Off leaves every conversion "
              "byte-identical.")
     parser.add_argument(
+        "--slide-tie-row", action="store_true",
+        help="start a tied slide event's slide on its own row where the "
+             "tied note is the note the voice already sounds, instead of "
+             "tying on row 0 and sliding from the next row (a multispeed "
+             "row is several frames long). Off leaves every conversion "
+             "byte-identical.")
+    parser.add_argument(
         "--vibrato-phase", action="store_true",
         help="start each vibrating note of the first lap in the "
              "original's free-running triangle phase, as far as the "
@@ -1159,6 +1166,7 @@ def main(argv=None) -> int:
                           ("--voice-arp", "voice_arp"),
                           ("--unison-vibrato-phase", "unison_vibrato_phase"),
                           ("--vibrato-hold", "vibrato_hold"),
+                          ("--slide-tie-row", "slide_tie_row"),
                           ("--vibrato-phase", "vibrato_phase"),
                           ("--prev-class-firstwave", "prev_class_firstwave"),
                           ("--rest-late-keyoff", "rest_late_keyoff"),
@@ -1332,6 +1340,7 @@ def main(argv=None) -> int:
                       voice_arp=args.voice_arp,
                       unison_vibrato_phase=args.unison_vibrato_phase,
                       vibrato_hold=args.vibrato_hold,
+                      slide_tie_row=args.slide_tie_row,
                       vibrato_phase=args.vibrato_phase,
                       prev_class_firstwave=args.prev_class_firstwave,
                       rest_late_keyoff=args.rest_late_keyoff,

@@ -1481,6 +1481,9 @@ def ilv_filter_routing_plan(sid: SidFile, det: Detection,
 # Off, a routed-record union naming more than one voice refuses the clear, as
 # before. Read at call time, so a test can short-circuit it.
 CLASSIC_CLEAR_MULTI_VOICE = True
+# Test seam: False leaves the multi-voice union's refused clears refused, as
+# before voice 0's last write was read (tests/test_voice0_filter_clear.py).
+VOICE0_CLEAR = True
 
 
 def _classic_clearing_instruments(sid: SidFile, det: Detection,
@@ -1587,6 +1590,68 @@ def _classic_clearing_instruments(sid: SidFile, det: Detection,
                 and all(v in sweeping for v in range(3)
                         if i in per_voice[v])}
     return {i for i in unrouted if any(i in per_voice[v] for v in range(3))}
+
+
+def classic_voice0_clear_records(sid: SidFile, det: Detection,
+                                 tracks: List[List[int]],
+                                 patterns: List[List[int]],
+                                 instr_base: int) -> set:
+    """Clearing records the multi-voice gate refuses, which voice 0 may clear with.
+
+    **THE PLAYER'S VOICE LOOP RUNS 2, 1, 0, SO VOICE 0'S FILTER WRITE IS THE
+    FRAME'S LAST.** Its voice loop is `LDX $C503` (2) ... `DEX / BMI exit`
+    (Dragons_Lair_Part_II `$C3F1`), and the filter block inside it stores
+    `$D416`/`$D417` per voice (`$C3A4`, `$C3AA`): of the three voices that
+    write a frame, the one with the lowest index writes last and stays. A
+    clearing record (enabled, resctl route nibble 0: `$D417` := 0) played on
+    voice 0 therefore always stands, whatever the other voices sweep;
+    played on voice 1 or 2 it stands only where no lower voice writes in
+    the same frame. `_classic_clearing_instruments` cannot say which, so for
+    a union that routes several voices it admits only the clears of voices
+    that also sweep and REFUSES the rest, and Goattracker's one global clear
+    on the instrument would stamp out a circuit the player leaves
+    (Dragons_Lair_Part_II: `band` 94% -> 32% admitted). The refusal costs the
+    clears that DO stand: Dragons' record `$0A6C` is struck by all three
+    voices together at eleven breaks of 43 frames, the original's `$D417`
+    goes `$F2 -> $00` at the first frame (voice 0 writes last) and stays 0,
+    and ours kept routing for the 470 frames.
+
+    So the records the instrument-level gate refused that voice 0 names are
+    cleared by a `CMD_SETFILTERPTR` to a one-program clear on voice 0's own
+    note rows (`classic_filter_stop.voice0_clear_sites`) -- a command belongs
+    to the voice's row, an instrument's filter program to every voice that
+    names it. The program is `_strike_lag_head` and a stop: Dragons' block
+    writes nothing on the fetch frame (D416/D417 written on the two frames
+    after it, none on it, siddump of frames 2369-2371) and the chip's route
+    goes to 0 a frame after the gate rises.
+    Empty unless the union routes several voices: a one-voice mask admits its
+    clears on every voice already.
+    """
+    filt = det.filter
+    if filt is None or not tracks or not VOICE0_CLEAR:
+        return set()
+    data = sid.data
+    routed, unrouted = set(), set()
+    for i in range(max(det.instr_used - 1, 0)):
+        base = filt.offset + i * det.instr_stride
+        status = filt.status + i * det.instr_stride
+        if base + 1 >= len(data) or status >= len(data):
+            break
+        if not data[status] & FILTER_ENABLE_BIT:
+            continue
+        (routed if data[base] & 0x0F else unrouted).add(i)
+    if not routed or not unrouted:
+        return set()
+    mask = 0
+    for i in routed:
+        mask |= data[filt.offset + i * det.instr_stride] & 0x07
+    if not mask or mask in (0x01, 0x02, 0x04):
+        return set()
+    per_voice = _instruments_named_per_voice(tracks, patterns, instr_base)
+    admitted = _classic_clearing_instruments(sid, det, tracks, patterns,
+                                             instr_base)
+    return {i for i in unrouted
+            if i in per_voice[0] and i not in admitted}
 
 
 def _clamp_frames(start: int, step: int) -> int:

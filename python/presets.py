@@ -1077,6 +1077,11 @@ EXCLUDED_FROM_ALWAYS = {
     # `tiefr` 15% -> 72%, `tie` 0.31x -> 0.92x. Not in FIDELITY_TOGGLES. A
     # song entry `"vibrato_hold": true`.
     "vibrato_hold",
+    # `slide_tie_row`: a tied slide event's slide starts on the event's own
+    # row where the tied note is the one the voice already sounds
+    # (h2g.goatwriter.slide_tie_row). Off by default and per song; not in
+    # FIDELITY_TOGGLES. A song entry `"slide_tie_row": true`.
+    "slide_tie_row",
     # `vibrato_phase`: each vibrating note of a classic-vibrato file the
     # wavetable has room for starts in the original's free-running triangle
     # phase (h2g.vibrato_phase): an instrument clone per (record, zero-speed
