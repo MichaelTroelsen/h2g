@@ -17,7 +17,9 @@ clean swing 182304 -> 131664 against the original's 131952, its falls 108144 ->
 from __future__ import annotations
 
 import json
+import re
 import sys
+from math import log2
 from pathlib import Path
 
 import pytest
@@ -27,9 +29,11 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import fidelity  # noqa: E402
 from h2g.convert import convert  # noqa: E402
 from h2g.goatwriter import packed_pattern_size, pattern_rows  # noqa: E402
+from h2g.goatwriter.constants import CMD_SETWAVEPTR  # noqa: E402
 from h2g.goatwriter.skydive import GT_FREQ_TABLE  # noqa: E402
 from h2g.goatwriter.triangle_swing import (  # noqa: E402
-    _swing_hold, fall_program, fold, swing_entry, swing_head, swing_loop)
+    _swing_frames, _swing_hold, fall_program, fitted_fall, fold, swing_entry,
+    swing_head, swing_loop)
 
 JUMP, RELATIVE = 0xFF, 0x80
 NOTE = 79                                   # G-6, record $0C20's own
@@ -37,10 +41,10 @@ UNIT = {b: (GT_FREQ_TABLE[NOTE + 1] - GT_FREQ_TABLE[NOTE]) >> (b + 1)
         for b in range(1, 8)}
 
 
-def _play(wtbl, stbl, at, calls, freq=None):
+def _play(wtbl, stbl, at, calls, freq=None, note=NOTE):
     """The frequency after each of `calls` play calls from 1-based row `at`."""
-    freq = GT_FREQ_TABLE[NOTE] if freq is None else freq
-    last, wait, out = NOTE, 0, []
+    freq = GT_FREQ_TABLE[note] if freq is None else freq
+    last, wait, out = note, 0, []
     for _ in range(calls):
         if at:
             left, right = wtbl[at - 1]
@@ -55,7 +59,7 @@ def _play(wtbl, stbl, at, calls, freq=None):
                         if hi & RELATIVE else hi << 8 | lo)
                 freq += step if left == 0xF1 else -step
             elif left < 0xE0 and right != 0x80:
-                last = NOTE + right
+                last = note + right
                 freq = GT_FREQ_TABLE[last]
             at += 1
             if wtbl[at - 1][0] == JUMP:
@@ -132,6 +136,81 @@ def test_the_fall_swings_between_its_stores_and_re_enters_the_loop():
         0, 2, 3, 3, 2, 1, 0, 0]
 
 
+# One_Man_and_his_Droid's window: the counter on its first frame, its frames,
+# its records' vibrato byte, and {note: (the player's frequency, times one lap
+# plays it)} off its table at $1422.
+ONE_MAN = (0, 48, 2, {68: (0x3742, 3), 69: (0x3A8C, 3), 72: (0x45A0, 9),
+                      74: (0x4E20, 3), 75: (0x52BC, 6), 79: (0x684C, 3)})
+
+
+def _player(counter, frames, base, step):
+    """$11B7-$1223 and $1343-$1355: the swing on every frame, and on an odd
+    counter `high(note) - k` stored over its high byte."""
+    out, k = [], 0
+    for c in range(counter, counter + frames):
+        freq = base + fold(c) * step
+        if c & 1:
+            freq = (base >> 8) - k << 8 | freq & 0xFF
+            k += 1
+        out.append(freq)
+    return out
+
+
+def _distance(wtbl, stbl, at, only=None):
+    """Mean cents from One_Man's player over both calls of every frame."""
+    counter, frames, byte, notes = ONE_MAN
+    total = plays = 0
+    for note, (base, times) in notes.items():
+        if only is not None and note != only:
+            continue
+        step = (GT_FREQ_TABLE[note + 1] - GT_FREQ_TABLE[note]) >> (byte + 1)
+        got = _play(wtbl, stbl, at, 2 + 2 * frames, note=note)[1:-1]
+        want = _player(counter, frames, base, step)
+        total += times * sum(abs(1200 * log2(got[i] / want[i // 2]))
+                             for i in range(1, 1 + 2 * frames - 1))
+        plays += times * (2 * frames - 1)
+    return total / plays
+
+
+def _written_fall():
+    counter, frames, byte, _notes = ONE_MAN
+    stbl = _tables(byte) + [(k, 0) for k in range(1, 25)]
+    return fall_program(counter, frames, lambda k: 2 + k, 1, 2), stbl
+
+
+def test_the_players_model_is_the_traced_register():
+    """D#6 of One_Man_and_his_Droid from frame 208, by siddump."""
+    assert _player(0, 12, 0x52BC, 158) == [
+        0x52BC, 0x525A, 0x53F8, 0x5196, 0x5496, 0x50F8, 0x535A, 0x4FBC,
+        0x52BC, 0x4E5A, 0x53F8, 0x4D96]
+
+
+def test_a_byte_2_fall_is_the_program_nearest_the_player():
+    counter, frames, byte, notes = ONE_MAN
+    stbl = []
+
+    def speed(hi, lo):
+        if (hi, lo) not in stbl:
+            stbl.append((hi, lo))
+        return stbl.index((hi, lo)) + 1
+
+    rows = fitted_fall(counter, frames, byte, [
+        (GT_FREQ_TABLE[n], GT_FREQ_TABLE[n + 1] - GT_FREQ_TABLE[n], base,
+         (GT_FREQ_TABLE[n + 1] - GT_FREQ_TABLE[n]) >> (byte + 1), times)
+        for n, (base, times) in notes.items()], speed)
+    written, its_stbl = _written_fall()
+    assert len(rows) == len(written) == 1 + 2 * frames     # no row dearer
+    fitted = _distance(rows + [(JUMP, 0)], stbl, 1)
+    assert fitted < _distance(written + [(JUMP, 0)], its_stbl, 1) / 2
+    # One note alone has one carry a frame, and its program follows it closer.
+    (n, (base, _t)), = [x for x in notes.items() if x[0] == 75]
+    alone = fitted_fall(counter, frames, byte, [
+        (GT_FREQ_TABLE[n], GT_FREQ_TABLE[n + 1] - GT_FREQ_TABLE[n], base,
+         (GT_FREQ_TABLE[n + 1] - GT_FREQ_TABLE[n]) >> (byte + 1), 1)], speed)
+    assert (_distance(alone + [(JUMP, 0)], stbl, 1, only=n)
+            < _distance(rows + [(JUMP, 0)], stbl, 1, only=n))
+
+
 def test_a_call_a_frame_cannot_carry_three_units():
     assert swing_entry(3, 1, 2, 1) is None
     assert swing_entry(3, 1, 2, 2) == [(0xF1, 2), (0xF1, 1)]
@@ -193,6 +272,30 @@ def test_a_named_instrument_never_takes_a_pattern_past_gt2relocs_limit():
     assert log and "carry the player's own swing" in log[-1]
     assert max(packed_pattern_size(pattern_rows(p))
                for p in on.patterns) <= 256
+
+
+@needs_corpus
+def test_one_mans_fall_is_fitted_to_the_notes_that_play_it():
+    """The peak of a byte 2 record is `7 * X` as `note + 1` less one unit
+    (`cents` .991 -> .982) and past an eighth of the pitch as `4 * X`
+    (`travel` .987 -> .984).
+
+    MEASURED (one-man-and-his-droid-swing-travel-gap, fidelity.py -t 180
+    --presets <copy, triangle_loop swapped for triangle_swing> --sound,
+    v0.5.741, historical): aud .9452 -> .9481, loud .9809 -> .9816, bend .908
+    -> .960, depth .80 -> .91, travel .987 -> 1.009, cents and tiefr level."""
+    on, log = _song("One_Man_and_his_Droid.sid", True)
+    assert log and "1 fall program" in log[-1]
+    wtbl, stbl = on.tables["WTBL"], on.tables["STBL"]
+    starts = {r[3] for p in on.patterns for r in _rows(p)
+              if r[2] == CMD_SETWAVEPTR}
+    # A 48-frame program is two calls a frame; no other block is as long.
+    falls = [at for at in starts
+             if all(left != JUMP for left, _r in wtbl[at - 1:at + 89])]
+    assert len(falls) == 1
+    written, its_stbl = _written_fall()
+    assert (_distance(wtbl, stbl, falls[0])
+            < _distance(written + [(JUMP, 0)], its_stbl, 1) / 2)
 
 
 @needs_corpus
@@ -258,3 +361,59 @@ def test_a_three_unit_note_keeps_its_record_and_the_rest_swing():
     kept = sum(1 for p in on.patterns for r in _rows(p) if r[2] == 4 and r[3])
     had = sum(1 for p in off.patterns for r in _rows(p) if r[2] == 4 and r[3])
     assert 0 < kept < had
+
+
+@needs_corpus
+@pytest.mark.parametrize("name, left", [
+    ("Chimera.sid", {18: 144}),
+    # Six go before the table holds the rest, and four of them come back.
+    ("Gerry_the_Germ.sid", {8: 1712, 14: 576}),
+])
+def test_a_table_still_short_leaves_the_least_used_on_their_records(name, left):
+    """Packed, the table was 3 rows short on Chimera and 4 on Gerry_the_Germ
+    and the whole song was declined; now the named instruments alone keep their
+    record and the rest swing.
+
+    MEASURED (triangle-swing-partial-fit-chimera-gerry, fidelity.py -t 180
+    --presets <copy with the key> --sound, v0.5.741, historical): aud Chimera
+    .9378 -> .9404, Gerry_the_Germ .9406 -> .9411."""
+    off, _ = _song(name, False)
+    on, log = _song(name, True)
+    assert "carry the player's own swing" in log[-1], log
+    said = [re.search(r"instrument (\d+) keeps its record \((\d+) frames", m)
+            for m in log]
+    assert {int(m[1]): int(m[2]) for m in said if m} == left, log
+    wtbl = on.tables["WTBL"]
+    assert len(wtbl) <= 255
+
+    def swung(instrument):
+        return any(r[0] in (0xF1, 0xF2)
+                   for r in _program(wtbl, instrument.wave_ptr))
+
+    assert any(swung(i) for i in on.instruments)
+    for number in left:
+        a, b = off.instruments[number - 1], on.instruments[number - 1]
+        assert not swung(b) and b.vib_ptr == a.vib_ptr != 0
+    # Every row such a record sounds keeps the vibrato command it had.
+    kept = 0
+    for p_off, p_on in zip(off.patterns, on.patterns):
+        for x, y in zip(_rows(p_off), _rows(p_on)):
+            if x[1] in left and x[2] == 4 and x[3]:
+                kept += 1
+                assert y == x
+    assert kept
+
+
+def test_a_tie_counts_with_the_note_it_continues():
+    """`_swing_frames` is frames of the song, at the subtune's row length."""
+    note, rest, tie = 0x80, 0xBD, 3
+    cells = {(0, 0): [note, 1, 0, 0], (0, 1): [rest, 0, 0, 0],
+             (0, 2): [note + 2, 0, tie, 0], (0, 3): [note, 2, 0, 0]}
+    tracks = [[(0, r) for r in range(4)]]
+    notes = {(0, 0): (1, 0, {}, [])}
+
+    class Speeds:
+        def frames_for(self, subtune):
+            return 3
+
+    assert _swing_frames(tracks, cells, notes, Speeds()) == {1: 9}

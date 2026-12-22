@@ -599,11 +599,12 @@ from .vibrato_speed import (_vibrato_first_row, exact_speed,  # noqa: F401
                             exact_speed_pass)
 # Last: this module reads the finished song through `instrument_drop`, which
 # imports names from this package, so they must exist before it loads.
-from .triangle_swing import (_is_plain, _swing_hold, _swing_notes,  # noqa: F401
-                             _Table,
+from .triangle_swing import (_fall_notes, _is_plain, _swing_hold, _swing_notes,  # noqa: F401
+                             _Table, _fit_partly, _swing_frames,
                              _track_rows, _wave_reach, TS_DELAY_AT, TS_DOWN,
                              TS_NAME_AT, TS_PERIOD, TS_PLAIN_ROWS,
                              TS_ROW_COMMANDS, TS_STBL_AT, TS_UP, TS_VIBRATO,
-                             TS_WAVE_AT, SwingRow, fall_program, fold,
+                             TS_WAVE_AT, SwingRow, fall_program,
+                             fitted_fall, fold,
                              swing_entry, swing_head, swing_loop,
                              triangle_swing_pass)

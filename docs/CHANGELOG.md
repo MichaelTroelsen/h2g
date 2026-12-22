@@ -4,6 +4,10 @@ Versioning: the single source of truth is `__version__` in
 `python/h2g/__init__.py`. Bump the patch on every commit with
 `python python/bump_version.py "short description"`.
 
+## 0.5.742 — 2026-12-22
+
+- Round 56: Food_Feud's exact vibrato speed in the player's phase (travel .63 -> .91); triangle_swing on five more songs (One_Man_and_his_Droid aud .9452 -> .9481, Chimera .9378 -> .9404, Last_V8 .9415 -> .9440)
+
 ## 0.5.741 — 2026-12-22
 
 - Round 55: Kentilla's drum climb and vibrato step (aud .9367 -> .9386); triangle_swing on four full-wavetable songs (Geoff_Capes .9394 -> .9419, Zoids .9450 -> .9467)

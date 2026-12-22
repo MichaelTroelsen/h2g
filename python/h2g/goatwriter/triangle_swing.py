@@ -45,7 +45,9 @@ are the player's.
   move to `fold(counter)`, and on the store frames `$F2 k:00` with the swing
   taken off again. After the last store it re-enters the loop on the tied note
   that follows. Pitch-independent, so one program serves every note, as the
-  held one did, in as many rows.
+  held one did, in as many rows. A record whose vibrato byte is above 1 takes
+  `fitted_fall` there, in as many rows again: its peak has no spelling from
+  the note.
 
 **What declines** (and keeps the record's own vibrato): a block that is not the
 plain `wave, wave, wave, $FF, $FF`; a note whose row does not read on ONE counter
@@ -56,10 +58,19 @@ Where a program still does not fit, the whole pass runs again on the table
 `tri_loop.compact` packs -- dead rows out, a program written twice pointed at
 once -- which gathers the holes too short for a block into one run at the end.
 Only then: a table that fits keeps its rows where they are, byte for byte.
+
+**Where the packed table is still short** (Chimera by 3 rows, Gerry_the_Germ by
+4) the song is not declined (`_fit_partly`): instruments keep their record,
+the one whose vibrato the song plays for the fewest frames first, until the
+rest fit; then each of those is laid after all, most used first, where the
+table has room for it (Gerry_the_Germ's shared loops free nothing until a
+depth's last instrument goes, so four of its six come back). The frames are the
+song's own, one lap of every orderlist (`_swing_frames`); no score picks them.
 """
 from __future__ import annotations
 
 from collections import Counter
+from math import log2
 from typing import Callable, Dict, List, Optional, Sequence, Tuple
 
 from ..detect import Detection
@@ -166,11 +177,130 @@ def fall_program(counter: int, frames: int, high: Callable[[int], int],
     return rows
 
 
+def fitted_fall(counter: int, frames: int, byte: int,
+                notes: Sequence[Tuple[int, int, int, int, int]],
+                speed: Callable[[int, int], int]) -> List[SwingRow]:
+    """`fall_program`'s window as the program nearest the player's own pitch.
+
+    `notes` are the notes that play it, each (Goattracker's frequency, its
+    interval to the next note, the player's frequency, the player's `X`, times
+    played); `speed(hi, lo)` is the speed-table row holding those two bytes.
+
+    A store writes the high byte alone (One_Man_and_his_Droid $1352 `STA
+    $D401,Y`): the voice sounds `high(note) - k` over the low byte the swing
+    wrote on that frame, and how often `note + fold * X` has carried into the
+    high byte by then is each note's own. One program serves every note, so it
+    cannot be right for all of them. The rows are therefore chosen, not
+    written down: over every program of one row a call made of a hold, a
+    return to the note, a move by `X / 2` to `4 * X` and a move of the high
+    byte, the one whose distance from the player's frequency -- in pitch, on
+    both calls of every frame, over every time a note is played -- is least.
+
+    For a vibrato byte above 1 only. At byte 1 `note + 1` less one unit IS the
+    peak, so `fall_program` ends every swing frame on the player's pitch, and
+    this one, which trades those frames against the stores, was measured worse
+    on Master_of_Magic (`aud` .9571 -> .9566, `bend` 1.006 -> .986, `travel`
+    1.011 -> 1.033, `cents` .982 -> .980). Above it that row is `7 * X`: on
+    One_Man_and_his_Droid (byte 2) `cents` fell .991 -> .982. Writing `4 * X`
+    there instead gave `aud` .9479 and `travel` .984: the peak stood 157 over
+    the player's 5496, which on D#6 and A-5 took the steps of offsets 29-38
+    past an eighth of the pitch, where `travel` stops counting them. This
+    program: `aud` .9452 -> .9481, `bend` .908 -> .960, `travel` .987 ->
+    1.009, `cents` and `tiefr` level (v0.5.741, -t 180, against
+    `triangle_loop`, historical)."""
+    half = byte + 2                         # the shift of `X / 2`
+    units = [1 << i for i in range(4)]      # in halves of `X`: X / 2 .. 4 * X
+    top = max(units)
+    deep = frames // 2 + 2
+    states = [(a, m) for a in range(-top, top + 1) for m in range(deep)]
+    best: Dict[Tuple[int, int], float] = {(0, 0): 0.0}
+    came: List[Dict[Tuple[int, int],
+                    Tuple[Tuple[int, int], Tuple[str, int]]]] = []
+    k = 0
+    for i in range(frames):
+        c = counter + i
+        cost = dict.fromkeys(states, 0.0)
+        for ours, gap, base, step, times in notes:
+            want = base + fold(c) * step
+            if c & 1:
+                want = max((base >> 8) - k, 0) << 8 | want & 0xFF
+            for a, m in states:
+                got = ours + ((a * gap) >> half) - (m << 8)
+                cost[a, m] += times * abs(log2(max(got, 1) / max(want, 1)))
+        k += c & 1
+        for _call in range(2):
+            now: Dict[Tuple[int, int], float] = {}
+            back: Dict[Tuple[int, int],
+                       Tuple[Tuple[int, int], Tuple[str, int]]] = {}
+            nearest = min(best, key=lambda s: (best[s], s))
+            column: Dict[int, Tuple[int, int]] = {}
+            for s in best:
+                if s[0] not in column or best[s] < best[column[s[0]]]:
+                    column[s[0]] = s
+            for a, m in states:
+                # A tie goes to the row named first.
+                ways = [((a, m), ("hold", 0))]
+                if not a and not m:
+                    ways.append((nearest, ("note", 0)))
+                ways += [((a - d, m), ("unit", d))
+                         for u in units for d in (u, -u)]
+                if a in column:
+                    ways.append((column[a], ("high", column[a][1] - m)))
+                ways = [w for w in ways if w[0] in best]
+                if ways:
+                    was, row = min(ways, key=lambda w: best[w[0]])
+                    now[a, m] = best[was] + cost[a, m]
+                    back[a, m] = was, row
+            best = now
+            came.append(back)
+    at = min(best, key=lambda s: (best[s], s))
+    rows: List[SwingRow] = []
+    for back in reversed(came):
+        at, row = back[at]
+        if row[0] == "note":
+            rows.append((0, 0))
+        elif row[0] == "hold" or not row[1]:
+            rows += _swing_hold(1)
+        else:
+            hi, lo = ((SPEED_NOTE_RELATIVE, half - units.index(abs(row[1])))
+                      if row[0] == "unit" else (abs(row[1]), 0))
+            rows.append((TS_UP if row[1] > 0 else TS_DOWN, speed(hi, lo)))
+    # The window row's own tick 0, the last call of the frame before.
+    return _swing_hold(1) + rows[::-1]
+
+
 def _track_rows(blob: bytes, orders: Sequence[bytes], pats) -> List[list]:
     """Per orderlist, the (pattern, row) one lap plays."""
     from .skydive import _lap_rows
     rows = [[blob[s + k] for k in range(4 * n)] for s, n in pats]
     return [[(p, r) for p, r, _t in _lap_rows(list(o), rows)] for o in orders]
+
+
+def _fall_notes(blob: bytes, orders: Sequence[bytes], pats, sid: SidFile,
+                falls: Dict[tuple, tuple]) -> Dict[tuple, list]:
+    """{program key: the notes that play it}, as `fitted_fall` takes them.
+    `falls` is {window row: its program key, the vibrato byte first}."""
+    from .skydive import GT_FREQ_TABLE, _lap_rows, window_vibrato
+    rows = [[blob[s + k] for k in range(4 * n)] for s, n in pats]
+    played: Dict[tuple, Counter] = {}
+    for order in orders:
+        note = None
+        for p, r, transpose in _lap_rows(list(order), rows):
+            left = rows[p][4 * r]
+            if GT_FIRST_NOTE <= left <= GT_LAST_NOTE:
+                note = left - GT_FIRST_NOTE + transpose
+            if (p, r) in falls and note is not None:
+                played.setdefault(falls[p, r], Counter())[note] += 1
+    out: Dict[tuple, list] = {}
+    for key, count in played.items():
+        for note, times in sorted(count.items()):
+            vib = window_vibrato(sid, key[0], note, 0)
+            if vib is not None:
+                out.setdefault(key, []).append(
+                    (GT_FREQ_TABLE[note],
+                     GT_FREQ_TABLE[note + 1] - GT_FREQ_TABLE[note],
+                     vib.base, vib.step, times))
+    return out
 
 
 def _wave_reach(wtbl: List[SwingRow], roots) -> set:
@@ -324,19 +454,81 @@ def _swing_notes(tracks, cells, records, sid: SidFile, det: Detection,
             for n, v in out.items()}
 
 
+def _swing_frames(tracks, cells, notes, speeds) -> Counter:
+    """{instrument: frames one lap of the orderlists sounds a note of `notes`
+    on it}, a tie counted with the note it continues."""
+    out: Counter = Counter()
+    for ti, rows in enumerate(tracks):
+        frames = speeds.frames_for(ti // 3)
+        note = None
+        for cell in rows:
+            number, _instr, cmd, arg = cells[cell]
+            if (GT_FIRST_NOTE <= number <= GT_LAST_NOTE
+                    and not (cmd == CMD_TONEPORTA and not arg)):
+                note = cell
+            if note in notes:
+                out[notes[note][0]] += frames
+    return out
+
+
+def _fit_partly(blob: bytes, sid: SidFile, det: Detection, multiplier: int,
+                log: Optional[Callable[[str], None]], barred: frozenset,
+                sounded: Counter) -> bytes:
+    """The swing for as many instruments as the packed wavetable holds;
+    `sounded` is `_swing_frames` with every instrument laid."""
+    def lay(kept: set):
+        said: List[str] = []
+        try:
+            out = triangle_swing_pass(blob, sid, det, multiplier, said.append,
+                                      barred, True, frozenset(kept))
+        except OverflowError:
+            return None
+        return out, said
+
+    order = sorted(sounded, key=lambda i: (sounded[i], i))
+    kept: set = set()
+    got = None
+    for instr in order:
+        kept.add(instr)
+        got = lay(kept)
+        if got:
+            break
+    if got is None or got[0] == blob:
+        if log:
+            log("Triangle swing..........: the wavetable is full, not emitted")
+        return blob
+    for instr in sorted(kept, key=lambda i: (-sounded[i], i)):
+        again = lay(kept - {instr})
+        if again and again[0] != blob:
+            kept.discard(instr)
+            got = again
+    if log:
+        for instr in sorted(kept):
+            log(f"Triangle swing..........: the wavetable is full: instrument "
+                f"{instr} keeps its record ({sounded[instr]} frames of "
+                f"vibrato)")
+        for line in got[1]:
+            log(line)
+    return got[0]
+
+
 def triangle_swing_pass(blob: bytes, sid: SidFile, det: Detection,
                         multiplier: int = 1,
                         log: Optional[Callable[[str], None]] = None,
                         barred: frozenset = frozenset(),
-                        compacting: bool = False) -> bytes:
+                        compacting: bool = False,
+                        kept: Optional[frozenset] = None) -> bytes:
     """`blob` with the player's own swing on every note that can carry it.
 
     `barred` names patterns whose notes keep the record: the pass calls itself
     with the ones a changed instrument column took past gt2reloc's 256 packed
     bytes (Devils_Galop, forced: no `.sid` is written for the song).
-    `compacting` is the second run, on a packed wavetable (module docstring)."""
+    `compacting` is the second run, on a packed wavetable (module docstring);
+    a `kept` set is one of `_fit_partly`'s trials, naming the instruments
+    that keep their record, and raises where the rest do not fit."""
     # Imported here: both modules import this package at load time.
     from ..instrument_drop import _RECORD_LEN, _layout
+    from . import tempo as _tempo
     from ..unison_vibrato import _vibrato_byte
     from .constants import HEADER_LEN, PACKED_PATTERN_LIMIT
     from .pulse import packed_pattern_size, pattern_rows
@@ -375,8 +567,8 @@ def triangle_swing_pass(blob: bytes, sid: SidFile, det: Detection,
     for i, rec in enumerate(recs, 1):
         name = bytes(rec[TS_NAME_AT:_RECORD_LEN])
         byte = _vibrato_byte(name)
-        if (byte and byte < GT_MAX_VIB_SHIFT and rec[TS_STBL_AT]
-                and _is_plain(wtbl, rec[TS_WAVE_AT])):
+        if (i not in (kept or ()) and byte and byte < GT_MAX_VIB_SHIFT
+                and rec[TS_STBL_AT] and _is_plain(wtbl, rec[TS_WAVE_AT])):
             shift[i] = byte
             effects[i] = int(name.split(b"\0")[0].strip()[-2:], 16)
     tracks = _track_rows(blob, orders, pats)
@@ -443,15 +635,21 @@ def triangle_swing_pass(blob: bytes, sid: SidFile, det: Detection,
 
         loops: Dict[int, int] = {}
         programs: Dict[tuple, int] = {}
+        played = _fall_notes(blob, orders, pats, sid, {
+            cell: (shift[v[0]],) + f
+            for v in notes.values() for cell, f in v[2].items()})
         # Longest first: a fall program is a whole table's third.
         for note, (instr, _c, own_falls, _own) in notes.items():
             byte = shift[instr]
             for counter, frames in own_falls.values():
                 if (byte, counter, frames) in programs:
                     continue
-                one, two = units(byte)
-                rows = fall_program(counter, frames,
-                                    lambda k: table.speed(k, 0), one, two)
+                fits = played.get((byte, counter, frames))
+                rows = (fitted_fall(counter, frames, byte, fits, table.speed)
+                        if fits and byte > 1 else
+                        fall_program(counter, frames,
+                                     lambda k: table.speed(k, 0),
+                                     *units(byte)))
                 programs[byte, counter, frames] = table.place(
                     lambda s: rows + [(GT_WAVE_JUMP, 0)], len(rows) + 1)
         for byte in sorted({shift[k[0]] for k in number}):
@@ -483,7 +681,14 @@ def triangle_swing_pass(blob: bytes, sid: SidFile, det: Detection,
     except OverflowError as full:
         if str(full) == "wavetable" and not compacting:
             return triangle_swing_pass(blob, sid, det, multiplier, log,
-                                       barred, True)
+                                       barred, True, kept)
+        if str(full) == "wavetable":
+            if kept is not None:
+                raise
+            return _fit_partly(
+                blob, sid, det, multiplier, log, barred,
+                _swing_frames(tracks, cells, notes,
+                              _tempo.find_song_speeds(sid, det)))
         say(f"the {full} is full, not emitted")
         return blob
 
@@ -535,7 +740,7 @@ def triangle_swing_pass(blob: bytes, sid: SidFile, det: Detection,
         return blob
     if over:
         return triangle_swing_pass(blob, sid, det, multiplier, log,
-                                   barred | over, compacting)
+                                   barred | over, compacting, kept)
     body = out[patt_at:]
     head = bytearray(out[:instr_at]) + bytes([len(recs)])
     for rec in recs:

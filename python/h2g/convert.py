@@ -68,7 +68,8 @@ from .goatwriter.tri_loop import triangle_loop as _triangle_loop_pass
 from .vibrato_hold import hold_classic_vibrato, keyed_records
 from .goatwriter.slide_tie_row import slide_tie_rows as _slide_tie_rows
 from .vibrato_phase import (RESERVE_VERIFIED, continue_stalls,
-                            fd_clock_patches, phase_classic_vibrato,
+                            exact_speeds_after, fd_clock_patches,
+                            phase_classic_vibrato,
                             record_count as _phase_record_count)
 from .prev_class_firstwave import prev_class_firstwave as _prev_class_firstwave
 from .rest_late_keyoff import rest_late_keyoff as _rest_late_keyoff
@@ -2286,6 +2287,9 @@ def convert(sid_path: str, log: Logger = print,
                                        None) is not None)):
         onset_pos = _call_phase.default_onset_position(multiplier)
     onset_holder = [onset_pos]
+    # What `build_sng` hands the exact vibrato speeds when they wait for the
+    # phase classes (`vibrato_phase.exact_speeds_after`); the last build's.
+    exact_later: dict = {}
 
     def _build(tracks, new_patterns, gate_off, log, reserve):
         # Stairs spend pulse rows a compilation's merge needs (see
@@ -2356,6 +2360,8 @@ def convert(sid_path: str, log: Logger = print,
                          vibrato_early_delay=vibrato_early_delay,
                          vibrato_round_up=vibrato_round_up,
                          vibrato_exact_speed=vibrato_exact_speed,
+                         vibrato_exact_later=(exact_later if vibrato_phase
+                                              else None),
                          lfo_wave=lfo_wave,
                          arps=pattern_arps,
                          pulse_plan=pulse_plan,
@@ -2482,7 +2488,10 @@ def convert(sid_path: str, log: Logger = print,
                                          and _wave_program_set_stores(
                                              sid, det))))
                     - _phase_record_count(sng))
+            instruments = _phase_record_count(sng)
             sng = phase_classic_vibrato(sng, sid, det, multiplier, log)
+            sng = exact_speeds_after(sng, sid, det, exact_later, instruments,
+                                     log)
         if vibrato_hold or keyed_records(sid):
             # On the finished rows and records, after every pass that writes
             # or renumbers an instrument column; before the startup record.

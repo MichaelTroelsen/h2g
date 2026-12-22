@@ -606,7 +606,8 @@
       "multiplier": 1,
       "drum_gate_off": true,
       "pre_note_wave": true,
-      "pulse_phase": true
+      "pulse_phase": true,
+      "triangle_swing": true
     },
     "Commando.sid": {
       "max_rows": 128,
@@ -1227,7 +1228,9 @@
       "hard_restart_frames": 3,
       "prev_class_firstwave": true,
       "pulse_phase": true,
-      "pulse_tie_hold": true
+      "pulse_tie_hold": true,
+      "vibrato_phase": true,
+      "vibrato_exact_speed": true
     },
     "Formula_1_Simulator.sid": {
       "max_rows": 128,
@@ -1418,7 +1421,8 @@
       "drum_gate_off": true,
       "pulse_lo_phase": true,
       "pulse_phase": true,
-      "pulse_phase_passes": true
+      "pulse_phase_passes": true,
+      "triangle_swing": true
     },
     "Go_Go_Dash.sid": {
       "max_rows": 94,
@@ -2306,7 +2310,8 @@
       "prev_class_firstwave": true,
       "pulse_phase": true,
       "pulse_phase_passes": true,
-      "triangle_loop": true
+      "triangle_loop": true,
+      "triangle_swing": true
     },
     "Last_V8_C128_version.sid": {
       "max_rows": 94,
@@ -2388,7 +2393,8 @@
       "prev_class_firstwave": true,
       "pulse_phase": true,
       "pulse_phase_passes": true,
-      "pulse_phase_thin": true
+      "pulse_phase_thin": true,
+      "triangle_swing": true
     },
     "Lightforce.sid": {
       "max_rows": 94,
@@ -3104,7 +3110,7 @@
         62
       ],
       "prev_class_firstwave": true,
-      "triangle_loop": true
+      "triangle_swing": true
     },
     "One_on_One_Jordan_vs_Bird.sid": {
       "max_rows": 128,

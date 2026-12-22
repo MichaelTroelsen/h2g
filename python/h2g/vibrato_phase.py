@@ -445,6 +445,7 @@ from .detect import (Detection, VIBRATO_BOUND_MASK, VIBRATO_BOUND_SHIFT,
 from .goatwriter import HEADER_LEN
 from .goatwriter import arpeggio as _arp
 from .goatwriter import tempo as _gw_tempo
+from .goatwriter.vibrato_speed import exact_speed_pass
 from .goatwriter.constants import (CMD_SETTEMPO, CMD_SETWAVEPTR,
                                    CMD_TONEPORTA, CMD_VIBRATO,
                                    GT_FIRST_NOTE,
@@ -700,6 +701,13 @@ GATE3_VERIFIED = frozenset({"Nemesis the Warlock"})
 OWN_TIE_THROUGH = True
 OWN_TIE_THROUGH_VERIFIED = GATE3_VERIFIED
 _AGE_GATE3 = bytes([0xC9, 3, 0x90])                # CMP #3 / BCC
+# Files whose age gate is read off the player's own operand
+# (`Detection.vibrato_gate`, form "counter"), by PSID title. Food_Feud: `$9247
+# LDA $9557,X / CMP #$09 / BCC`, the counter cleared by the note fetch
+# (`$90CD`). The model agrees with siddump of the original on all 3223
+# swinging frames of the 281 notes of the 403 it names that the first 9000
+# frames hold.
+COUNTER_GATE_VERIFIED = frozenset({"Food Feud"})
 _MAX_RECORDS = 62                                  # GT_TEMPO_INSTRUMENT - 1
 # Notes shorter than this (in frames, fetch to next fetch) show no swing the
 # class could differ on: frame 4 is the first, frame 5 the first step.
@@ -1188,12 +1196,18 @@ def _record_byte(sid: SidFile, det: Detection, rec: Optional[int]
 
 
 def _age_gate_at(sid: SidFile, det: Detection) -> Optional[int]:
-    """The age the update's swing is written from: `FIRST_ACTIVE`, or 3 in a
-    file `GATE3_VERIFIED` names (`LDA abs,X / CMP #g / BCC`), else None."""
+    """The age the update's swing is written from: `FIRST_ACTIVE`, 3 in a
+    file `GATE3_VERIFIED` names, or the player's own operand in a file
+    `COUNTER_GATE_VERIFIED` names (`LDA abs,X / CMP #g / BCC`), else None."""
     site = _find_vibrato_site(sid, det)
     if site is None:
         return None
     window = bytes(sid.data[site[1]:site[1] + 0x140])
+    gate = det.vibrato_gate
+    if (sid.name in COUNTER_GATE_VERIFIED and gate is not None
+            and gate.form == "counter" and gate.gate is not None
+            and _age_load(window, bytes([0xC9, gate.gate, 0x90]))):
+        return gate.gate
     if _age_load(window, _AGE_GATE):
         return FIRST_ACTIVE
     if sid.name in GATE3_VERIFIED and _age_load(window, _AGE_GATE3):
@@ -3337,3 +3351,46 @@ def _phase_first_lap(blob: bytes, sid: SidFile, det: Detection,
         log(f"Phased vibrato..........: {gone} more pattern(s) its copies "
             "left unplayed dropped")
     return final
+
+
+# --- the exact speeds, after the classes -----------------------------------
+
+def exact_speeds_after(blob: bytes, sid: SidFile, det: Detection,
+                       facts: dict, instruments: int,
+                       log: Optional[Callable[[str], None]] = None) -> bytes:
+    """`vibrato_speed.exact_speed_pass` over a finished `.sng`, for a
+    conversion that also runs `phase_classic_vibrato`.
+
+    Written by `build_sng`, the pass's `CMD_VIBRATO` rows are a vibrato the
+    patterns command, and the phase pass declines the whole song on those:
+    `vibrato_exact_speed` silently switched `vibrato_phase` off. Run after it,
+    the speeds take the columns the classes left free. `facts` is what
+    `build_sng` would have passed the pass; `instruments` is the record count
+    before the phase pass, so a note on one of its clones names none here and
+    keeps the class's own swing. Players appended after the first (their
+    orderlists past `facts["tracks"]`) are left alone, as in `build_sng`.
+    """
+    if not facts or bytes(blob[:4]) != b"GTS5":
+        return blob
+    instr_at, tables_at, patt_at, pats = _layout(blob)
+    _spans, tracks = _tracks_of(blob)
+    patterns = [list(blob[at:at + 4 * n]) for at, n in pats]
+    wtbl, _ptbl, _ftbl, stbl = _read_tables(blob, tables_at, patt_at)
+    count = blob[instr_at]
+    column = {name: {g: blob[instr_at + 1 + (g - 1) * _RECORD_LEN + at]
+                     for g in range(1, upto + 1)}
+              for name, at, upto in (("vib", 5, min(count, instruments)),
+                                     ("wave", 2, count))}
+    table = list(stbl)
+    if not exact_speed_pass(
+            sid, det, tracks[:facts["tracks"]], patterns, facts["vib_ptrs"],
+            column["vib"], column["wave"], wtbl, table, facts["multiplier"],
+            facts["row_calls"], facts["gate_skip"], log):
+        return blob
+    out = bytearray(blob)
+    for (at, n), rows in zip(pats, patterns):
+        out[at:at + 4 * n] = bytes(rows)
+    start = patt_at - (1 + 2 * len(stbl))
+    out[start:patt_at] = (bytes([len(table)]) + bytes(l for l, _r in table)
+                          + bytes(r for _l, r in table))
+    return bytes(out)

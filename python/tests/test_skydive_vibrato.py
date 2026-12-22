@@ -370,7 +370,9 @@ def test_above_s1_a_carried_window_is_the_originals_frequency_call_for_call(
         return real(phase, writes, alt, speed_index, multiplier, vib=vib,
                     speed_row=speed_row)
     monkeypatch.setattr(S, "skydive_program", only_carried)
-    sng, lines = _converted("One_Man_and_his_Droid")
+    # `triangle_swing` rewrites the held program this swaps and reads.
+    sng, lines = _converted("One_Man_and_his_Droid", triangle_loop=True,
+                            triangle_swing=False)
     assert any("carrying the vibrato on 3 row(s)" in m for m in lines), lines
     orig = fidelity.run_siddump(CORPUS / "One_Man_and_his_Droid.sid", seconds, 0)
     windows = _windows(orig, n)

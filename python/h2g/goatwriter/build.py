@@ -630,6 +630,7 @@ def _build_sng(sid: SidFile, det: Detection, tracks: List[List[int]],
               vibrato_early_delay: bool = False,
               vibrato_round_up: bool = False,
               vibrato_exact_speed: bool = False,
+              vibrato_exact_later: Optional[dict] = None,
               lfo_wave: bool = False,
               master_volume: bool = False,
               pre_note_wave: bool = False,
@@ -2726,15 +2727,26 @@ def _build_sng(sid: SidFile, det: Detection, tracks: List[List[int]],
     # (`vibrato_speed`). After every pass that fills a command column, so it
     # takes only free ones, and before the speed table it adds to.
     if vibrato_exact_speed and vibrato_command and fmt == FORMAT_GTS5:
-        _gw_vibrato_speed.exact_speed_pass(
-            sid, det, tracks, patterns, vib_ptrs,
-            {g: out[instr_at + 1 + (g - 1) * 25 + 5]
-             for g in range(1, written_instr + 1)},
-            {g: out[instr_at + 1 + (g - 1) * 25 + 2]
-             for g in range(1, written_instr + 1)},
-            wave_entries, table, multiplier, row_calls,
-            (_gw_tempo.outer_gate_skip(sid)
-             if _gw_call_phase.entry_gate(sid, dispatch=True) else None), log)
+        gate_skip_read = (_gw_tempo.outer_gate_skip(sid)
+                          if _gw_call_phase.entry_gate(sid, dispatch=True)
+                          else None)
+        if vibrato_exact_later is not None:
+            # `vibrato_phase` runs on the finished file and declines a song
+            # whose patterns command a vibrato, so the speeds are written
+            # after it (`vibrato_phase.exact_speeds_after`).
+            vibrato_exact_later.update(
+                vib_ptrs=dict(vib_ptrs), multiplier=multiplier,
+                row_calls=row_calls, gate_skip=gate_skip_read,
+                tracks=len(tracks))
+        else:
+            _gw_vibrato_speed.exact_speed_pass(
+                sid, det, tracks, patterns, vib_ptrs,
+                {g: out[instr_at + 1 + (g - 1) * 25 + 5]
+                 for g in range(1, written_instr + 1)},
+                {g: out[instr_at + 1 + (g - 1) * 25 + 2]
+                 for g in range(1, written_instr + 1)},
+                wave_entries, table, multiplier, row_calls,
+                gate_skip_read, log)
     if fmt == FORMAT_GTS5:
         # Fourth table (STBL), stored only in GTS3+. A GTS2 file has none: its
         # loader builds one while reading, both from each instrument's vibrato
