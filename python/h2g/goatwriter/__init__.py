@@ -383,7 +383,8 @@ from .lo_fold_phase import (PulseLoFoldSim, is_lo_fold_record,  # noqa: F401
                             lo_fold_phase_block, lo_fold_allocate,
                             lo_fold_reps, lo_fold_error, _cluster_plan,
                             _FOLD_STATE, _run, fold_enabled,
-                            set_fold_enabled, set_fold_weights)
+                            set_fold_enabled, set_fold_weights,
+                            calls_per_tick, lo_fold_grid, _orbit_runs)
 from .pulse import _lo_fold_laid  # noqa: F401
 from .rest_ring import (CHAINS_WITH_NOTE_RISE, CMD_PORTADOWN, CMD_PORTAUP,
                         EVENT_FETCH_SKIP, event_fetch_share,
@@ -600,7 +601,7 @@ from .vibrato_speed import (_vibrato_first_row, exact_speed,  # noqa: F401
 # Last: this module reads the finished song through `instrument_drop`, which
 # imports names from this package, so they must exist before it loads.
 from .triangle_swing import (_fall_notes, _is_plain, _swing_hold, _swing_notes,  # noqa: F401
-                             _Table, _fit_partly, _swing_frames,
+                             _Table, _fit_partly, _record_depth, _swing_frames,
                              _track_rows, _wave_reach, TS_DELAY_AT, TS_DOWN,
                              TS_NAME_AT, TS_PERIOD, TS_PLAIN_ROWS,
                              TS_ROW_COMMANDS, TS_STBL_AT, TS_UP, TS_VIBRATO,

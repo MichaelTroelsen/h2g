@@ -4060,7 +4060,26 @@ def _lay_pulse_phase_pass(sid: SidFile, det: Detection, instr_used: int,
         for i, num, want, _pos in deferred:
             lf = _lo_fold.lo_fold_params(sid, det, i, multiplier)
             built[i] = (num, set(want) | {(lf[0], +1)}, lf)
-        take = _lo_fold.lo_fold_allocate(built, room)
+        # A tick of more than one call is laid as shared staircases, all
+        # together (`lo_fold_grid`); one call a tick as segments.
+        calls = _lo_fold.calls_per_tick(sid, multiplier)
+        take = grid = None
+        if calls == 1:
+            take = _lo_fold.lo_fold_allocate(built, room)
+        else:
+            grid = _lo_fold.lo_fold_grid(len(entries), built, room, calls)
+        if grid is not None:
+            rows, indexes, grain = grid
+            entries += rows
+            for i, num, want, pos in deferred:
+                index.update(indexes[i])
+                placed += 1
+                starts[pos] = indexes[i][(num, built[i][2][0], +1)]
+            deferred = []
+            if log:
+                log(f"Pulse phase.............: folded engine at {calls} calls "
+                    f"a tick: {len(built)} record(s) laid as staircases of "
+                    f"{grain} tick(s) a step ({len(rows)} table rows)")
         for i, num, want, pos in deferred:
             if take is None:
                 # Not even one entry a record fits: its folded sweep.

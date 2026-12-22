@@ -152,6 +152,10 @@ def _converted(name, **extra):
     doc = json.loads((PYTHON_ROOT.parent / "presets.json").read_text())
     lines = []
     opts = fidelity._preset_opts(doc, f"{name}.sid")
+    if name == "Monty_on_the_Run":
+        # Programs are compared instrument for instrument; `triangle_swing`
+        # lays clones of its own on top of the merge under test.
+        opts["triangle_swing"] = False
     opts.update(extra)
     sng = C.convert(str(CORPUS / f"{name}.sid"), log=lines.append, **opts)
     return sng, lines

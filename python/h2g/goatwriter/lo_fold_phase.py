@@ -16,8 +16,16 @@ where the fold or the wrap makes the width not a plain `+rate`), one segment
 per state, shared by every phase; a phase that is not itself a jump state is a
 head -- its own set row, the leg to the next jump state, a jump in.
 
-Only where one original tick is one of our play calls (`-S1`, no outer gate):
-the segments are laid a call a tick, and `lo_fold_params` declines otherwise.
+Where one original tick is one of our play calls (`-S1`, no outer gate) the
+segments are laid a call a tick, exact. Where a tick is a whole number of
+calls above one (`calls_per_tick`) and the rate is under that number, no
+modulation row can spell the sweep -- it moves less than one width unit a call
+-- so it is laid as a STAIRCASE instead (`lo_fold_grid`): the orbit of the low
+byte cut into chunks of `grain` ticks, each a set row and a hold, and every
+chunk an entry point. Game_Killer (`-S9` over a gate that skips one frame in
+ten: 10 calls a tick, records 3 and 9 rate 1, `$0A31 LDY $0C7E / LDA $0C8D,Y /
+ADC $0C6F / ORA #$40 / STA $0C8D,Y`). Any other clock, and a faster record on
+such a clock, keeps the shipped program.
 """
 from __future__ import annotations
 
@@ -104,21 +112,104 @@ def is_lo_fold_record(sid: SidFile, det: Detection, i: int) -> bool:
             and d[rec + vib] == 0)
 
 
+def calls_per_tick(sid: SidFile, multiplier: int) -> Optional[int]:
+    """Our play calls per original tick (a play call of the original that
+    passes its outer gate), or None where that is not a whole number."""
+    skip = outer_gate_skip(sid)
+    if not skip:
+        return multiplier
+    calls = multiplier * (skip + 1)
+    return calls // skip if calls % skip == 0 else None
+
+
 def lo_fold_params(sid: SidFile, det: Detection, i: int,
                    multiplier: int) -> Optional[Tuple[int, int, int]]:
     """(width, rate, fold) of record `i` for the phase table, or None where
     the table cannot lay it: not a folded record, a rate a modulation row
-    cannot carry, or a tick that is not one call of ours."""
+    cannot carry, or a clock neither layout spells (module docstring)."""
     if not is_lo_fold_record(sid, det, i):
         return None
-    if multiplier != 1 or outer_gate_skip(sid):
+    calls = calls_per_tick(sid, multiplier)
+    if calls is None:
         return None
     rec = det.pulse_lo_base + i * det.instr_stride
     d = sid.data
     rate = d[rec + 6]
+    width = ((d[rec + 1] & 0x0F) << 8) | d[rec]
     if rate > GT_MAX_PULSE_SPEED:
         return None
-    return (((d[rec + 1] & 0x0F) << 8) | d[rec], rate, det.pulse_lo_fold)
+    # The staircase: only a sweep slower than one unit a call, and only from
+    # a low byte that is on its own orbit (the loop has no lead-in rows).
+    if calls > 1 and (rate >= calls or
+                      _orbit_runs(width & 0xFF, rate, det.pulse_lo_fold) is None):
+        return None
+    return (width, rate, det.pulse_lo_fold)
+
+
+def _orbit_runs(lo: int, rate: int, fold: int) -> Optional[List[List[int]]]:
+    """The low byte's loop from `lo`, cut where a tick is not a plain `+rate`
+    (the fold or the wrap) into runs of plain ticks, or None where `lo` never
+    comes round again."""
+    states, seen, x = [], set(), lo
+    while x not in seen:
+        seen.add(x)
+        states.append(x)
+        x = ((x + rate) & 0xFF) | fold
+    if x != lo:
+        return None
+    n = len(states)
+    at = next(k for k in range(n) if states[k] != states[k - 1] + rate)
+    states = states[at:] + states[:at]
+    runs: List[List[int]] = [[states[0]]]
+    for a, b in zip(states, states[1:]):
+        if b == a + rate:
+            runs[-1].append(b)
+        else:
+            runs.append([b])
+    return runs
+
+
+def lo_fold_grid(base: int, records: Dict[int, tuple], room: int,
+                 calls: int) -> Optional[tuple]:
+    """(rows, {record: phase_index}, grain) laying `records` ({record: (num,
+    want_set, (width, rate, fold))}) as staircases after table row `base` in
+    at most `room` rows, at the finest power-of-two grain that fits; None
+    where none does. Records on one loop (same high nibble, rate, fold and
+    states) share its rows. A chunk shows its middle width, so a phase is off
+    by at most half a grain of steps."""
+    from .pulse import _setrow, _split_ticks      # pulse imports this module
+
+    loops: Dict[tuple, List[List[int]]] = {}
+    keys: Dict[int, tuple] = {}
+    for i, (_num, _ws, (width, rate, fold)) in records.items():
+        runs = _orbit_runs(width & 0xFF, rate, fold)
+        key = (width & 0xF00, rate, fold,
+               frozenset(x for run in runs for x in run))
+        loops.setdefault(key, runs)
+        keys[i] = key
+    for grain in (1, 2, 4, 8, 16, 32):
+        rows: List[tuple] = []
+        at: Dict[tuple, Dict[int, int]] = {}
+        for key, runs in loops.items():
+            hi = key[0]
+            first = base + len(rows) + 1
+            entry = at[key] = {}
+            for run in runs:
+                for k in range(0, len(run), grain):
+                    chunk = run[k:k + grain]
+                    for x in chunk:
+                        entry[x] = base + len(rows) + 1
+                    rows.append(_setrow(hi | chunk[(len(chunk) - 1) // 2]))
+                    # The set row is the chunk's first call.
+                    rows += [(t, 0)
+                             for t in _split_ticks(len(chunk) * calls - 1)]
+            rows.append((0xFF, first))
+        if len(rows) <= room:
+            index = {i: {(num, w, +1): at[keys[i]][w & 0xFF]
+                         for (w, _d) in ws}
+                     for i, (num, ws, _lf) in records.items()}
+            return rows, index, grain
+    return None
 
 
 def lo_fold_sims(sid: SidFile, det: Detection, lead: int,

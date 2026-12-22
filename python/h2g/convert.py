@@ -414,6 +414,7 @@ def convert(sid_path: str, log: Logger = print,
             tie_pulse_restart: bool = False,
             tie_late_pitch: bool = False,
             triangle_swing: bool = False,
+            swing_record_depth: bool = False,
             lfo_wave: bool = False,
             voice_arp: bool = False,
             unison_vibrato_phase: bool = False,
@@ -685,6 +686,14 @@ def convert(sid_path: str, log: Logger = print,
     instrument whose wavetable is that swing as a loop, and a bit-$02 fall
     carries it on the frames between its stores. -S1 and -S2 only. Off by
     default and per song (a `--presets` entry's triangle_swing).
+
+    swing_record_depth, with triangle_swing, leaves the record's vibrato on a
+    note where it swings nearer the player's peak-to-peak than the loop does:
+    the loop's unit is the interval in Goattracker's note table, the player's
+    the interval in its own, and where ours reads one unit high on an odd unit
+    the record, which halves it, spells the player's (Monty_on_the_Run note
+    50, 111 against 108). Off by default and per song; without triangle_swing
+    it changes nothing.
 
     voice_arp emits effect bit $04's per-VOICE arpeggio (Ninja $CB1E,
     detect._find_voice_arp: note + interval,X wherever the per-note counter
@@ -1063,7 +1072,8 @@ def convert(sid_path: str, log: Logger = print,
     `pulse_phase`. Per song and off by default (Master_of_Magic).
     The FOLDED accumulate (`lo = (lo + rate) | $40`, `detect.pulse_lo_fold`;
     Chimera, Crazy_Comets) is planned the same way by `goatwriter.
-    lo_fold_phase`, -S1 only.
+    lo_fold_phase`: exactly at one call a tick, and as a staircase where a
+    tick is a whole number of calls above the rate (Game_Killer).
 
     pulse_phase_passes plans every later pass of the triangle engine's loop
     instead of anchoring the first (`patterns.collect_pulse_phases`
@@ -2537,7 +2547,8 @@ def convert(sid_path: str, log: Logger = print,
         if triangle_swing:
             # After every pass that copies a record's rows into a clone, or
             # keys a row by the instrument it names: this one renames both.
-            sng = triangle_swing_pass(sng, sid, det, multiplier, log)
+            sng = triangle_swing_pass(sng, sid, det, multiplier, log,
+                                      record_depth=swing_record_depth)
         if triangle_loop:
             # After every pass that reads a row's vibrato command or clones a
             # record: it takes both away (goatwriter.tri_loop).

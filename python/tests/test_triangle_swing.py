@@ -225,11 +225,12 @@ needs_corpus = pytest.mark.skipif(
     not (CORPUS / "Master_of_Magic.sid").exists(), reason="corpus not present")
 
 
-def _song(name, swing):
+def _song(name, swing, record_depth=False):
     from songview import parse_sng
     doc = json.loads((ROOT / "presets.json").read_text(encoding="utf-8"))
     opts = fidelity._preset_opts(doc, name)
     opts["triangle_swing"] = swing
+    opts["swing_record_depth"] = record_depth
     log = []
     song = parse_sng(convert(str(CORPUS / name), log=log.append, **opts))
     return song, [m for m in log if m.startswith("Triangle swing")]
@@ -301,7 +302,8 @@ def test_one_mans_fall_is_fitted_to_the_notes_that_play_it():
 @needs_corpus
 def test_off_is_the_default():
     import inspect
-    assert inspect.signature(convert).parameters["triangle_swing"].default is False
+    for option in ("triangle_swing", "swing_record_depth"):
+        assert inspect.signature(convert).parameters[option].default is False
 
 
 def _program(wtbl, at, steps=300):
@@ -417,3 +419,63 @@ def test_a_tie_counts_with_the_note_it_continues():
             return 3
 
     assert _swing_frames(tracks, cells, notes, Speeds()) == {1: 9}
+
+
+def _vibrated_swings(plain, built):
+    """{(note, peak-to-peak)} of every note that `plain` vibrates at vibrato
+    byte 2 on notes 48 and 50, as `built` sounds it: the loop's `3 * X`, or
+    the record's `(cmp + 2) * speed`."""
+    from h2g.goatwriter.skydive import _lap_rows
+    stbl, wtbl = built.tables["STBL"], built.tables["WTBL"]
+    was = {i.number: i for i in plain.instruments}
+    now = {i.number: i for i in built.instruments}
+    out = set()
+    for track in plain.tracks:
+        a, b, current = None, None, (0, 0)
+        for p, r, transpose in _lap_rows(list(track), plain.patterns):
+            x = plain.patterns[p][4 * r:4 * r + 4]
+            y = built.patterns[p][4 * r:4 * r + 4]
+            current = x[1] or current[0], y[1] or current[1]
+            if 0x60 <= x[0] <= 0xBC and not (x[2] == 3 and not x[3]):
+                note = x[0] - 0x60 + transpose
+                a, b = current
+            if a is None or note not in (48, 50) or x[2] != 4 or not x[3]:
+                continue
+            if plain.tables["STBL"][was[a].vib_ptr - 1] != (0x84, 4):
+                continue
+            gap = GT_FREQ_TABLE[note + 1] - GT_FREQ_TABLE[note]
+            if now[b].vib_ptr:
+                left, right = stbl[now[b].vib_ptr - 1]
+                out.add((note, ((left & 0x7F) + 2) * (gap >> right)))
+            else:
+                units = [stbl[param - 1][1]
+                         for op, param in _program(wtbl, now[b].wave_ptr)
+                         if op == 0xF1]
+                out.add((note, 3 * (gap >> max(units))))
+    return out
+
+
+@needs_corpus
+def test_a_note_the_loop_spells_too_deep_keeps_its_record():
+    """Monty_on_the_Run's note table reads notes 48 and 50 one unit of `X`
+    under Goattracker's (32 and 36 for 33 and 37), so the loop swings 99 and
+    111 where the player swings 96 and 108; the record's vibrato, which halves
+    the odd unit away, swings exactly those.
+
+    MEASURED (monty-on-the-run-triangle-swing-depth, fidelity.py -t 180
+    --presets <copy with triangle_swing and swing_record_depth> --sound,
+    v0.5.742, historical): aud .9458 -> .9471, depth 1.0084 -> 1.0074 (the
+    swing alone: 1.0158), slides 6097 -> 5418 against 4856, bend .92 -> .94.
+    """
+    from h2g.goatwriter.skydive import window_vibrato
+    from h2g.sidfile import load_sid
+    sid = load_sid(str(CORPUS / "Monty_on_the_Run.sid"))
+    assert [window_vibrato(sid, 2, n, 0).step for n in (48, 50)] == [32, 36]
+    assert [(GT_FREQ_TABLE[n + 1] - GT_FREQ_TABLE[n]) >> 3
+            for n in (48, 50)] == [33, 37]
+    plain, _ = _song("Monty_on_the_Run.sid", False)
+    loop, _ = _song("Monty_on_the_Run.sid", True, record_depth=False)
+    kept, log = _song("Monty_on_the_Run.sid", True, record_depth=True)
+    assert {(48, 99), (50, 111)} <= _vibrated_swings(plain, loop)
+    assert _vibrated_swings(plain, kept) == {(48, 96), (50, 108)}
+    assert log and "carry the player's own swing" in log[-1]  # the others do

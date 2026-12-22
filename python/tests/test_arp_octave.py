@@ -362,9 +362,10 @@ def _converted(name):
     doc = json.loads((PYTHON_ROOT.parent / "presets.json").read_text())
     opts = fidelity._preset_opts(doc, f"{name}.sid")
     # The arpeggio blocks are read by row number; `triangle_swing` in these
-    # four presets packs the finished table and moves them.
+    # presets packs the finished table and moves them.
     if name in ("Zoids", "Hunter_Patrol",
-                "Geoff_Capes_Strongman_Challenge", "Chimera"):
+                "Geoff_Capes_Strongman_Challenge", "Chimera",
+                "Monty_on_the_Run"):
         opts["triangle_swing"] = False
     got = {}
     real = C.build_sng

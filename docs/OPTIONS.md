@@ -4710,6 +4710,14 @@ its record's own vibrato and the others swing. Where the compacted table is
 still short, the instruments with the fewest vibrato frames in the song keep
 their record and the rest swing.
 
+## `--swing-record-depth` (the swing's depth where the note tables differ)
+
+With `--triangle-swing`: the loop reads its unit off Goattracker's note table,
+the player off its own, and on a few notes the two are one apart. A note keeps
+the record's vibrato where that lands strictly nearer the player's depth than
+the loop. Nothing without `--triangle-swing`. Per song, off by default
+(`goatwriter/triangle_swing.py`).
+
 ## `--vibrato-exact-speed` (a classic vibrato's step at any call rate)
 
 An instrument's note-relative speed can only halve the semitone, so at a call

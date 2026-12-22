@@ -49,6 +49,16 @@ are the player's.
   `fitted_fall` there, in as many rows again: its peak has no spelling from
   the note.
 
+**The unit is read off Goattracker's note table, the player's off its own**,
+and on a few notes the two intervals shift to units one apart (Monty_on_the_Run
+note 50: 37 for the player's 36, so the loop swings 111 for 108). The record's
+own vibrato halves that unit and drops the odd one: it swings 108. With
+`record_depth` (`swing_record_depth`) a note keeps the record where the record's
+peak-to-peak is strictly nearer the player's than the loop's (`_record_depth`):
+both sides come from the two note tables and the entry emitted, so no threshold
+is chosen. It trades the loop's phase on those notes for their depth, so it is
+off by default and per song.
+
 **What declines** (and keeps the record's own vibrato): a block that is not the
 plain `wave, wave, wave, $FF, $FF`; a note whose row does not read on ONE counter
 value every time the orderlists play it, or whose rows carry a slide, or whose
@@ -362,11 +372,53 @@ class _Table:
         return start
 
 
+def _record_depth(blob: bytes, orders: Sequence[bytes], pats, sid: SidFile,
+                  cells, shift: Dict[int, int], entries: Dict[int, tuple]
+                  ) -> frozenset:
+    """The note cells whose record swings nearer the player's depth than the
+    loop does, over every row and transpose the orderlists play them at.
+
+    `shift` is {instrument: its vibrato byte} and `entries` {instrument: its
+    note-relative speed-table entry `($80 | cmp, shift)`}. The player swings
+    `3 * X` on its own table's interval (`skydive.window_vibrato`), the loop
+    `3 * X` on Goattracker's, the record `(cmp + 2) * speed` (gplay.c:795-801).
+    """
+    from .skydive import (GT_FREQ_TABLE, SKYDIVE_VIBRATO_PEAK, _lap_rows,
+                          window_vibrato)
+    rows = [[blob[s + k] for k in range(4 * n)] for s, n in pats]
+    miss: Dict[tuple, List[int]] = {}
+    for order in orders:
+        current, head, at = 0, None, None
+        for p, r, transpose in _lap_rows(list(order), rows):
+            number, instr, cmd, arg = cells[p, r]
+            current = instr or current
+            if GT_FIRST_NOTE <= number <= GT_LAST_NOTE:
+                at = number - GT_FIRST_NOTE + transpose
+                if not (cmd == CMD_TONEPORTA and not arg):
+                    head = ((p, r), current) if current in entries else None
+            if head is None:
+                continue
+            cell, record = head
+            byte, (left, right) = shift[record], entries[record]
+            vib = window_vibrato(sid, byte, at, 0)
+            if vib is None or not left & SPEED_NOTE_RELATIVE:
+                continue
+            gap = GT_FREQ_TABLE[at + 1] - GT_FREQ_TABLE[at]
+            want = SKYDIVE_VIBRATO_PEAK * vib.step
+            loop = SKYDIVE_VIBRATO_PEAK * (gap >> (byte + 1))
+            own = ((left & ~SPEED_NOTE_RELATIVE) + 2) * (gap >> right)
+            total = miss.setdefault(cell, [0, 0])
+            total[0] += abs(loop - want)
+            total[1] += abs(own - want)
+    return frozenset(c for c, (loop, own) in miss.items() if own < loop)
+
+
 def _swing_notes(tracks, cells, records, sid: SidFile, det: Detection,
-                 multiplier: int, barred: frozenset = frozenset()):
+                 multiplier: int, barred: frozenset = frozenset(),
+                 kept_notes: frozenset = frozenset()):
     """{note cell: (instrument, fetch counter, {fall cell: (counter,
     frames)}, its cells)} for the notes that take the swing, none of them in
-    a `barred` pattern."""
+    a `barred` pattern or among `kept_notes`, which keep their record."""
     from . import arpeggio as _arp
     from . import tempo as _tempo
     from .skydive import triangle_counter
@@ -382,7 +434,7 @@ def _swing_notes(tracks, cells, records, sid: SidFile, det: Detection,
     sky = det.skydive if (det.skydive is not None
                           and det.skydive.counter == ctr) else None
     found: Dict[tuple, set] = {}
-    bad: set = {c for c in cells if c[0] in barred}
+    bad: set = {c for c in cells if c[0] in barred} | kept_notes
     owners: Dict[tuple, set] = {}
     for ti, rows in enumerate(tracks):
         frames = speeds.frames_for(ti // 3)
@@ -473,14 +525,15 @@ def _swing_frames(tracks, cells, notes, speeds) -> Counter:
 
 def _fit_partly(blob: bytes, sid: SidFile, det: Detection, multiplier: int,
                 log: Optional[Callable[[str], None]], barred: frozenset,
-                sounded: Counter) -> bytes:
+                sounded: Counter, record_depth: bool = False) -> bytes:
     """The swing for as many instruments as the packed wavetable holds;
     `sounded` is `_swing_frames` with every instrument laid."""
     def lay(kept: set):
         said: List[str] = []
         try:
             out = triangle_swing_pass(blob, sid, det, multiplier, said.append,
-                                      barred, True, frozenset(kept))
+                                      barred, True, frozenset(kept),
+                                      record_depth)
         except OverflowError:
             return None
         return out, said
@@ -517,7 +570,8 @@ def triangle_swing_pass(blob: bytes, sid: SidFile, det: Detection,
                         log: Optional[Callable[[str], None]] = None,
                         barred: frozenset = frozenset(),
                         compacting: bool = False,
-                        kept: Optional[frozenset] = None) -> bytes:
+                        kept: Optional[frozenset] = None,
+                        record_depth: bool = False) -> bytes:
     """`blob` with the player's own swing on every note that can carry it.
 
     `barred` names patterns whose notes keep the record: the pass calls itself
@@ -525,7 +579,9 @@ def triangle_swing_pass(blob: bytes, sid: SidFile, det: Detection,
     bytes (Devils_Galop, forced: no `.sid` is written for the song).
     `compacting` is the second run, on a packed wavetable (module docstring);
     a `kept` set is one of `_fit_partly`'s trials, naming the instruments
-    that keep their record, and raises where the rest do not fit."""
+    that keep their record, and raises where the rest do not fit.
+    `record_depth` leaves the record on the notes it spells the player's depth
+    nearer on (`_record_depth`)."""
     # Imported here: both modules import this package at load time.
     from ..instrument_drop import _RECORD_LEN, _layout
     from . import tempo as _tempo
@@ -572,8 +628,12 @@ def triangle_swing_pass(blob: bytes, sid: SidFile, det: Detection,
             shift[i] = byte
             effects[i] = int(name.split(b"\0")[0].strip()[-2:], 16)
     tracks = _track_rows(blob, orders, pats)
+    nearer = frozenset()
+    if record_depth:
+        nearer = _record_depth(blob, orders, pats, sid, cells, shift, {
+            i: stbl[recs[i - 1][TS_STBL_AT] - 1] for i in shift})
     notes = _swing_notes(tracks, cells, effects, sid, det, multiplier,
-                         barred)
+                         barred, nearer)
     if not notes:
         say("no note to carry it")
         return blob
@@ -681,14 +741,15 @@ def triangle_swing_pass(blob: bytes, sid: SidFile, det: Detection,
     except OverflowError as full:
         if str(full) == "wavetable" and not compacting:
             return triangle_swing_pass(blob, sid, det, multiplier, log,
-                                       barred, True, kept)
+                                       barred, True, kept, record_depth)
         if str(full) == "wavetable":
             if kept is not None:
                 raise
             return _fit_partly(
                 blob, sid, det, multiplier, log, barred,
                 _swing_frames(tracks, cells, notes,
-                              _tempo.find_song_speeds(sid, det)))
+                              _tempo.find_song_speeds(sid, det)),
+                record_depth)
         say(f"the {full} is full, not emitted")
         return blob
 
@@ -740,7 +801,8 @@ def triangle_swing_pass(blob: bytes, sid: SidFile, det: Detection,
         return blob
     if over:
         return triangle_swing_pass(blob, sid, det, multiplier, log,
-                                   barred | over, compacting, kept)
+                                   barred | over, compacting, kept,
+                                   record_depth)
     body = out[patt_at:]
     head = bytearray(out[:instr_at]) + bytes([len(recs)])
     for rec in recs:

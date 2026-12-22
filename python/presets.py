@@ -1060,6 +1060,11 @@ EXCLUDED_FROM_ALWAYS = {
     # symmetric about the note and restarts at it.
     # Off by default and per song. A song entry `"triangle_swing": true`.
     "triangle_swing",
+    # `swing_record_depth`: under `triangle_swing`, the notes whose record
+    # vibrato swings nearer the player's depth than the loop keep the record
+    # (goatwriter.triangle_swing). It gives up the loop's phase on them: on
+    # Zoids `bend` fell .954 -> .892 (v0.5.742, -t 180, historical). Per song.
+    "swing_record_depth",
     # `lfo_wave`: the command-table engine's LFO-table vibrato as a
     # per-frame wave program at the walk's phase (goatwriter.lfo_wave)
     # instead of Goattracker's vibrato. Off by default and per song: forced

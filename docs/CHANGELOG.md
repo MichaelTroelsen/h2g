@@ -4,6 +4,10 @@ Versioning: the single source of truth is `__version__` in
 `python/h2g/__init__.py`. Bump the patch on every commit with
 `python python/bump_version.py "short description"`.
 
+## 0.5.743 — 2026-12-22
+
+- Round 57: Game_Killer's pulse low byte as a staircase (aud .9363 -> .9423); Monty_on_the_Run takes triangle_swing at the player's depth (aud .9458 -> .9471)
+
 ## 0.5.742 — 2026-12-22
 
 - Round 56: Food_Feud's exact vibrato speed in the player's phase (travel .63 -> .91); triangle_swing on five more songs (One_Man_and_his_Droid aud .9452 -> .9481, Chimera .9378 -> .9404, Last_V8 .9415 -> .9440)

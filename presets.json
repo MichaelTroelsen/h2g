@@ -1325,7 +1325,8 @@
       "max_hard_restart": true,
       "drum_gate_off": true,
       "pulse_phase": true,
-      "rest_late_keyoff": true
+      "rest_late_keyoff": true,
+      "pulse_lo_phase": true
     },
     "Geoff_Capes_Strongman_Challenge.sid": {
       "max_rows": 128,
@@ -2738,7 +2739,9 @@
         62
       ],
       "pulse_phase": true,
-      "wobble_copy_depth": true
+      "wobble_copy_depth": true,
+      "triangle_swing": true,
+      "swing_record_depth": true
     },
     "Mozart.sid": {
       "max_rows": 94,

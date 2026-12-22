@@ -558,6 +558,13 @@ def main(argv=None) -> int:
              "restarts at it. -S1 and -S2. Per song (a --presets entry's "
              "triangle_swing); off leaves every conversion byte-identical.")
     parser.add_argument(
+        "--swing-record-depth", action="store_true",
+        help="with --triangle-swing: a note keeps the record's vibrato where "
+             "that swings nearer the player's depth than the loop, whose unit "
+             "is read off Goattracker's note table rather than the player's. "
+             "Per song (a --presets entry's swing_record_depth); off leaves "
+             "every conversion byte-identical.")
+    parser.add_argument(
         "--pitch-lead-tie", action="store_true",
         help="on the bare rest row before each note whose instrument opens "
              "on a gated real waveform, tie to that note (CMD_TONEPORTA $00) "
@@ -1199,6 +1206,7 @@ def main(argv=None) -> int:
                           ("--tie-pulse-restart", "tie_pulse_restart"),
                           ("--tie-late-pitch", "tie_late_pitch"),
                           ("--triangle-swing", "triangle_swing"),
+                          ("--swing-record-depth", "swing_record_depth"),
                           ("--voice-arp", "voice_arp"),
                           ("--unison-vibrato-phase", "unison_vibrato_phase"),
                           ("--vibrato-hold", "vibrato_hold"),
@@ -1377,6 +1385,7 @@ def main(argv=None) -> int:
                       tie_pulse_restart=args.tie_pulse_restart,
                       tie_late_pitch=args.tie_late_pitch,
                       triangle_swing=args.triangle_swing,
+                      swing_record_depth=args.swing_record_depth,
                       voice_arp=args.voice_arp,
                       unison_vibrato_phase=args.unison_vibrato_phase,
                       vibrato_hold=args.vibrato_hold,
