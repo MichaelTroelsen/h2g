@@ -1607,10 +1607,28 @@ def _wobble_clone(det: Detection, patterns, tracks, nx, pred, carry) -> None:
     carry[nx] = first
 
 
+# The global-triangle gate is read per EVENT, a rest included
+# (`_vibrato_command_pass`, "A short REST is damped too"). The seam the test
+# turns off.
+REST_EVENT_GATE = True
+
+# The files whose fetch and gate bytes were READ for that rule, by PSID
+# title as `rest_ring.CHAINS_WITH_NOTE_RISE` is. A constant from one player
+# is about one player: forced on the other 21 files the pass reaches
+# (C:/t/arm-bob-fable/ab26.md, -t 180 --sound, v0.5.731 + this change,
+# historical) it reads both ways -- Commodore_64_Music_Examples `travel`
+# 1.114 -> 0.987 and `aud` .96777 -> .96824, Confuzion `tiefr` .7633 ->
+# .7745, but Gremlins `aud` .94059 -> .93990 and `bend` .936 -> .898 -- so a
+# file joins this set when its own bytes say the rest's status is the one
+# the gate compares.
+REST_GATE_VERIFIED = frozenset({"Battle of Britain"})
+
+
 def _vibrato_command_pass(det: Detection, patterns: List[List[int]],
                           vib_ptrs: dict, lead: int, log=None,
                           tracks: Optional[List[List[int]]] = None,
-                          table: Optional[List[tuple]] = None) -> dict:
+                          table: Optional[List[tuple]] = None,
+                          rest_events: bool = False) -> dict:
     """Move the global-triangle dialect's vibrato from the instrument to the
     pattern rows, which is the only way to express its per-note length gate.
 
@@ -1734,10 +1752,51 @@ def _vibrato_command_pass(det: Detection, patterns: List[List[int]],
     (`live == 0`) still damps, because it may carry a pointer this pass
     cannot see. Measured over the shipped presets: 25 files move, every
     differing byte a `$04` -> `$00` command byte, no fidelity column moves.
+
+    **A short REST is damped too** (`rest_events`, which `build_sng` sets
+    for the files of `REST_GATE_VERIFIED`; `REST_EVENT_GATE` is the test's
+    seam). The byte the gate reads is the CURRENT event's status, and the
+    fetch stores it before it asks whether the event is a rest
+    (Battle_of_Britain):
+
+        806A  B1 FD     LDA ($FD),Y
+        806C  9D F3 83  STA $83F3,X    ; every event, the rest included
+        ...
+        8077  2C 00 84  BIT $8400
+        807A  70 44     BVS $80C0      ; bit 6: a rest, no note read
+        ...
+        818F  BD F3 83  LDA $83F3,X / AND #$1F / CMP #$08 / BCC plain
+
+    so a rest shorter than the gate rewrites the plain note pitch on every
+    frame, whatever the note before it did. This pass used to step over a
+    KEYOFF row and its hold rows; their empty command column hands the
+    instrument's own pointer back (gplay.c:406-409) and the oscillator ran
+    through every short rest of a vibrato record: Battle_of_Britain voices
+    0 and 1, `20DC` held for the four frames after the gate drops against
+    our `20BE 20CD 20EB 20FA`. A KEYOFF row and its hold rows are an event
+    of their own here, as in `_duration_gate_pass`; only the SHORT ones are
+    commanded, and only where the pattern still packs. A long rest keeps
+    its empty column and with it the instrument's pointer -- the original
+    oscillates there. Same instrument rule as a short note.
+
+    **A short event the 94-row slicing cut in two is short in both halves.**
+    The rows a pattern opens on, before its first note or KEYOFF, are hold
+    rows of the event the pattern before it ended on, and they were nobody's
+    block: an eight-row note cut four and four was damped in the first
+    pattern and oscillated on the instrument's pointer in the second
+    (Battle_of_Britain `1D46` held for 16 frames against our `1D60 1D53
+    1D39 ..` on the last eight). They take the damp where EVERY pattern that
+    can precede this one (`_pattern_successors`) ends on a short event this
+    pass could damp and the two halves together are still no longer than
+    the gate. A long event's halves are left as they were.
     """
     gate = det.triangle_gate or TRIANGLE_VIBRATO_GATE
     by_slot = {rec + 1 + lead: idx for rec, (idx, _delay) in vib_ptrs.items()}
     placed = damped = busy = unknown = plain = plain_short = 0
+    rest_damped = rest_over = lead_damped = 0
+    rest_events = rest_events and REST_EVENT_GATE
+    # pattern -> (rows, dampable) of the event still running at its end
+    tail: dict = {}
     entry = _entry_instruments(tracks, patterns) if tracks else {}
     # Pattern number -> the wide-vibrato index its last block hands on
     # (see the stale-note extension below).
@@ -1750,6 +1809,30 @@ def _vibrato_command_pass(det: Detection, patterns: List[List[int]],
             note, instr = pat[i], pat[i + 1]
             if instr:
                 live = instr
+            if note == GT_KEYOFF and rest_events:
+                end = i + 4
+                while (end + 3 < len(pat) and pat[end] == GT_REST
+                       and (pat[end + 1] == 0
+                            or (pat[end + 1] == live
+                                and pat[end + 2] == CMD_SETSR))):
+                    end += 4
+                free = [row for row in range(i, end, 4) if pat[row + 2] == 0]
+                if ((end - i) // 4 <= gate and free
+                        and (not live or live in by_slot)):
+                    trial = list(pat)
+                    for row in free:
+                        trial[row + 2] = CMD_VIBRATO
+                        trial[row + 3] = 0
+                    if (packed_pattern_size(pattern_rows(trial))
+                            > PACKED_PATTERN_LIMIT):
+                        rest_over += 1
+                    else:
+                        pat[:] = trial
+                        rest_damped += 1
+                if end + 3 >= len(pat) or pat[end] == 0xFF:
+                    tail[pn] = ((end - i) // 4, not live or live in by_slot)
+                i = end
+                continue
             if not GT_FIRST_NOTE <= note <= GT_LAST_NOTE:
                 i += 4
                 continue
@@ -1773,6 +1856,9 @@ def _vibrato_command_pass(det: Detection, patterns: List[List[int]],
                     and pat[i + 7] >= _depth_mark()):
                 extra = pat[i + 7] - _depth_mark()
                 pat[i + 6] = pat[i + 7] = 0
+            if (rest_events
+                    and (end + 3 >= len(pat) or pat[end] == 0xFF)):
+                tail[pn] = ((end - i) // 4, not live or live in by_slot)
             index = 0
             if (end - i) // 4 > gate:
                 index = by_slot.get(live, -1)
@@ -1854,6 +1940,35 @@ def _vibrato_command_pass(det: Detection, patterns: List[List[int]],
                 if r + 3 >= len(pat):
                     carry[nx] = carry[pn]
                     work.append(nx)
+    if tail and tracks:
+        before: dict = {}
+        for a, bs in _pattern_successors(tracks, len(patterns)).items():
+            for b in bs:
+                before.setdefault(b, set()).add(a)
+        for pn, pat in enumerate(patterns):
+            lead_rows = 0
+            while (lead_rows * 4 + 3 < len(pat)
+                   and pat[lead_rows * 4] == GT_REST
+                   and pat[lead_rows * 4 + 1] == 0):
+                lead_rows += 1
+            free = [r * 4 for r in range(lead_rows) if pat[r * 4 + 2] == 0]
+            if (not free or not before.get(pn)
+                    or lead_rows * 4 + 3 >= len(pat)
+                    or pat[lead_rows * 4] == 0xFF
+                    or any(tail.get(p) is None or not tail[p][1]
+                           or tail[p][0] + lead_rows > gate
+                           for p in before[pn])):
+                continue
+            trial = list(pat)
+            for row in free:
+                trial[row + 2] = CMD_VIBRATO
+                trial[row + 3] = 0
+            if (packed_pattern_size(pattern_rows(trial))
+                    > PACKED_PATTERN_LIMIT):
+                rest_over += 1
+            else:
+                pat[:] = trial
+                lead_damped += 1
     if log and (placed or damped):
         log(f"Vibrato command.........: {placed} note(s) vibrated, "
             f"{damped} damped by length"
@@ -1864,7 +1979,13 @@ def _vibrato_command_pass(det: Detection, patterns: List[List[int]],
             + (f", {plain} long on an instrument with no vibrato"
                if plain else "")
             + (f", {plain_short} short on an instrument with no vibrato "
-               "left free" if plain_short else ""))
+               "left free" if plain_short else "")
+            + (f", {rest_damped} rest(s) shorter than the gate damped"
+               if rest_damped else "")
+            + (f", {lead_damped} short event(s) damped on past the pattern "
+               "they were cut in" if lead_damped else "")
+            + (f", {rest_over} short rest(s) over the packed pattern size"
+               if rest_over else ""))
     return vib_ptrs
 
 

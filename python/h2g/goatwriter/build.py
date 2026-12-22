@@ -50,6 +50,7 @@ from . import tempo as _gw_tempo
 from . import pulse as _gw_pulse
 from . import note_passes as _gw_note_passes
 from . import rest_reseed as _gw_rest_reseed
+from . import note_row_slide as _gw_note_row_slide
 from . import rest_wave_restart as _gw_rest_wave_restart
 from . import release_row as _gw_release_row
 from . import rest_two_stage as _gw_rest_two_stage
@@ -638,6 +639,7 @@ def _build_sng(sid: SidFile, det: Detection, tracks: List[List[int]],
         raise ValueError(f"format must be one of {FORMATS}, got {fmt!r}")
     # _write_wavetable may append the note-relative entry the chromatic rise
     # needs, and the table is written after it, so give it a list to grow.
+    slide_exact = getattr(speed_table, 'exact', None)
     table = list(speed_table or [])
     out = bytearray()
     out += _build_header(sid, fmt)
@@ -1385,6 +1387,8 @@ def _build_sng(sid: SidFile, det: Detection, tracks: List[List[int]],
             # this pass; on its files the ring keeps its older reach.
             chains=(not (effects and det.note_rise is not None)
                     or sid.name in _gw_rest_ring.CHAINS_WITH_NOTE_RISE),
+            speed_table=table, slide_exact=slide_exact,
+            row_calls=row_calls, multiplier=multiplier,
             untie_instruments=(
                 frozenset(rec + 1 + lead for rec in vib_ptrs)
                 if det.vibrato_offset is not None else None))
@@ -1394,7 +1398,9 @@ def _build_sng(sid: SidFile, det: Detection, tracks: List[List[int]],
     # and the other two engines have no gate to express (_vibrato_delay).
     if vibrato_command and vib_ptrs and det.triangle_vibrato is not None:
         vib_ptrs = _vibrato_command_pass(det, patterns, vib_ptrs, lead, log,
-                                         tracks=tracks, table=table)
+                                         tracks=tracks, table=table,
+                                         rest_events=sid.name
+                                         in _gw_note_passes.REST_GATE_VERIFIED)
         # `_wobble_clone` repoints orderlist positions at its appended
         # copies IN `tracks`; same length, same place, so the bytes already
         # written are written over. Without this the repoint reached the
@@ -2565,6 +2571,15 @@ def _build_sng(sid: SidFile, det: Detection, tracks: List[List[int]],
         revived = dead_dropped & _gw_dead_blocks.named_records(patterns)
         if revived:
             raise _RetryDeadBlocks(frozenset(revived))
+    # A note row that opens a slide keeps the calls the record's wavetable
+    # does not spend on restating the note (`note_row_slide`). After every
+    # pass that renames an instrument column or writes a wavetable, and
+    # before the table is written; it touches no command column.
+    if effects and slide_exact:
+        patterns, wave_entries, _slid = _gw_note_row_slide.note_row_slide_pass(
+            patterns, tracks, wave_entries, wave_starts, table, slide_exact,
+            multiplier, row_calls, _gw_call_phase.onset_position(),
+            frozenset(rec + 1 + lead for rec in vib_ptrs), log)
     _write_wavetable(out, sid, det, instr_used, effects, fmt, table, multiplier,
                      min_notes, lead=lead, entries=wave_entries)
     _write_pulsetable(out, pulse_entries)

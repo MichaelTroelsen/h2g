@@ -252,9 +252,11 @@ def test_every_instrument_still_plays_the_program_it_had(
 
     # drum_fall_loop (on for Last_V8 since v0.5.677) adds 14 loop rows to
     # this table; the sizes below are the skydive layout's, measured without.
-    shared, size = programs(M._converted("Last_V8", drum_fall_loop=False)[0])
+    # triangle_loop renumbers it once more (it drops double programs itself).
+    plain = dict(drum_fall_loop=False, triangle_loop=False)
+    shared, size = programs(M._converted("Last_V8", **plain)[0])
     monkeypatch.setattr(S, "compact_wave_tail", lambda *a, **k: None)
-    unshared, plain_size = programs(M._converted("Last_V8", drum_fall_loop=False)[0])
+    unshared, plain_size = programs(M._converted("Last_V8", **plain)[0])
     assert shared == unshared
     assert plain_size == 217 and size == 217 - 60 + 95
 
@@ -274,7 +276,7 @@ def test_the_instrument_records_are_written_with_the_shared_starts(
         shared, new = got
         return shared, [2] + new[1:]
     monkeypatch.setattr(S, "compact_wave_tail", moved)
-    sng, lines = M._converted("Last_V8")
+    sng, lines = M._converted("Last_V8", triangle_loop=False)
     assert "sharing identical programs" in M._sky(lines)[0]
     assert songview.parse_sng(sng).instruments[0].wave_ptr == 2
 

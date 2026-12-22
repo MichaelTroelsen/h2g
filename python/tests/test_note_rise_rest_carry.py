@@ -253,7 +253,8 @@ def test_a_status_byte_the_rise_does_not_read_says_no():
 def test_the_rise_is_carried_on_where_the_rest_rows_can_take_it():
     """Chimera 6 notes, Game_Killer 3, Battle_of_Britain 1, Human_Race 1 --
     the last three since the rest patterns that are played after other notes
-    too are given a copy per spelling (`note_rise._isolate`). Crazy_Comets
+    too are given a copy per spelling (`note_rise._isolate`; Battle_of_Britain's
+    already by `rest_ring_pass`). Crazy_Comets
     stays as it was: its rest pattern is played in a repeat of five visits,
     and an orderlist byte cannot be unrolled in place."""
     rises = {}
@@ -268,8 +269,11 @@ def test_the_rise_is_carried_on_where_the_rest_rows_can_take_it():
                 in rises[name][0]), (name, rises[name])
     assert "carried on" not in rises["Crazy_Comets"][0], rises["Crazy_Comets"]
     assert "pattern copy" not in rises["Chimera"][0], rises["Chimera"]
-    for name in ("Game_Killer", "Battle_of_Britain", "Human_Race"):
+    for name in ("Game_Killer", "Human_Race"):
         assert "pattern copy(ies) for the rest rows" in rises[name][0], name
+    # Battle_of_Britain's copy is made earlier, by the ring pass, for the
+    # slide that runs on into the same rest pattern.
+    assert "pattern copy" not in rises["Battle_of_Britain"][0]
 
 
 @needs_corpus

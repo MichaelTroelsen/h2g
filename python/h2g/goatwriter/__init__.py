@@ -306,6 +306,7 @@ from .note_passes import (_attack_hold_pass, _attack_hold_records,
                           _respell_on_clones, _successor_heads,
                           _successor_relatch,
                           _tied_instrument_envelopes, _vibrato_command_pass,
+                          REST_EVENT_GATE, REST_GATE_VERIFIED,
                           _wobble_clone,
                           _wide_entry, _depth_mark, strip_depth_marks,
                           _swell_gate_plan, _swell_row_plan,
@@ -384,10 +385,17 @@ from .lo_fold_phase import (PulseLoFoldSim, is_lo_fold_record,  # noqa: F401
                             _FOLD_STATE, _run, fold_enabled,
                             set_fold_enabled, set_fold_weights)
 from .pulse import _lo_fold_laid  # noqa: F401
-from .rest_ring import (CHAINS_WITH_NOTE_RISE, _CARRY_OPEN_CUT, _ring_free,
+from .rest_ring import (CHAINS_WITH_NOTE_RISE, CMD_PORTADOWN, CMD_PORTAUP,
+                        EVENT_FETCH_SKIP, event_fetch_share,
+                        RESTORE_AFTER_CUT, SHARED_SR,
+                        _CARRY_OPEN_CUT, _carry_slide, _ring_free,
                         _ring_last_row,
-                        _ring_marker, _ring_occurrences,
+                        _ring_marker, _ring_occurrences, _ring_preds,
+                        _ring_slot, _slide_hold_rows, dither_slide,
                         rest_ring_pass)  # noqa: F401
+from .note_row_slide import (_TICK_N_EFFECTS, call_slots,  # noqa: F401
+                            note_row_commands, note_row_slide_pass,
+                            slide_note_rows)
 from .filters import (FETCH_HOLD_BACK, _FETCH_TAIL, _FETCH_TAIL_JMP,
                       _FILTER_BLOCK_LEN, _VOICE_LOOP_DOWN, _fetch_hold_pattern,
                       _fetch_hold_plan, free_running_fetch_hold_voice,
@@ -455,7 +463,8 @@ from .skydive import (CARRY_VIBRATO, vibrato_carry, _Assembly, _compress, _high_
                       window_vibrato)  # noqa: F401
 from .note_rise import (_note_rows, NOTE_RISE_MAX_DURATION,
                         NOTE_RISE_MAX_STEP, NOTE_RISE_NOTE_BASE,
-                        NOTE_RISE_ROW_TICKS, _ticks, delays_fit,
+                        NOTE_RISE_ROW_TICKS, NOTE_RISE_WRAP, _wrapped,
+                        _step_command, _ticks, delays_fit,
                         _rise_pieces, layout_pieces, reclaimable_holes,
                         nearest_value, note_rise_entries, note_rise_placed,
                         note_rise_plan, continuation, _extension_pays,
@@ -465,6 +474,14 @@ from .note_rise import (_note_rows, NOTE_RISE_MAX_DURATION,
                         store_lag, store_phase, store_rows, store_values,
                         tail_entries, tail_merges, _tail_key,
                         NOTE_RISE_TAIL_MERGE, TAIL_MERGE_MIN_FREED)  # noqa: F401
+from .tri_loop import (  # noqa: F401
+    Row, FRAME_CALLS, ROW_FRAMES, ROW_CALLS, PERIOD, LOOP_CALLS, UP_CALLS,
+    DOWN_CALLS, _CMD_UP, _CMD_DOWN, _CMD_TONE, _WAVE_UP, _WAVE_DOWN,
+    _NO_NOTE, _STBL_AT, _WAVE_AT, _NAME_AT, _ORDER_REPEAT,
+    _ORDER_TRANSPOSE, _ORDER_RESTART, folded, loop_offset, loop_rows,
+    LOOP_STARTS, entry_program, tie_row_offset, tail_steps, _reached,
+    compact, counter_base, _order_plays, _LoopSong, _program_calls,
+    triangle_loop, loop_reserve, _loop_pass)
 from .counter_fall import (_pattern_positions, _Segment, _setup, _visits,
                             _walk, ALTERNATION_LEVELS, ALTERNATION_MIN_DIPS,
                             ALTERNATION_ROWS, ALTERNATION_UNROLL,
@@ -575,3 +592,13 @@ from .note_pitch_split import (ENABLED, MAJOR, MIN_PLAYS,  # noqa: F401
                               note_pitch_split_plan, note_residues)
 from .drum_unit import (clock_cells, drum_first_units,  # noqa: F401
                         fetch_frames)
+# Last: this module reads the finished song through `instrument_drop`, which
+# imports names from this package, so they must exist before it loads.
+from .triangle_swing import (_is_plain, _swing_hold, _swing_notes,  # noqa: F401
+                             _Table,
+                             _track_rows, _wave_reach, TS_DELAY_AT, TS_DOWN,
+                             TS_NAME_AT, TS_PERIOD, TS_PLAIN_ROWS,
+                             TS_ROW_COMMANDS, TS_STBL_AT, TS_UP, TS_VIBRATO,
+                             TS_WAVE_AT, SwingRow, fall_program, fold,
+                             swing_entry, swing_head, swing_loop,
+                             triangle_swing_pass)

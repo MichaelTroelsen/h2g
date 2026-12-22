@@ -100,6 +100,13 @@ NOTE_RISE_ROW_TICKS = (2, 3)
 # A speed row is a 16-bit step below $8000 (gplay.c:543-551 reads one at or
 # above it as note-relative), so a jump of `$100 * k` needs k <= $7F.
 NOTE_RISE_MAX_STEP = 0x7F
+# Past it the step is taken the other way round: the frequency is 16 bits and
+# `- $100 * k` is `+ $100 * (256 - k)` on it, which is a speed row again from
+# 256 - k = $7F down. Battle_of_Britain's `$9C40` note falls 156 steps
+# (voice 0 frames 960-1279, `$9B` .. `$02` under the vibrato); cut at $7F the
+# last 29 stores were left to the vibrato alone. Only $80 itself has no step
+# (`_wrapped`). A test's seam.
+NOTE_RISE_WRAP = True
 # Right side $00 on a delay's last call: relative note 0, the voice on its
 # note (gplay.c:719-725, player.s `mt_wavefreq`).
 NOTE_RISE_NOTE_BASE = 0x00
@@ -209,6 +216,22 @@ def continuation(rows: List[tuple], patterns: List[List[int]], a: int,
     return out
 
 
+def _wrapped(steps: int) -> int:
+    """The high-byte step a speed row is written with for `steps` of them:
+    itself up to $7F, else what is left of the 16-bit circle, negative (the
+    opposite portamento). $80 is on neither side and takes $7F."""
+    if steps <= NOTE_RISE_MAX_STEP + 1:
+        return min(steps, NOTE_RISE_MAX_STEP)
+    return steps - 0x100
+
+
+def _step_command(cmd: int, speed: int) -> int:
+    """`cmd`, or the other portamento for a wrapped (negative) index."""
+    if speed >= 0:
+        return cmd
+    return WAVECMD_PORTAUP if cmd == WAVECMD_PORTADOWN else WAVECMD_PORTADOWN
+
+
 def store_values(kmax: int, room: int) -> List[int]:
     """The store values given a program of their own, at most `room` of them.
 
@@ -292,7 +315,7 @@ def program_entries(half, tick_calls: int, cmd: int, speed, tail: int,
     for c in sorted(c for c in calls if c <= last):
         if c in steps:
             assert c == at, (hs, tick_calls)
-            out.append((cmd, steps[c]))
+            out.append((_step_command(cmd, steps[c]), abs(steps[c])))
         else:
             out.append((c - at, NOTE_RISE_NOTE_BASE))
         at = c + 1
@@ -788,7 +811,8 @@ def _rise_plan_once(sid: SidFile, det: Detection, tracks: List[List[int]],
         # it, which a 16-bit portamento cannot follow, so it is cut there.
         size = abs(nr.step)
         cap = -(-((0x100 - high) if nr.step > 0 else high) // size)
-        kcap = min(cap, NOTE_RISE_MAX_STEP // size + 1)
+        kcap = (cap if NOTE_RISE_WRAP
+                else min(cap, NOTE_RISE_MAX_STEP // size + 1))
         stores = store_rows(phase, lag, frames, length, kcap)
         kbase = max([kbase] + [k for v in stores.values() for k, _h in v])
         more = (continuation(rows, patterns, a, length, nr.min_length)
@@ -951,10 +975,13 @@ def _rise_plan_once(sid: SidFile, det: Detection, tracks: List[List[int]],
 
     def speed_index(k: int) -> int:
         # Store k is `step * k` high-byte steps above (below) the note.
-        entry = (k * abs(nr.step), 0x00)
+        # A negative index is the opposite portamento (`_wrapped`).
+        steps = _wrapped(k * abs(nr.step))
+        entry = (abs(steps), 0x00)
         if entry not in speed_table:
             speed_table.append(entry)
-        return speed_table.index(entry) + 1
+        at = speed_table.index(entry) + 1
+        return at if steps > 0 else -at
 
     def attempt(chosen: List[int], rows: Dict[tuple, tuple],
                 holes: List[Tuple[int, int]]) -> Optional[dict]:

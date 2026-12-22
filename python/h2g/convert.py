@@ -56,12 +56,15 @@ from .master_fade import (park_end_wave as _mf_park_wave,
                           park_end_volume as _mf_park_end,
                           written_positions as _mf_written)
 from .cmd_chord import find_cmd_chord, chord_note_cycles, record_intro
+from .goatwriter.triangle_swing import triangle_swing_pass
 from .instrument_drop import (
     add_startup_tempo,
     drop_unnamed_instruments as drop_unnamed_instruments_from, onset_rows)
 from .funk_gatetimers import split_funk_gatetimers
 from .pitch_lead import lead_ties
 from .unison_vibrato import chorus_doubled_notes
+from .goatwriter.tri_loop import loop_reserve
+from .goatwriter.tri_loop import triangle_loop as _triangle_loop_pass
 from .vibrato_hold import hold_classic_vibrato, keyed_records
 from .goatwriter.slide_tie_row import slide_tie_rows as _slide_tie_rows
 from .vibrato_phase import (RESERVE_VERIFIED, continue_stalls,
@@ -408,10 +411,12 @@ def convert(sid_path: str, log: Logger = print,
             vibrato_round_up: bool = False,
             tie_pulse_restart: bool = False,
             tie_late_pitch: bool = False,
+            triangle_swing: bool = False,
             lfo_wave: bool = False,
             voice_arp: bool = False,
             unison_vibrato_phase: bool = False,
             vibrato_hold: bool = False,
+            triangle_loop: bool = False,
             slide_tie_row: bool = False,
             vibrato_phase: bool = False,
             prev_class_firstwave: bool = False,
@@ -669,6 +674,16 @@ def convert(sid_path: str, log: Logger = print,
     measured effect is in the task's finding (`--presets` entry's
     tie_late_pitch).
 
+    triangle_swing plays a global-triangle vibrato record's own swing frame
+    by frame (goatwriter/triangle_swing.py). The player adds
+    `fold(counter & 7) * (interval >> (byte + 1))` with fold 0 1 2 3 3 2 1 0
+    off one counter for the tune, so the note sits at the bottom of the swing
+    and the phase is the tune's; Goattracker's vibrato swings around the note
+    and restarts at it. The notes the player vibrates name a copy of their
+    instrument whose wavetable is that swing as a loop, and a bit-$02 fall
+    carries it on the frames between its stores. -S1 and -S2 only. Off by
+    default and per song (a `--presets` entry's triangle_swing).
+
     voice_arp emits effect bit $04's per-VOICE arpeggio (Ninja $CB1E,
     detect._find_voice_arp: note + interval,X wherever the per-note counter
     AND mask,X is nonzero), frame by frame with the outer gate's skipped
@@ -697,6 +712,12 @@ def convert(sid_path: str, log: Logger = print,
     firstwave the PREVIOUS note's last waveform on its init frame, as the
     original's chip holds it, by cloning the record per predecessor class
     (`prev_class_firstwave`).
+
+    triangle_loop plays the global-triangle dialect's vibrato as one
+    looping wavetable program a depth (`goatwriter.tri_loop`): the player's
+    folded counter holds the pitch at both ends of its swing, two frames in
+    eight, where Goattracker's vibrato moves it on every frame. Rows of two
+    frames at -S2 only; a song on another grid is left byte for byte.
 
     vibrato_hold replaces the classic vibrato's per-call
     speed-table entry with a frame-held wavetable program (`vibrato_hold`):
@@ -2382,6 +2403,11 @@ def convert(sid_path: str, log: Logger = print,
                     sng = _build(copy.deepcopy(tracks), copy.deepcopy(new_patterns),
                                  gate_off, lines.append, reserve)
                     short = wave_rows_short(sng, sid, det)
+                    if triangle_loop:
+                        # A looping vibrato is a pitch as well: one depth's
+                        # rows cost the rise a few of its spread values.
+                        short = max(short, loop_reserve(
+                            sng, sid, det, multiplier) - reserve)
                     spent = any(
                         ("wavetable step(s) at" in m
                          and m.startswith("Note rise"))
@@ -2490,6 +2516,14 @@ def convert(sid_path: str, log: Logger = print,
             # Last, on the finished rows and records (goatwriter.drum_pre_onset).
             sng = _drum_pre_onset_pass(sng, sid, det, sustain_exact,
                                        cut_release, effects, log)
+        if triangle_swing:
+            # After every pass that copies a record's rows into a clone, or
+            # keys a row by the instrument it names: this one renames both.
+            sng = triangle_swing_pass(sng, sid, det, multiplier, log)
+        if triangle_loop:
+            # After every pass that reads a row's vibrato command or clones a
+            # record: it takes both away (goatwriter.tri_loop).
+            sng = _triangle_loop_pass(sng, sid, det, multiplier, log)
         return sng
 
     sng = _assemble(tracks, new_patterns,

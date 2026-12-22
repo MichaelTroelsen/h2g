@@ -87,7 +87,9 @@ def _converted(name, **extra):
                     **{**fidelity._preset_opts(doc, f"{name}.sid"),
                        # v0.5.709: held off; the preset ships pulse_phase_passes
                        # on some songs and these tests pin the anchored layout.
-                       "pulse_phase_passes": False, **extra})
+                       "pulse_phase_passes": False,
+                       # `triangle_swing` rewrites the held program these pin.
+                       "triangle_swing": False, **extra})
     return sng, lines
 
 

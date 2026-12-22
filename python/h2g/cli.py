@@ -550,6 +550,14 @@ def main(argv=None) -> int:
              "the original's frame. Per song (a --presets entry's "
              "tie_late_pitch); off leaves every conversion byte-identical.")
     parser.add_argument(
+        "--triangle-swing", action="store_true",
+        help="a global-triangle vibrato record's long notes play the "
+             "player's own swing (0 1 2 3 3 2 1 0 units above the note, on "
+             "its frame counter) as a wavetable loop, instead of "
+             "Goattracker's vibrato, which is symmetric about the note and "
+             "restarts at it. -S1 and -S2. Per song (a --presets entry's "
+             "triangle_swing); off leaves every conversion byte-identical.")
+    parser.add_argument(
         "--pitch-lead-tie", action="store_true",
         help="on the bare rest row before each note whose instrument opens "
              "on a gated real waveform, tie to that note (CMD_TONEPORTA $00) "
@@ -638,6 +646,14 @@ def main(argv=None) -> int:
              "frame, instead of the instrument vibrato's step on every "
              "call. Needs --format gts5. Off leaves every conversion "
              "byte-identical.")
+    parser.add_argument(
+        "--triangle-loop", action="store_true",
+        help="play the global-triangle dialect's vibrato as a looping "
+             "wavetable program that holds the pitch at both ends of its "
+             "swing, as the player's folded counter does, instead of a "
+             "vibrato that moves it on every frame (rows of two frames at a "
+             "multiplier of 2). Needs --format gts5. Off leaves every "
+             "conversion byte-identical.")
     parser.add_argument(
         "--slide-tie-row", action="store_true",
         help="start a tied slide event's slide on its own row where the "
@@ -1172,9 +1188,11 @@ def main(argv=None) -> int:
                           ("--lfo-wave", "lfo_wave"),
                           ("--tie-pulse-restart", "tie_pulse_restart"),
                           ("--tie-late-pitch", "tie_late_pitch"),
+                          ("--triangle-swing", "triangle_swing"),
                           ("--voice-arp", "voice_arp"),
                           ("--unison-vibrato-phase", "unison_vibrato_phase"),
                           ("--vibrato-hold", "vibrato_hold"),
+                          ("--triangle-loop", "triangle_loop"),
                           ("--slide-tie-row", "slide_tie_row"),
                           ("--vibrato-phase", "vibrato_phase"),
                           ("--prev-class-firstwave", "prev_class_firstwave"),
@@ -1347,9 +1365,11 @@ def main(argv=None) -> int:
                       lfo_wave=args.lfo_wave,
                       tie_pulse_restart=args.tie_pulse_restart,
                       tie_late_pitch=args.tie_late_pitch,
+                      triangle_swing=args.triangle_swing,
                       voice_arp=args.voice_arp,
                       unison_vibrato_phase=args.unison_vibrato_phase,
                       vibrato_hold=args.vibrato_hold,
+                      triangle_loop=args.triangle_loop,
                       slide_tie_row=args.slide_tie_row,
                       vibrato_phase=args.vibrato_phase,
                       prev_class_firstwave=args.prev_class_firstwave,

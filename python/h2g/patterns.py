@@ -3298,10 +3298,31 @@ def _scaled_step(step: int, multiplier: int, row_calls: int = 0) -> tuple:
     2: `convert` reads a forced `--tempo 2` (CMD_SETTEMPO 2) as the 3 calls it
     plays.
     """
+    v = min(max(1, round(_scaled_exact(step, multiplier, row_calls))), 0x7FFF)
+    return (v >> 8) & 0xFF, v & 0xFF
+
+
+def _scaled_exact(step: int, multiplier: int, row_calls: int = 0) -> float:
+    """`_scaled_step`'s per-call step before it is rounded to an integer.
+
+    A speed-table entry is a whole number of frequency units a call, and the
+    player's step per frame divided by the call rate, plus the call a row
+    loses, is generally not one: 4 a frame at -S2 on 4-call rows is 8/3 a
+    call, which `_scaled_step` rounds to 3 (4.5 a frame, 12.5% fast).
+    `SpeedTable.exact` keeps this value so a pass that lays a slide over many
+    rows can spend the remainder (`goatwriter.rest_ring.dither_slide`)."""
     if row_calls >= 2:
         step = step * row_calls / (row_calls - 1)
-    v = min(max(1, round(step / max(1, multiplier))), 0x7FFF)
-    return (v >> 8) & 0xFF, v & 0xFF
+    return step / max(1, multiplier)
+
+
+class SpeedTable(list):
+    """`build_speed_table`'s table, with each entry's unrounded per-call step
+    in `exact` (same indices; `write_funktempo`'s later entries have none)."""
+
+    def __init__(self, items=(), exact=()):
+        super().__init__(items)
+        self.exact: List[float] = list(exact)
 
 
 def build_speed_table(patterns: List[List[int]],
@@ -3344,9 +3365,10 @@ def build_speed_table(patterns: List[List[int]],
         # The decoder already wrote 1-based indices into the data column, so
         # the table is `steps` itself and no column needs rewriting. This is
         # the path that carries the step at full 16-bit width; see _step_index.
-        return [_scaled_step(v, m, row_calls) for v in steps]
+        return SpeedTable([_scaled_step(v, m, row_calls) for v in steps],
+                          [_scaled_exact(v, m, row_calls) for v in steps])
     index: dict = {}
-    table: List[tuple] = []
+    table = SpeedTable()
     for pattern in patterns:
         for k in range(0, len(pattern), 4):
             cmd, value = pattern[k + 2], pattern[k + 3]
@@ -3361,6 +3383,7 @@ def build_speed_table(patterns: List[List[int]],
                 # does not move, which is further from the player than the
                 # slowest step the table can hold.
                 table.append(_scaled_step(value * 4, m, row_calls))
+                table.exact.append(_scaled_exact(value * 4, m, row_calls))
             pattern[k + 3] = index[value] + 1
     return table
 

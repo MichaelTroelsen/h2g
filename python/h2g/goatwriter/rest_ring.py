@@ -84,10 +84,11 @@ from __future__ import annotations
 
 from typing import Optional
 
-from .constants import (CMD_SETSR, CMD_TONEPORTA, GT_FIRST_NOTE, GT_KEYOFF,
-                        GT_LAST_NOTE, GT_REST, PACKED_PATTERN_LIMIT,
+from .constants import (CMD_SETSR, CMD_SETTEMPO, CMD_TONEPORTA, GT_FIRST_NOTE,
+                        GT_KEYOFF, GT_LAST_NOTE, GT_REST, PACKED_PATTERN_LIMIT,
                         _SONG_MAX_PATTERNS)
 from .note_passes import _entry_instruments, _pattern_successors
+from .primitives import _speed_index
 from .pulse import packed_pattern_size, pattern_rows
 
 
@@ -104,15 +105,215 @@ from .pulse import packed_pattern_size, pattern_rows
 # `stored_wave.HELD` is.
 CHAINS_WITH_NOTE_RISE = frozenset({"Battle of Britain", "Monty on the Run"})
 
+CMD_PORTAUP, CMD_PORTADOWN = 1, 2           # gcommon.h:5-6
+
 # Test seam: False reads an open chain the way the pass did before the cut
 # was carried into the next pattern (tests/test_rest_ring_open_cut.py).
 _CARRY_OPEN_CUT = True
+
+# Test seam: False settles a rest's held instrument only where every record
+# that can enter the pattern has the same AD/SR pair, as the pass did before
+# the SR half alone was asked (tests/test_rest_ring_shared_sr.py).
+SHARED_SR = True
+
+# Test seam: False leaves the pair at the cut's `$00` through a rest that
+# follows it in the next pattern, as the pass did before the fetch's re-write
+# was carried (tests/test_rest_ring_shared_sr.py).
+RESTORE_AFTER_CUT = True
+
+# Test seam: False lays every KEYOFF row a whole row of slide, as the pass did
+# before the event fetch's skipped add was spent (tests/test_event_fetch_skip.py).
+EVENT_FETCH_SKIP = True
 
 
 def _ring_free(rows: list, q: int) -> bool:
     k = q * 4
     return (rows[k] == GT_REST and rows[k + 1] == 0
             and rows[k + 2] == 0 and rows[k + 3] == 0)
+
+
+def _ring_slot(rows: list, a: int) -> bool:
+    """May the ring's `CMD_SETSR` go on the row before the KEYOFF at `a`?
+
+    A free row, or a hold row whose command column only RESTATES the slide the
+    row above it already issued (`CMD_PORTAUP`/`CMD_PORTADOWN` with the same
+    operand, which the decoder writes on every hold row of a sliding event):
+    `CMD_SETSR` leaves `cptr->command` alone (gplay.c:428), so the slide the
+    row before started goes on running and the only thing dropped is the
+    restatement's `vibtime = 0` (gplay.c:408-412), which nothing reads while
+    the slide is the command."""
+    if a < 1:
+        return False
+    if _ring_free(rows, a - 1):
+        return True
+    if a < 2:
+        return False
+    k = (a - 1) * 4
+    return (rows[k] == GT_REST and rows[k + 1] == 0
+            and rows[k + 2] in (CMD_PORTAUP, CMD_PORTADOWN)
+            and rows[k + 2:k + 4] == rows[k - 2:k])
+
+
+def _carry_slide(rows: list, start: int, slide: tuple, restated: dict, pn: int,
+                 mine: set, head: bool = True, rows_out: Optional[set] = None):
+    """Run `slide` (a `CMD_PORTAUP`/`CMD_PORTADOWN` pair the rows before the
+    KEYOFF at `start` restated) through the rest that KEYOFF opens.
+
+    The player keeps a pattern slide in `$841A,X` and only a NOTE event
+    clears it (Battle of Britain `$807C`, past the `BVS $80C0` a rest takes),
+    so the pitch goes on moving for as long as the release rings. Left as
+    free rows, the rest stopped the slide -- and its KEYOFF row's
+    `CMD_TONEPORTA 00` (the tie's mark, which the ring no longer needs there)
+    landed the voice on its note: frozen, where the original rises on
+    (voice 0's 446-frame ring from frame 192: 0990 -> 0A90 by frame 259).
+    The head KEYOFF row takes the slide in place of that mark; a marker row
+    (`SETSR`) or a tempo row (`SETTEMPO`, the clock's row 0 of a rest pattern,
+    which is not ours to move) is left alone, the slide being the command the
+    player keeps (gplay.c:428 and :500 do not clear it); anything else ends
+    the carry.
+    `head` False starts at a pattern's top (the chain ran in from the pattern
+    before) where the first row is any rest row. `rows_out`, where given,
+    collects the `(pattern, row)` of every row written. Returns `(rows
+    written, whether the carry reached the pattern's last row)`."""
+    n = len(rows) // 4
+    wrote = 0
+    for r in range(start, n):
+        k = r * 4
+        if rows[k] == 0xFF:
+            return wrote, True
+        if head and r == start:
+            if rows[k] != GT_KEYOFF or rows[k + 1] != 0 or tuple(
+                    rows[k + 2:k + 4]) not in ((0, 0), (CMD_TONEPORTA, 0)):
+                return wrote, False
+        elif rows[k] not in (GT_REST, GT_KEYOFF) or rows[k + 1] != 0:
+            return wrote, False
+        elif rows[k + 2] in (CMD_SETSR, CMD_SETTEMPO):
+            continue
+        elif rows[k + 2:k + 4] != [0, 0]:
+            return wrote, False
+        restated[(pn, r)] = tuple(rows[k + 2:k + 4])
+        mine.add((pn, r))
+        if rows_out is not None:
+            rows_out.add((pn, r))
+        rows[k + 2:k + 4] = list(slide)
+        wrote += 1
+    return wrote, True
+
+
+def _slide_hold_rows(rows: list, a: int, slide: tuple) -> list:
+    """The rows above the ring's slot (`a - 1`) that issue `slide`: the sliding
+    event's own hold rows, up to the row that began it."""
+    run = []
+    r = a - 2
+    while r >= 0 and tuple(rows[r * 4 + 2:r * 4 + 4]) == slide:
+        run.append(r)
+        r -= 1
+    return run[::-1]
+
+
+def _ring_preds(tracks: list, count: int) -> dict:
+    """(track, position) -> (pattern, repeat, what can play right before it),
+    `None` standing for 'nothing': the first position of a track that never
+    loops back to it. The restart's target also follows the last pattern, and
+    a repeated pattern follows itself."""
+    out: dict = {}
+    for ti, track in enumerate(tracks):
+        seq = []
+        repeat, pos, restart = 1, 0, None
+        while pos < len(track):
+            b = track[pos]
+            if b == 0xFF:
+                restart = track[pos + 1] if pos + 1 < len(track) else None
+                break
+            if 0xE0 <= b < 0xFF:
+                pos += 1
+                continue
+            if 0xD0 <= b < 0xE0:
+                repeat = b - 0xD0 + 1
+                pos += 1
+                continue
+            if b < count:
+                seq.append((pos, b, repeat))
+            repeat = 1
+            pos += 1
+        wrap_i = None
+        if restart is not None and restart < pos:
+            wrap_i = next((i for i, (ps, _p, _r) in enumerate(seq)
+                           if ps >= restart), None)
+        for i, (ps, p, r) in enumerate(seq):
+            preds = set()
+            if i:
+                preds.add(seq[i - 1][1])
+            if r > 1:
+                preds.add(p)
+            if i == wrap_i:
+                preds.add(seq[-1][1])
+            out[(ti, ps)] = (p, r, preds or {None})
+    return out
+
+
+def dither_slide(rows: list, run: list, exact: float, table: list,
+                 shares: Optional[list] = None) -> bool:
+    """Spend the remainder of a slide's per-call step over its rows.
+
+    A speed-table entry is a whole number of units a call, the step the
+    player's slide asks for is generally not (`patterns._scaled_exact`:
+    Battle_of_Britain's 4 a frame at -S2 on 4-call rows is 8/3 a call, which
+    the table rounds to 3: 4.5 a frame, 12.5% fast, and a slide that ran
+    from frame 192 to 638 arrives 0x4B0 units early). Every row of `run`, in
+    order, takes the entry whose running sum stays the nearest whole number to
+    `n * exact` (3, 2, 3, 3, 2, 3 ...): the mean is the player's step, and the
+    slide is never more than half a step off its line. All or nothing: False
+    where the table has no room, and the rows are left as they were.
+
+    `shares` gives each row of `run` the fraction of a full row it delivers
+    (`event_fetch_share`): the running line is `exact * sum(shares)`, so a
+    row that owes less than a row takes the entry for its own share and the
+    error it leaves is not carried into the rows after it. None is every
+    row a whole one."""
+    if not run:
+        return False
+    if shares is None:
+        shares = [1.0] * len(run)
+    if (all(abs(w - 1.0) < 1e-12 for w in shares)
+            and abs(exact - round(exact)) < 1e-9):
+        return False
+    picks, done, owed = [], 0, 0.0
+    for w in shares:
+        owed += w
+        want = int(owed * exact + 0.5)
+        step = max(1, min(0x7FFF, want - done))
+        done += step
+        i = _speed_index(table, ((step >> 8) & 0xFF, step & 0xFF))
+        if not i:
+            return False
+        picks.append(i)
+    for r, i in zip(run, picks):
+        rows[r * 4 + 3] = i
+    return True
+
+
+def event_fetch_share(rows: list, run: list, multiplier: int,
+                      row_calls: int) -> Optional[list]:
+    """The share of a full row each row of a carried slide delivers.
+
+    The player's slide add runs on every frame of an event but the one its
+    fetch ran in: the fetch leaves through `JMP $831F` past the effects
+    (Battle_of_Britain `$8034`/`$8054`/`$8114`; `note_row_slide`). A rest is
+    an event, its KEYOFF row the fetch, so that row owes `(frames - 1) /
+    frames` of a row and the hold rows after it, in the same event, a whole
+    one. Voice 1 from frame 648: the original's freq steps `+8` a frame and
+    stands still on frames 704, 768 and 832, the KEYOFF rows (pattern $52
+    rows 32 and 64, pattern $5D row 2), 8 units each that ours kept.
+    None where the rows are not a whole number of frames or there are fewer
+    than two a row, and where no row of `run` is a KEYOFF."""
+    m = max(1, multiplier)
+    if row_calls < 2 * m or row_calls % m:
+        return None
+    frames = row_calls // m
+    keep = (frames - 1) / frames
+    shares = [keep if rows[r * 4] == GT_KEYOFF else 1.0 for r in run]
+    return shares if keep < 1.0 and any(w != 1.0 for w in shares) else None
 
 
 def _ring_marker(rows: list, q: int) -> bool:
@@ -166,7 +367,10 @@ def _ring_occurrences(tracks: list, count: int) -> dict:
 
 def rest_ring_pass(patterns, ring_envelopes: dict, cut_envelopes: dict,
                    tracks=None, log=None, chains: bool = True,
-                   untie_instruments: Optional[frozenset] = None):
+                   untie_instruments: Optional[frozenset] = None,
+                   speed_table: Optional[list] = None,
+                   slide_exact: Optional[list] = None,
+                   row_calls: int = 0, multiplier: int = 1):
     """Finish the rest-end markers `_build_raw_pattern` wrote; returns
     `(patterns, tracks)` -- a pattern played where one rest follows and a tie
     elsewhere is copied, and only the positions that want the ring repointed.
@@ -196,6 +400,11 @@ def rest_ring_pass(patterns, ring_envelopes: dict, cut_envelopes: dict,
     which the tie's restart delay approximates and the untie does not; an
     instrument with no vibrato has nothing to restart, so its tie stays and
     its bytes with it.
+
+    `speed_table` (the song's, grown in place) and `slide_exact` (each entry's
+    unrounded per-call step, `patterns.SpeedTable.exact`) let a slide this pass
+    carries through a rest be laid at the player's own rate (`dither_slide`);
+    without them it runs at the table's rounded one.
     """
     entry = _entry_instruments(tracks, patterns) if tracks else {}
     successors = _pattern_successors(tracks, len(patterns)) if tracks else {}
@@ -228,6 +437,17 @@ def rest_ring_pass(patterns, ring_envelopes: dict, cut_envelopes: dict,
         # Several instruments entered, one envelope pair: settled all the same.
         pairs = {(ring_envelopes.get(i), cut_envelopes.get(i)) for i in held}
         shared = next(iter(pairs)) if len(pairs) == 1 else None
+        # ... and so are several pairs that differ only in AD: the ring and
+        # the cut are both `CMD_SETSR`, and the SR half is all this pass
+        # reads of a pair (`ring[1]`, `cutd[1]`). Battle_of_Britain's rest
+        # pattern is entered on records `00FF`, `00FF` and `0FFF`; unsettled,
+        # its cut marker was taken out and the tied chain that runs into it
+        # rang on to the next note, 128 frames past the `$0000` the player
+        # writes on the chain's last non-bit-5 rest ($8117-$8133).
+        if (shared is None and SHARED_SR and len(pairs) > 1
+                and all(r is not None and c is not None for r, c in pairs)
+                and len({(r[1], c[1]) for r, c in pairs}) == 1):
+            shared = next(iter(pairs))
         named = False
         open_at = None
         tied_open = False
@@ -325,17 +545,40 @@ def rest_ring_pass(patterns, ring_envelopes: dict, cut_envelopes: dict,
     ringing: list = []
 
     mine: set = set()             # (pattern, row) this pass leaves behind
+    # (pattern, row) -> the slide restatement a ring's SETSR replaced.
+    restated: dict = {}
+    # pattern -> the slide its rows carry up to its last row, still running
+    carry_end: dict = {}
+    # (pattern, row) of every row of a slide this pass carried: its hold rows
+    # and the rows it was carried over, laid at the player's rate at the end.
+    slide_rows: set = set()
     # The rests that open inside their pattern put the ring on the row before.
     for pn, a, m, sr in wanted:
-        if a > 0 and _ring_free(out[pn], a - 1):
+        if a > 0 and _ring_slot(out[pn], a):
+            was = tuple(out[pn][(a - 1) * 4 + 2:(a - 1) * 4 + 4])
+            restated[(pn, a - 1)] = was
             out[pn][(a - 1) * 4 + 2:(a - 1) * 4 + 4] = [CMD_SETSR, sr]
+            if was != (0, 0):
+                slide_rows.update((pn, h) for h in _slide_hold_rows(out[pn], a, was))
+                _w, whole = _carry_slide(out[pn], a, was, restated, pn, mine,
+                                         rows_out=slide_rows)
+                if whole:
+                    carry_end[pn] = was
             ringing.append((pn, a))
             mine.update({(pn, a - 1), (pn, m)})
     rung_open = 0
     placed_open = []
     for pn, a, sr in wanted_open:
-        if _ring_free(out[pn], a - 1):
+        if _ring_slot(out[pn], a):
+            was = tuple(out[pn][(a - 1) * 4 + 2:(a - 1) * 4 + 4])
+            restated[(pn, a - 1)] = was
             out[pn][(a - 1) * 4 + 2:(a - 1) * 4 + 4] = [CMD_SETSR, sr]
+            if was != (0, 0):
+                slide_rows.update((pn, h) for h in _slide_hold_rows(out[pn], a, was))
+                _w, whole = _carry_slide(out[pn], a, was, restated, pn, mine,
+                                         rows_out=slide_rows)
+                if whole:
+                    carry_end[pn] = was
             ringing.append((pn, a))
             mine.add((pn, a - 1))
             rung_open += 1
@@ -347,6 +590,94 @@ def rest_ring_pass(patterns, ring_envelopes: dict, cut_envelopes: dict,
     # them; the others get a copy (filters.free_running_fetch_holds' rule).
     new_tracks = [list(t) for t in tracks] if tracks else []
     occurrences = _ring_occurrences(new_tracks, len(out)) if tracks else {}
+
+    # A slide still running at the end of its pattern runs on into the rest
+    # patterns that follow (the chain is many rest events; the 94-row slicing
+    # and `dedup` put them in patterns of their own). A pattern takes it only
+    # where EVERY orderlist position that plays it follows a pattern carrying
+    # that same slide out, because a rest pattern is shared and a slide it
+    # wrote where the original has none would move a voice that stands still.
+    if carry_end and occurrences:
+        guards: dict = {}
+        firsts_c: set = set()
+        seen_c: set = set()
+        for (ti, ps), (q, repeat, nxt) in sorted(occurrences.items()):
+            if ti not in seen_c:
+                seen_c.add(ti)
+                firsts_c.add(q)
+            if nxt is not None:
+                guards.setdefault(nxt, set()).add(q)
+            if repeat > 1:
+                guards.setdefault(q, set()).add(q)
+        grew = True
+        while grew:
+            grew = False
+            for x in range(len(out)):
+                if x in carry_end or x in firsts_c or not guards.get(x):
+                    continue
+                slides = {carry_end.get(g) for g in guards[x]}
+                if len(slides) != 1 or None in slides:
+                    continue
+                w, whole = _carry_slide(out[x], 0, next(iter(slides)), restated,
+                                        x, mine, head=False,
+                                        rows_out=slide_rows)
+                if whole and w:
+                    carry_end[x] = next(iter(slides))
+                grew = grew or bool(w)
+
+    # A rest pattern some other part of the song plays after a pattern that
+    # does NOT carry the slide cannot take it in place, and used to leave the
+    # slide to stop where it began (Battle_of_Britain's voices 0 and 1 end
+    # their chain in pattern 80, which a third place plays after a plain rest:
+    # the slide stopped at frame ~520 where the original's runs to 638, the
+    # note that clears it). The positions that follow a carrier get a copy
+    # that carries it, one per (pattern, slide), and are pointed at it.
+    carry_copies = 0
+    made: dict = {}
+    if carry_end and occurrences:
+        again = True
+        while again:
+            again = False
+            preds = _ring_preds(new_tracks, len(out))
+            for (ti, ps), (q, repeat, before) in sorted(preds.items()):
+                if q in carry_end or repeat > 1 or None in before:
+                    continue
+                slides = {carry_end.get(g) for g in before}
+                if len(slides) != 1 or None in slides:
+                    continue
+                slide = next(iter(slides))
+                if (q, slide) not in made:
+                    if len(out) >= _SONG_MAX_PATTERNS:
+                        continue
+                    c = len(out)
+                    edited = list(out[q])
+                    restated.update({(c, r): v for (p, r), v
+                                     in list(restated.items()) if p == q})
+                    wrote, whole = _carry_slide(edited, 0, slide, restated, c,
+                                                mine, head=False,
+                                                rows_out=slide_rows)
+                    if (not wrote or packed_pattern_size(pattern_rows(edited))
+                            > PACKED_PATTERN_LIMIT):
+                        made[(q, slide)] = None
+                        for key in [k for k in restated if k[0] == c]:
+                            del restated[key]
+                        mine.difference_update({m for m in mine if m[0] == c})
+                        slide_rows.difference_update(
+                            {m for m in slide_rows if m[0] == c})
+                        continue
+                    out.append(edited)
+                    mine.update({(c, r) for (p, r) in list(mine) if p == q})
+                    if whole:
+                        carry_end[c] = slide
+                    made[(q, slide)] = c
+                    carry_copies += 1
+                c = made[(q, slide)]
+                if c is None:
+                    continue
+                new_tracks[ti][ps] = c
+                again = True
+        if carry_copies:
+            occurrences = _ring_occurrences(new_tracks, len(out))
 
     # The cut of a chain that ran off the end of its pattern. The ring was
     # rung with no cut of its own because the slicing put the chain's last
@@ -439,6 +770,68 @@ def rest_ring_pass(patterns, ring_envelopes: dict, cut_envelopes: dict,
             if rows[r * 4] != 0xFF and _ring_marker(rows, r) and (pn, r) not in mine:
                 rows[r * 4 + 2:r * 4 + 4] = [0, 0]  # an exit no rest took up
 
+    # The pair comes back at the next fetch. The cut is `$0000` on the
+    # rest's last tick ($812E-$8133), and the event after it -- a rest too,
+    # its gate mask shut -- falls through the shared tail that re-writes the
+    # record's AD and SR ($80EB-$80F4): Battle_of_Britain voice 1 reads
+    # `0000` on frames 510-511 and `00FF` again from 512, on an envelope the
+    # cut already ran to zero and a shut gate cannot raise. Ours kept the
+    # `$00` to the next note, the same silence under a register the `adsr`
+    # column reads as wrong for the whole rest. Where a pattern ends on a
+    # cut this pass wrote and every pattern that plays next opens on a rest
+    # reached from such cuts only, the first row of that rest with a free
+    # column (or a slide this pass carried there, inaudible by then) takes
+    # the ring's SR back.
+    restored = 0
+    if RESTORE_AFTER_CUT and tracks:
+        cut_sr = {(pn, m): sr for pn, _a, m, sr in wanted}
+        source = dict(clone_of)
+        source.update({c: q for (q, _s), c in made.items() if c is not None})
+        before: dict = {}
+        first_played: set = set()
+        seen_ti: set = set()
+        for (ti, _ps), (q, repeat, nxt) in sorted(
+                _ring_occurrences(new_tracks, len(out)).items()):
+            if ti not in seen_ti:
+                seen_ti.add(ti)
+                first_played.add(q)
+            if nxt is not None:
+                before.setdefault(nxt, set()).add(q)
+            if repeat > 1:
+                before.setdefault(q, set()).add(q)
+
+        def cut_of(q: int):
+            last = _ring_last_row(out[q])
+            if (last < 0 or not _ring_marker(out[q], last)
+                    or (q, last) not in mine):
+                return None
+            src = q
+            while (src, last) not in cut_sr and src in source:
+                src = source[src]
+            return cut_sr.get((src, last))
+        for x, rows in enumerate(out):
+            if (x in first_played or not before.get(x) or len(rows) < 4
+                    or rows[0] != GT_KEYOFF):
+                continue
+            srs = {cut_of(q) for q in before[x]}
+            if len(srs) != 1 or None in srs:
+                continue
+            for r in range(len(rows) // 4):
+                k = r * 4
+                if rows[k] == 0xFF or (r and rows[k] != GT_REST):
+                    break
+                if rows[k + 1]:
+                    continue
+                if ((rows[k + 2], rows[k + 3]) == (0, 0)
+                        or ((x, r) in slide_rows and rows[k + 2]
+                            in (CMD_PORTAUP, CMD_PORTADOWN))):
+                    restated.setdefault((x, r), tuple(rows[k + 2:k + 4]))
+                    rows[k + 2:k + 4] = [CMD_SETSR, next(iter(srs))]
+                    mine.add((x, r))
+                    slide_rows.discard((x, r))
+                    restored += 1
+                    break
+
     # A command column costs packed bytes (greloc.c packpattern): a pattern
     # this pass pushed past the limit goes back to what it was.
     rolled = 0
@@ -448,10 +841,38 @@ def rest_ring_pass(patterns, ring_envelopes: dict, cut_envelopes: dict,
         bare = list(rows)
         for p, r in mine:
             if p == pn:
-                bare[r * 4 + 2:r * 4 + 4] = [0, 0]
+                bare[r * 4 + 2:r * 4 + 4] = list(restated.get((p, r), (0, 0)))
         if packed_pattern_size(pattern_rows(bare)) <= PACKED_PATTERN_LIMIT:
             out[pn] = bare
             rolled += 1
+    # The slides this pass carried, at the player's rate rather than the speed
+    # table's rounded one (`dither_slide`). Last of the edits, on what stays:
+    # a pattern the roll-back put back has no carried slide to lay, and one
+    # the extra distinct data bytes would push over the packed limit keeps the
+    # rounded entry.
+    dithered = 0
+    if speed_table is not None and slide_exact and slide_rows:
+        for pn in sorted({p for p, _r in slide_rows}):
+            groups: dict = {}
+            for r in sorted(r for p, r in slide_rows if p == pn):
+                k = r * 4
+                if (out[pn][k + 2] in (CMD_PORTAUP, CMD_PORTADOWN)
+                        and 0 < out[pn][k + 3] <= len(slide_exact)):
+                    groups.setdefault(tuple(out[pn][k + 2:k + 4]),
+                                      []).append(r)
+            for (_cmd, idx), run in groups.items():
+                trial = list(out[pn])
+                grown = list(speed_table)
+                shares = (event_fetch_share(trial, run, multiplier, row_calls)
+                          if EVENT_FETCH_SKIP and row_calls else None)
+                if not dither_slide(trial, run, slide_exact[idx - 1], grown,
+                                    shares):
+                    continue
+                if packed_pattern_size(pattern_rows(trial)) > PACKED_PATTERN_LIMIT:
+                    continue
+                speed_table[:] = grown
+                out[pn] = trial
+                dithered += 1
     # The `CMD_TONEPORTA 00` a rest after a tied note is given only marks that
     # the gate was open (`tied_open`, read above). Left on a KEYOFF whose ring
     # stood, the packed player runs it a tick after the row -- freq = note and
@@ -476,7 +897,13 @@ def rest_ring_pass(patterns, ring_envelopes: dict, cut_envelopes: dict,
                "note" if rung_open else "")
             + (f", {cut_next} of them cut where the slicing moved their "
                "last rest" if cut_next else "")
+            + (f", {restored} pair(s) put back at the rest after a cut"
+               if restored else "")
             + (f", {clones} pattern copy(ies)" if clones else "")
+            + (f", {carry_copies} copy(ies) carrying a slide on"
+               if carry_copies else "")
+            + (f", {dithered} slide run(s) at the player's rate"
+               if dithered else "")
             + (f", {declined} with no free row before them" if declined
                else "")
             + (f", {unknown} whose held instrument could not be settled"

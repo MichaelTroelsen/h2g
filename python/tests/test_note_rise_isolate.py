@@ -130,7 +130,11 @@ def test_three_more_files_carry_the_rise_through_their_rest_rows():
     assert "3 note(s) carried on" in got["Game_Killer"]
     assert "2 pattern copy(ies) for the rest rows" in got["Game_Killer"]
     assert "1 note(s) carried on" in got["Battle_of_Britain"]
-    assert "1 pattern copy(ies) for the rest rows" in got["Battle_of_Britain"]
+    # Battle_of_Britain's shared rest pattern is already a copy per spelling:
+    # the ring pass copies it for the slide that runs on into it
+    # (`rest_ring_pass`, `test_rest_ring_slide_rate`), so the note rise finds
+    # nothing mixed to isolate -- the same 1 note carried on, 4 rows mixed.
+    assert "pattern copy" not in got["Battle_of_Britain"]
     assert "1 note(s) carried on" in got["Human_Race"]
 
 
@@ -142,19 +146,18 @@ def _store_rows_planned(rise):
 
 @needs_corpus
 @pytest.mark.parametrize("name,more", [("Game_Killer", None),
-                                       ("Battle_of_Britain", 39),
                                        ("Human_Race", None)])
 def test_without_the_copies_the_rest_rows_are_mixed(name, more, monkeypatch):
     """The rest rows are `mixed` without a copy. Game_Killer and Human_Race
     then place under half of what they carry on and keep the plan without
-    the continuation; Battle_of_Britain places 58 of 97 and keeps 43 rows
-    mixed, where the copy takes 39 store rows more (409 against 368 before
-    its tied rests rang out, 407 against 368 at v0.5.674).
+    the continuation; Battle_of_Britain placed 58 of 97 and kept 43 rows
+    mixed, where the copy took 39 store rows more, until the ring pass gave
+    its rest pattern a copy for the slide that runs on into it
+    (`test_battle_of_britain_needs_no_copy_of_its_own`).
 
-    The 39 is what is pinned, not the 368: the rows a pattern copy adds are
+    The 39 was what was pinned, not the 368: the rows a pattern copy adds are
     counted too, so the total moves with every pass that copies note
-    patterns (`pulse_phase` -- 40 copies on this file -- takes 368 -> 412 and
-    407 -> 451) while the rows the isolation itself contributes stay 39."""
+    patterns while the rows the isolation itself contributes stay 39."""
     _sng, lines, _ = _converted(name)
     (with_copies,) = [m for m in lines if "Note rise (bit $02)" in m]
     monkeypatch.setattr(R, "_isolate", lambda t, p, *a: (t, p, 0))
@@ -162,13 +165,34 @@ def test_without_the_copies_the_rest_rows_are_mixed(name, more, monkeypatch):
     (rise,) = [m for m in lines if "Note rise (bit $02)" in m]
     assert "pattern copy" not in rise, rise
     assert "pattern copy" in with_copies, with_copies
-    if more is None:
-        assert "carried on" not in rise, rise
-    else:
-        assert "43 row(s) mixed" in rise, rise
-        assert "; 4 row(s) mixed" in with_copies, with_copies
-        assert (_store_rows_planned(with_copies)
-                - _store_rows_planned(rise)) == more, (with_copies, rise)
+    assert "carried on" not in rise, rise
+
+
+@needs_corpus
+def test_battle_of_britain_needs_no_copy_of_its_own(monkeypatch):
+    """The note rise's `_isolate` is a no-op on Battle_of_Britain: its shared
+    rest pattern was given a copy per spelling by `rest_ring_pass` (the slide
+    carried through the rest), so with the isolation off the plan is the one
+    with it -- 476 store rows, 6 rows mixed or occupied, 1 note carried on
+    (450 and 5 while the fall stopped at $7F, `NOTE_RISE_WRAP`).
+
+    One store row fewer than before `rest_ring.SHARED_SR`: the rest that
+    seam settles puts its ring `CMD_SETSR` on the row before its KEYOFF
+    (pattern $50 row 3, which held the third `08 E0` store in a row), so
+    that row is occupied. With the seam off the plan is 478 / 4."""
+    from h2g.goatwriter import rest_ring
+    _sng, lines, _ = _converted("Battle_of_Britain")
+    (with_copies,) = [m for m in lines if "Note rise (bit $02)" in m]
+    monkeypatch.setattr(R, "_isolate", lambda t, p, *a: (t, p, 0))
+    _sng, lines, _ = _converted("Battle_of_Britain")
+    (rise,) = [m for m in lines if "Note rise (bit $02)" in m]
+    assert rise == with_copies, (rise, with_copies)
+    assert "; 6 row(s) mixed" in rise and "1 note(s) carried on" in rise
+    assert _store_rows_planned(rise) == 476, rise
+    monkeypatch.setattr(rest_ring, "SHARED_SR", False)
+    _sng, lines, _ = _converted("Battle_of_Britain")
+    (uncut,) = [m for m in lines if "Note rise (bit $02)" in m]
+    assert "; 4 row(s) mixed" in uncut and _store_rows_planned(uncut) == 478, uncut
 
 
 @needs_corpus
@@ -216,11 +240,15 @@ def test_game_killers_whole_rise_lands_closer_on_the_originals_frames(
 def test_battle_of_britains_rest_stores_land_on_the_originals_frames(
         tmp_path, monkeypatch):
     """-t 60 at -S2, voice 0, the $0FF record, the frames 1 to $7F below the
-    note: 30 of 127 before, 52 after."""
-    got = _agreement("Battle_of_Britain", 2, 60, 0x0FF, _keep_fall(1, 0x7F),
+    note: 30 of 127 before, 52 after. Since the fall goes past $7F
+    (`NOTE_RISE_WRAP`) the same 53 values are spread over all 153 stores, so
+    the frames are counted to $9B: 53 of 154 without it, 52 with it, 50 beside
+    `triangle_loop` (whose program takes the vibrato's frames)."""
+    fall = _keep_fall(1, 0x9B)
+    got = _agreement("Battle_of_Britain", 2, 60, 0x0FF, fall,
                      tmp_path, "emitted")[0]
-    assert got[0] >= 120 and got[1] >= 0.38 * got[0], got
+    assert got[0] >= 150 and got[1] >= 0.31 * got[0], got
     monkeypatch.setattr(R, "note_rise_rest_carries_on", lambda *a, **k: False)
     without = _agreement("Battle_of_Britain", 2, 60, 0x0FF,
-                         _keep_fall(1, 0x7F), tmp_path, "without")[0]
+                         fall, tmp_path, "without")[0]
     assert without[0] == got[0] and without[1] <= 0.28 * got[0], (got, without)

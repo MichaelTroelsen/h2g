@@ -1,0 +1,201 @@
+"""`triangle_swing`: the global-triangle vibrato's own swing as a wavetable loop.
+
+The player adds `fold(counter & 7) * X` to the note, fold 0 1 2 3 3 2 1 0
+(Master_of_Magic `$C1A0-$C1FA`), on every frame but the fetch. The programs are
+run here through a transcription of the calls that matter (gplay.c:529-760,
+player.s `mt_waveexec`): one wavetable row a call, a delay row of value v for
+v + 1 calls, `$F1`/`$F2` a one-step note-relative portamento, a relative-note
+row resetting the frequency to the note.
+
+MEASURED (master-of-magic-vibrato-centre-bend, fidelity.py -t 180 --presets
+<copy with the key> --sound, v0.5.739, historical): Master_of_Magic aud .9543 ->
+.9571, bend .995 -> 1.006 with its two cancelling errors gone (record $0C20's
+clean swing 182304 -> 131664 against the original's 131952, its falls 108144 ->
+131944 against 124264), travel 1.021 -> 1.011, vib 1.07 -> 1.00, tie frames
+.902 -> .966, cents .972 -> .982, nothing falling.
+"""
+from __future__ import annotations
+
+import json
+import sys
+from pathlib import Path
+
+import pytest
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+import fidelity  # noqa: E402
+from h2g.convert import convert  # noqa: E402
+from h2g.goatwriter import packed_pattern_size, pattern_rows  # noqa: E402
+from h2g.goatwriter.skydive import GT_FREQ_TABLE  # noqa: E402
+from h2g.goatwriter.triangle_swing import (  # noqa: E402
+    _swing_hold, fall_program, fold, swing_entry, swing_head, swing_loop)
+
+JUMP, RELATIVE = 0xFF, 0x80
+NOTE = 79                                   # G-6, record $0C20's own
+UNIT = {b: (GT_FREQ_TABLE[NOTE + 1] - GT_FREQ_TABLE[NOTE]) >> (b + 1)
+        for b in range(1, 8)}
+
+
+def _play(wtbl, stbl, at, calls, freq=None):
+    """The frequency after each of `calls` play calls from 1-based row `at`."""
+    freq = GT_FREQ_TABLE[NOTE] if freq is None else freq
+    last, wait, out = NOTE, 0, []
+    for _ in range(calls):
+        if at:
+            left, right = wtbl[at - 1]
+            if left < 0x10 and wait < left:
+                wait += 1
+                out.append(freq)
+                continue
+            wait = 0
+            if left in (0xF1, 0xF2):
+                hi, lo = stbl[right - 1]
+                step = ((GT_FREQ_TABLE[last + 1] - GT_FREQ_TABLE[last]) >> lo
+                        if hi & RELATIVE else hi << 8 | lo)
+                freq += step if left == 0xF1 else -step
+            elif left < 0xE0 and right != 0x80:
+                last = NOTE + right
+                freq = GT_FREQ_TABLE[last]
+            at += 1
+            if wtbl[at - 1][0] == JUMP:
+                at = wtbl[at - 1][1]
+        out.append(freq)
+    return out
+
+
+def _tables(byte):
+    return [(RELATIVE, byte + 1), (RELATIVE, byte)]
+
+
+@pytest.mark.parametrize("multiplier", [1, 2])
+@pytest.mark.parametrize("byte", [1, 2, 4])
+@pytest.mark.parametrize("counter", range(8))
+def test_a_note_swings_as_the_player_does_from_any_counter(
+        multiplier, byte, counter):
+    """Frame 0 the bare note, frame i `note + fold(counter + i) * X`."""
+    loop, at = swing_loop(1, multiplier)
+    head = swing_head(0x41, counter, 1, 2, multiplier)
+    if head is None:
+        # Three units is two moves, and one call a frame has room for one.
+        assert multiplier == 1 and fold(counter + 1) == 3
+        return
+    wtbl = loop + [(JUMP, 1)]
+    start = len(wtbl) + 1
+    wtbl += head + [(JUMP, 1 + at[(counter + 2) & 7])]
+    got = _play(wtbl, _tables(byte), start, 40 * multiplier)
+    frames = got[multiplier - 1::multiplier]
+    want = [0] + [fold(counter + i) for i in range(1, 40)]
+    # Two shifts of one interval truncate apart by one unit of frequency.
+    assert all(abs(f - GT_FREQ_TABLE[NOTE] - w * UNIT[byte]) <= 1
+               for f, w in zip(frames, want))
+    assert wtbl[start - 1] == (0x41, 0)
+
+
+def test_the_fold_is_the_players():
+    assert [fold(c) for c in range(9)] == [0, 1, 2, 3, 3, 2, 1, 0, 0]
+
+
+def test_the_fall_swings_between_its_stores_and_re_enters_the_loop():
+    """Master_of_Magic voice 0, G-6 from frame 5501: `6868 69DA 674C 684C 66DA
+    6B68 65F6 6CF6 ...`: the swing on the even frames, `high(note) - k` on the
+    others, then the tied note's own `684C 6B68 6CF6 6CF6`."""
+    byte, note = 1, GT_FREQ_TABLE[NOTE]
+    highs = []
+
+    def high(k):
+        highs.append(k)
+        return 2 + k
+
+    rows = fall_program(5, 36, high, 1, 2)
+    assert len(rows) == 73                  # the held program's length, less
+    assert sorted(highs) == list(range(1, 18))              # its stop row
+    stbl = _tables(byte) + [(k, 0) for k in range(1, 18)]
+    loop, at = swing_loop(1, 2)
+    start = len(loop) + 2
+    after = start + len(rows) + 1
+    wtbl = (loop + [(JUMP, 1)] + rows + [(JUMP, after)] + [(0, 0)] + _swing_hold(1)
+            + swing_entry(5 + 36 + 1, 1, 2, 2)
+            + [(JUMP, 1 + at[(5 + 36 + 2) & 7])])
+    got = _play(wtbl, stbl, start, 1 + 2 * 44, note + 3 * UNIT[byte])
+    assert got[0] == note + 3 * UNIT[byte]   # the frame before, still held
+    frames = got[2::2]
+    x = UNIT[byte]
+    for i, f in enumerate(frames[:36]):
+        c = 5 + i
+        if c & 1:
+            # The player's store is `high(note) - k` over the swing's low byte.
+            assert -0x100 <= f - (note - 0x100 * (i // 2)) <= x, i
+        else:
+            assert abs(f - note - fold(c) * x) <= x // 16 + 1, i
+    assert [round((f - note) / x) for f in frames[36:44]] == [
+        0, 2, 3, 3, 2, 1, 0, 0]
+
+
+def test_a_call_a_frame_cannot_carry_three_units():
+    assert swing_entry(3, 1, 2, 1) is None
+    assert swing_entry(3, 1, 2, 2) == [(0xF1, 2), (0xF1, 1)]
+
+
+# --------------------------------------------------------------------------
+# The corpus files
+# --------------------------------------------------------------------------
+ROOT = Path(__file__).resolve().parents[2]
+CORPUS = Path("C:/Users/mit/claude/c64server/SIDM2/SID/Hubbard_Rob")
+needs_corpus = pytest.mark.skipif(
+    not (CORPUS / "Master_of_Magic.sid").exists(), reason="corpus not present")
+
+
+def _song(name, swing):
+    from songview import parse_sng
+    doc = json.loads((ROOT / "presets.json").read_text(encoding="utf-8"))
+    opts = fidelity._preset_opts(doc, name)
+    opts["triangle_swing"] = swing
+    log = []
+    song = parse_sng(convert(str(CORPUS / name), log=log.append, **opts))
+    return song, [m for m in log if m.startswith("Triangle swing")]
+
+
+def _rows(pattern):
+    return [tuple(pattern[i:i + 4]) for i in range(0, len(pattern), 4)]
+
+
+@needs_corpus
+def test_master_of_magic_swings_its_long_notes_and_leaves_its_short_ones():
+    off, _ = _song("Master_of_Magic.sid", False)
+    on, log = _song("Master_of_Magic.sid", True)
+    assert log and "fall program" in log[-1]
+    wtbl = on.tables["WTBL"]
+    assert len(wtbl) <= 255
+    swings = {i.number for i in on.instruments
+              if i.wave_ptr and not i.vib_ptr
+              and wtbl[i.wave_ptr + 1][0] == 0xF1}
+    assert len(swings) >= 5
+    long = short = 0
+    for p_off, p_on in zip(off.patterns, on.patterns):
+        a, b = _rows(p_off), _rows(p_on)
+        assert [r[0] for r in a] == [r[0] for r in b]
+        for x, y in zip(a, b):
+            if x[2:] == (4, 0) and 0x60 <= x[0] <= 0xBC:
+                short += 1
+                assert y[1] not in swings, "a note the player does not vibrate"
+            if x[2] == 4 and x[3] and 0x60 <= x[0] <= 0xBC:
+                long += 1
+                assert y[1] in swings and y[2:] == (4, 0)
+    assert long and short
+
+
+@needs_corpus
+def test_a_named_instrument_never_takes_a_pattern_past_gt2relocs_limit():
+    """Devils_Galop: four patterns of 256 packed bytes that name no instrument;
+    a number on each of their notes made them 257 and no .sid was written."""
+    on, log = _song("Devils_Galop.sid", True)
+    assert log and "carry the player's own swing" in log[-1]
+    assert max(packed_pattern_size(pattern_rows(p))
+               for p in on.patterns) <= 256
+
+
+@needs_corpus
+def test_off_is_the_default():
+    import inspect
+    assert inspect.signature(convert).parameters["triangle_swing"].default is False

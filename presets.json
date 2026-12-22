@@ -469,7 +469,8 @@
         62
       ],
       "prev_class_firstwave": true,
-      "pulse_phase": true
+      "pulse_phase": true,
+      "triangle_loop": true
     },
     "BMX_Kidz.sid": {
       "max_rows": 94,
@@ -1110,7 +1111,8 @@
         62
       ],
       "prev_class_firstwave": true,
-      "pulse_phase": true
+      "pulse_phase": true,
+      "triangle_loop": true
     },
     "Dragons_Lair_Part_II.sid": {
       "max_rows": 94,
@@ -2299,7 +2301,8 @@
       "pre_note_wave": true,
       "prev_class_firstwave": true,
       "pulse_phase": true,
-      "pulse_phase_passes": true
+      "pulse_phase_passes": true,
+      "triangle_loop": true
     },
     "Last_V8_C128_version.sid": {
       "max_rows": 94,
@@ -2563,7 +2566,8 @@
       ],
       "pre_note_wave": true,
       "pulse_lo_phase": true,
-      "pulse_phase": true
+      "pulse_phase": true,
+      "triangle_swing": true
     },
     "Mega_Apocalypse.sid": {
       "max_rows": 94,
@@ -3095,7 +3099,8 @@
         61,
         62
       ],
-      "prev_class_firstwave": true
+      "prev_class_firstwave": true,
+      "triangle_loop": true
     },
     "One_on_One_Jordan_vs_Bird.sid": {
       "max_rows": 128,
@@ -4056,7 +4061,8 @@
         62
       ],
       "prev_class_firstwave": true,
-      "pulse_phase": true
+      "pulse_phase": true,
+      "triangle_loop": true
     },
     "Thrust.sid": {
       "max_rows": 94,

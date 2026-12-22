@@ -4687,3 +4687,18 @@ Measured at v0.5.681, `-t 180 --presets --sound`: travel .66 -> .87 (voice 2 now
 aud 92% -> 93%; no printed column falls. Corpus byte-hash: 1 of 89 moved
 (W_A_R_Preview), Lightforce's bytes unchanged. `tests/test_drum_alt_sweep.py`.
 
+## `--triangle-loop` (the global triangle's two held frames)
+
+The player folds one counter into 0 1 2 3 3 2 1 0, so the pitch holds on two
+frames of eight; Goattracker's vibrato moves it on all eight. This writes the
+triangle as a looping wavetable program entered at the counter's own state.
+Rows of two frames at a multiplier of 2, `--format gts5`. Per song, off by
+default (`goatwriter/tri_loop.py`).
+
+## `--triangle-swing` (the global triangle above its note, through the fall)
+
+The same fold, for `-S1` and `-S2`: a long note plays 0..3 units above its
+pitch in the player's phase, the bit-$02 fall carries the swing between its
+stores, and notes under the player's length gate stay still. Per song, off by
+default (`goatwriter/triangle_swing.py`). An alternative to `--triangle-loop`,
+not an addition.

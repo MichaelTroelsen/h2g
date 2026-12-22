@@ -1049,6 +1049,12 @@ EXCLUDED_FROM_ALWAYS = {
     # gremlins-first-pitch-step-early, v0.5.668). A song entry
     # `"tie_late_pitch": true`.
     "tie_late_pitch",
+    # `triangle_swing`: a global-triangle vibrato record's long notes play the
+    # player's own swing as a wavetable loop (goatwriter.triangle_swing), at
+    # its depth, above the note, on its counter; Goattracker's vibrato is
+    # symmetric about the note and restarts at it.
+    # Off by default and per song. A song entry `"triangle_swing": true`.
+    "triangle_swing",
     # `lfo_wave`: the command-table engine's LFO-table vibrato as a
     # per-frame wave program at the walk's phase (goatwriter.lfo_wave)
     # instead of Goattracker's vibrato. Off by default and per song: forced
@@ -1082,6 +1088,12 @@ EXCLUDED_FROM_ALWAYS = {
     # `tiefr` 15% -> 72%, `tie` 0.31x -> 0.92x. Not in FIDELITY_TOGGLES. A
     # song entry `"vibrato_hold": true`.
     "vibrato_hold",
+    # `triangle_loop`: the global-triangle dialect's vibrato as one looping
+    # wavetable program a depth (h2g.goatwriter.tri_loop), which holds the
+    # pitch on the two frames in eight the player's folded counter does. Off
+    # by default and per song; not in FIDELITY_TOGGLES. A song entry
+    # `"triangle_loop": true`.
+    "triangle_loop",
     # `slide_tie_row`: a tied slide event's slide starts on the event's own
     # row where the tied note is the one the voice already sounds
     # (h2g.goatwriter.slide_tie_row). Off by default and per song; not in
