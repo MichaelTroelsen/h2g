@@ -4206,7 +4206,8 @@
       "aligned_firstwave": true,
       "drum_alt_sweep": true,
       "drum_gate_off": true,
-      "rest_wave_restart": true
+      "rest_wave_restart": true,
+      "rest_bounds_reseed": true
     },
     "Warhawk.sid": {
       "max_rows": 94,

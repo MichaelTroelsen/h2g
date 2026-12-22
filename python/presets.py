@@ -456,6 +456,11 @@ EXCLUDED_FROM_ALWAYS = {
     # costs Knucklebusters tie_ratio and Zoolook tie_agreement, so it is a
     # measured per-song choice.
     "rest_wave_restart",
+    # Per song and never a default: `CMD_SETPULSEPTR` on the KEYOFF row of a
+    # sweeping record of the per-record-bounds engine, whose player's rest
+    # falls into the note tail's `LDA note / BMI` pulse reseed
+    # (`goatwriter/rest_reseed.py`, `rest_reaches_bounds_reseed`).
+    "rest_bounds_reseed",
     # Per song and never a default: a KEYOFF on the rest row before each note
     # plus a short gatetimer, for a gate lead between one row and two
     # (`goatwriter/release_row.py`); the lead is `hard_restart_frames`.

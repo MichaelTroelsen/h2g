@@ -194,6 +194,14 @@ def main(argv=None) -> int:
              "without that alternation is unchanged. Per song. Off by "
              "default")
     parser.add_argument(
+        "--rest-bounds-reseed", action="store_true",
+        help="reseed the per-record-bounds player's pulse sweep on a rest "
+             "(CMD_SETPULSEPTR on the KEYOFF row of a sweeping record): the "
+             "original's rest falls into the same note tail whose "
+             "LDA note / BMI gate reloads the record's width, AD/SR and "
+             "direction. A file without that engine is unchanged. Per song. "
+             "Off by default")
+    parser.add_argument(
         "--release-row", action="store_true",
         help="give a gate lead longer than one row: a KEYOFF on the rest row "
              "before each note plus a short gatetimer (one row and that "
@@ -1099,6 +1107,7 @@ def main(argv=None) -> int:
                           ("--master-volume", "master_volume"),
                           ("--pre-note-wave", "pre_note_wave"),
                           ("--rest-wave-restart", "rest_wave_restart"),
+                          ("--rest-bounds-reseed", "rest_bounds_reseed"),
                           ("--release-row", "release_row"),
                           ("--pre-note-hr", "pre_note_hr"),
                           ("--drum-pre-onset", "drum_pre_onset"),
@@ -1261,6 +1270,7 @@ def main(argv=None) -> int:
                       master_volume=args.master_volume,
                       pre_note_wave=args.pre_note_wave,
                       rest_wave_restart=args.rest_wave_restart,
+                      rest_bounds_reseed=args.rest_bounds_reseed,
                       release_row=args.release_row,
                       pre_note_hr=args.pre_note_hr,
                       drum_pre_onset=args.drum_pre_onset,

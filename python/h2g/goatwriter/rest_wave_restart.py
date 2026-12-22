@@ -57,12 +57,13 @@ alternation declined) keeps the plain KEYOFF.
 """
 from __future__ import annotations
 
-from typing import Dict, List, Tuple
+from typing import Dict, List, Optional, Tuple
 
 from ..detect import Detection
 from ..sidfile import SidFile
-from .constants import (CMD_SETWAVEPTR, GT_MAX_TABLELEN, WAVE_MAX_DELAY,
-                        WAVE_NOTE_KEEP, _SONG_MAX_PATTERNS)
+from .constants import (CMD_SETPULSEPTR, CMD_SETWAVEPTR, GT_MAX_TABLELEN,
+                        WAVE_MAX_DELAY, WAVE_NOTE_KEEP, WAVECMD_BASE,
+                        _SONG_MAX_PATTERNS)
 from .rest_reseed import _rest_reseed_plan
 
 # The effect byte's bit that selects the alternation (`AND #$02`).
@@ -119,7 +120,8 @@ def alternating_records(sid: SidFile, det: Detection,
 
 
 def restart_block(wave_entries: List[Tuple[int, int]], start: int,
-                  delay: int = REST_RESTART_DELAY) -> List[Tuple[int, int]]:
+                  delay: int = REST_RESTART_DELAY,
+                  pulse: int = 0) -> List[Tuple[int, int]]:
     """The rows a rest's pointer names: `delay` calls of nothing, the record's
     lead with its frequency writes taken out, and a jump to the pair.
 
@@ -135,6 +137,15 @@ def restart_block(wave_entries: List[Tuple[int, int]], start: int,
     entry is current for `value + 1` calls, so `delay - 1` here; `$00` is
     one): our rest rows land up to a call before the original's frame on a
     third of Knucklebusters' rests, which samples the restart a frame early.
+    With `pulse` (a pulse-table pointer) a wavetable `CMD_SETPULSEPTR` row
+    follows that hold: the rest also reseeds the voice's pulse sweep
+    (`rest_reseed.bounds_rest_pulses`), and the KEYOFF row's one command
+    column already names this block. The command lands where the hold ends,
+    the call the original's frame lands on, and costs a call of its own
+    (gplay.c:655-663 sets the pointer and the pulse table runs on that
+    tick), so the lead's first write follows it by one call. Measured on
+    W_A_R_Preview with the command in the hold's place, one call early:
+    `pul` 3842 -> 3570 on voice 2 against the original's 3842.
     Empty where the program has no lead to copy."""
     pos = start - 1
     left, right = wave_entries[pos]
@@ -152,6 +163,8 @@ def restart_block(wave_entries: List[Tuple[int, int]], start: int,
     block: List[Tuple[int, int]] = []
     if delay > 0:
         block.append((delay - 1, WAVE_NOTE_KEEP))
+    if pulse:
+        block.append((WAVECMD_BASE + CMD_SETPULSEPTR, pulse))
     for k in range(start - 1, target - 1):
         lft, rgt = wave_entries[k]
         # Only the fetch frame's own write loses its pitch: what follows the
@@ -166,30 +179,39 @@ def rest_wave_restarts(sid: SidFile, det: Detection,
                        tracks: List[List[int]], patterns: List[List[int]],
                        wave_entries: List[Tuple[int, int]],
                        wave_starts: List[int], instr_used: int, lead: int,
-                       log=None, delay: int = REST_RESTART_DELAY) -> tuple:
+                       log=None, delay: int = REST_RESTART_DELAY,
+                       pulses: Optional[Dict[int, int]] = None) -> tuple:
     """(patterns, tracks, written): `CMD_SETWAVEPTR` to the record's start on
     every KEYOFF row whose current instrument is an alternating record,
     under the module docstring's conditions. Changed patterns and tracks are
-    COPIES; clones are appended."""
+    COPIES; clones are appended. `pulses` ({instrument: pulse pointer},
+    `rest_reseed.bounds_rest_pulses`) makes a rest on a sweeping record's
+    block also reseed its pulse."""
     starts = alternating_records(sid, det, wave_entries, wave_starts,
                                  instr_used, lead)
     if not starts:
         return patterns, tracks, 0, wave_entries
-    plan, skipped = _rest_reseed_plan(tracks, patterns, starts, set(starts),
+    # The plan's payload is the block each write names: (wave pointer,
+    # pulse pointer or 0).
+    pulses = pulses or {}
+    tagged = {num: (start, pulses.get(num, 0))
+              for num, start in starts.items()}
+    plan, skipped = _rest_reseed_plan(tracks, patterns, tagged, set(tagged),
                                       ties=False)
     # Only a pointer some row ended up with gets a block: an alternating
     # record no KEYOFF row follows costs the table nothing.
-    used = sorted({start for want in plan.values() for _row, start in want})
+    used = sorted({k for want in plan.values() for _row, k in want})
     wave_entries = list(wave_entries)
-    blocks = {ptr: restart_block(wave_entries, ptr, delay) for ptr in used}
+    blocks = {k: restart_block(wave_entries, k[0], delay, k[1])
+              for k in used}
     fit = len(wave_entries) + sum(len(b) for b in blocks.values()
                                   ) <= GT_MAX_TABLELEN
-    remap: Dict[int, int] = {}
-    for ptr in used:
-        block = blocks[ptr]
+    remap: Dict[tuple, int] = {}
+    for k in used:
+        block = blocks[k]
         if not block or not fit:
             continue            # the plain pointer: no room, or no lead
-        remap[ptr] = (len(wave_entries) + 1) & 0xFF
+        remap[k] = (len(wave_entries) + 1) & 0xFF
         wave_entries.extend(block)
     groups: Dict[int, Dict[frozenset, list]] = {}
     for (ti, pos), want in plan.items():
@@ -201,9 +223,9 @@ def rest_wave_restarts(sid: SidFile, det: Detection,
 
     def patched(b: int, want: frozenset) -> List[int]:
         rows = list(patterns[b])
-        for row, start in want:
+        for row, k in want:
             rows[4 * row + 2], rows[4 * row + 3] = (
-                CMD_SETWAVEPTR, remap.get(start, start))
+                CMD_SETWAVEPTR, remap.get(k, k[0]))
         return rows
 
     for b in sorted(groups):

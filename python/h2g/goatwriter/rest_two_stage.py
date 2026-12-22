@@ -46,12 +46,13 @@ a different waveform, delay, the first waveform again, stop; nothing else.
 """
 from __future__ import annotations
 
-from typing import Dict, List, Tuple
+from typing import Dict, List, Optional, Tuple
 
 from ..detect import Detection, _status_bit6_bvs
 from ..sidfile import SidFile
-from .constants import (CMD_SETWAVEPTR, GT_MAX_TABLELEN, WAVE_MAX_DELAY,
-                        WAVE_NOTE_KEEP, _SONG_MAX_PATTERNS)
+from .constants import (CMD_SETPULSEPTR, CMD_SETWAVEPTR, GT_MAX_TABLELEN,
+                        WAVE_MAX_DELAY, WAVE_NOTE_KEEP, WAVECMD_BASE,
+                        _SONG_MAX_PATTERNS)
 from .rest_reseed import _rest_reseed_plan
 
 # The effect byte's bit the two-stage block tests (`AND #$04`).
@@ -172,10 +173,16 @@ def _plain_two_stage(wave_entries: List[Tuple[int, int]], start: int):
 
 
 def two_stage_block(wave_entries: List[Tuple[int, int]], start: int,
-                  delay: int = REST_TWO_STAGE_DELAY) -> List[Tuple[int, int]]:
+                    delay: int = REST_TWO_STAGE_DELAY,
+                    pulse: int = 0) -> List[Tuple[int, int]]:
     """The rows a rest's pointer names: `delay` calls holding the record's
     waveform, then the record's program with its first entry's frequency
-    kept. Empty where the record is not the plain shape."""
+    kept. Empty where the record is not the plain shape.
+
+    With `pulse` (a pulse-table pointer) a wavetable `CMD_SETPULSEPTR` row
+    follows the hold, as in `rest_wave_restart.restart_block`: the rest also
+    reseeds the voice's pulse sweep and the KEYOFF row's one command column
+    already names this block."""
     prog = _plain_two_stage(wave_entries, start)
     if prog is None:
         return []
@@ -183,6 +190,8 @@ def two_stage_block(wave_entries: List[Tuple[int, int]], start: int,
     if delay > 0:
         # A delay entry is current for `value + 1` calls (gplay.c:697-704).
         block.append((delay - 1, WAVE_NOTE_KEEP))
+    if pulse:
+        block.append((WAVECMD_BASE + CMD_SETPULSEPTR, pulse))
     block.append((prog[0][0], WAVE_NOTE_KEEP))
     block.extend(prog[1:])
     block.append((0xFF, 0))
@@ -193,35 +202,43 @@ def rest_two_stages(sid: SidFile, det: Detection,
                     tracks: List[List[int]], patterns: List[List[int]],
                     wave_entries: List[Tuple[int, int]],
                     wave_starts: List[int], instr_used: int, lead: int,
-                    log=None, delay: int = REST_TWO_STAGE_DELAY) -> tuple:
+                    log=None, delay: int = REST_TWO_STAGE_DELAY,
+                    pulses: Optional[Dict[int, int]] = None) -> tuple:
     """(patterns, tracks, written, wave_entries): `CMD_SETWAVEPTR` to a
     copy of the record's program on every KEYOFF row whose current
     instrument is a plain two-stage record, under the module docstring's
-    conditions. Changed patterns and tracks are COPIES; clones are appended."""
+    conditions. Changed patterns and tracks are COPIES; clones are appended.
+    `pulses` ({instrument: pulse pointer}, `rest_reseed.bounds_rest_pulses`)
+    makes a rest on a sweeping record's block also reseed its pulse."""
     if not rest_reaches_stage_count(sid, det):
         return patterns, tracks, 0, wave_entries
     starts = two_stage_records(sid, det, wave_entries, wave_starts,
                                instr_used, lead)
     if not starts:
         return patterns, tracks, 0, wave_entries
-    plan, skipped = _rest_reseed_plan(tracks, patterns, starts, set(starts),
+    # The plan's payload is the block each write names: (wave pointer,
+    # pulse pointer or 0).
+    pulses = pulses or {}
+    tagged = {num: (start, pulses.get(num, 0)) for num, start in starts.items()}
+    plan, skipped = _rest_reseed_plan(tracks, patterns, tagged, set(tagged),
                                       ties=False)
-    used = sorted({start for want in plan.values() for _row, start in want})
+    used = sorted({k for want in plan.values() for _row, k in want})
     wave_entries = list(wave_entries)
-    blocks = {ptr: two_stage_block(wave_entries, ptr, delay) for ptr in used}
+    blocks = {k: two_stage_block(wave_entries, k[0], delay, k[1])
+              for k in used}
     # Records sharing a program share a block: the table is the scarce thing.
     unique = {tuple(b) for b in blocks.values() if b}
     fit = len(wave_entries) + sum(len(b) for b in unique) <= GT_MAX_TABLELEN
-    remap: Dict[int, int] = {}
+    remap: Dict[tuple, int] = {}
     placed: Dict[tuple, int] = {}
-    for ptr in used:
-        block = blocks[ptr]
+    for k in used:
+        block = blocks[k]
         if not block or not fit:
             continue            # no room, or not the plain shape: leave it
         if tuple(block) not in placed:
             placed[tuple(block)] = (len(wave_entries) + 1) & 0xFF
             wave_entries.extend(block)
-        remap[ptr] = placed[tuple(block)]
+        remap[k] = placed[tuple(block)]
     if not remap:
         return patterns, tracks, 0, wave_entries
     groups: Dict[int, Dict[frozenset, list]] = {}
@@ -235,9 +252,9 @@ def rest_two_stages(sid: SidFile, det: Detection,
 
     def patched(b: int, want: frozenset) -> List[int]:
         rows = list(patterns[b])
-        for row, start in want:
+        for row, k in want:
             rows[4 * row + 2], rows[4 * row + 3] = (
-                CMD_SETWAVEPTR, remap[start])
+                CMD_SETWAVEPTR, remap[k])
         return rows
 
     for b in sorted(groups):

@@ -97,12 +97,13 @@ from __future__ import annotations
 
 from typing import Dict, List, Tuple
 
-from ..detect import Detection
+from ..detect import (Detection, PULSE_RESEED_ABS, PULSE_RESEED_ZP,
+                      _op_length, _status_bit6_bvs, search_file)
 from ..sidfile import SidFile
 from .constants import (CMD_SETPULSEPTR, CMD_TONEPORTA, GT_FIRST_NOTE,
                         GT_KEYOFF, GT_LAST_NOTE, _SONG_MAX_PATTERNS)
 from .note_passes import _lapped_tracks
-from .pulse import _pulse_tri_program
+from .pulse import _bounds_record, _pulse_tri_program
 
 
 def _rest_reseed_pattern(pattern: List[int], instr: int, running: int,
@@ -207,16 +208,71 @@ def _rest_reseed_plan(tracks: List[List[int]], patterns: List[List[int]],
     return plan, skipped
 
 
+def rest_reaches_bounds_reseed(sid: SidFile, det: Detection) -> bool:
+    """Whether a bit-6 rest falls straight into the per-record-bounds
+    engine's `LDA note / BMI skip` pulse reseed gate.
+
+    The rest is the BVS target `detect._status_bit6_bvs` finds (W_A_R_Preview
+    `$0931 DEC $0CF0,X`); it falls into the note tail whose gate is
+    `$0947 LDA $0D32 / BMI $0981` and, with bit 7 of that shared cell clear,
+    reseeds the voice's pulse accumulator from the record (`$094C-$097A`:
+    width, AD/SR, direction up). True where straight-line code from the
+    target reaches that gate, under `_find_pulse_reseed_gate`'s absolute or
+    zero-page spelling, with no jump, return or break in between."""
+    if det.pulse_bounds < 0:
+        return False
+    data = sid.data
+    gate = search_file(data, PULSE_RESEED_ABS)
+    if gate < 1:
+        gate = search_file(data, PULSE_RESEED_ZP)
+    at = _status_bit6_bvs(data)
+    if gate < 1 or at < 0 or at >= len(data):
+        return False
+    rel = data[at] - 256 if data[at] > 127 else data[at]
+    off = at + 1 + rel
+    for _ in range(200):
+        if not 0 <= off < len(data) - 3:
+            return False
+        if off == gate:
+            return True
+        if data[off] in (0x00, 0x40, 0x4C, 0x60, 0x6C):
+            return False
+        off += _op_length(data[off])
+    return False
+
+
+def bounds_rest_pulses(sid: SidFile, det: Detection, pulse_starts: List[int],
+                       instr_used: int, lead: int) -> Dict[int, int]:
+    """{GT instrument number: pulse pointer} for every record the per-record-
+    bounds engine sweeps, where a bit-6 rest reaches the reseed gate
+    (`rest_reaches_bounds_reseed`); empty otherwise. The pointer is the
+    program a rest's CMD_SETPULSEPTR names -- the original's rest tail loads
+    the record's width and direction up exactly as a note's does."""
+    if not rest_reaches_bounds_reseed(sid, det):
+        return {}
+    out: Dict[int, int] = {}
+    for i in range(max(instr_used - lead, 0)):
+        if i + lead >= len(pulse_starts) or not pulse_starts[i + lead] & 0xFF:
+            continue
+        if _bounds_record(sid, det, i) is not None:
+            out[i + lead + 1] = pulse_starts[i + lead] & 0xFF
+    return out
+
+
 def rest_pulse_reseeds(sid: SidFile, det: Detection,
                        tracks: List[List[int]], patterns: List[List[int]],
                        pulse_starts: List[int], instr_used: int, lead: int,
-                       multiplier: int, log=None, ties: bool = False) -> tuple:
+                       multiplier: int, log=None, ties: bool = False,
+                       bounds: bool = False) -> tuple:
     """(patterns, tracks, written): `CMD_SETPULSEPTR` on every KEYOFF row
     -- and, with `ties`, the first free hold row after a tie -- whose
     channel the zero-page triangle player would reseed, under the module
     docstring's conditions. Changed patterns and tracks are COPIES; clones
     are appended. A no-op unless `det.pulse_tri_per_voice`."""
-    if not det.pulse_tri_per_voice or det.pulse_tri_hi < 0:
+    if bounds:
+        if not rest_reaches_bounds_reseed(sid, det):
+            return patterns, tracks, 0
+    elif not det.pulse_tri_per_voice or det.pulse_tri_hi < 0:
         return patterns, tracks, 0
     # GT instrument number -> its pulse program's first entry. Record i is
     # instrument i + lead + 1 and its pointer is `pulse_starts[i + lead]`
@@ -227,7 +283,10 @@ def rest_pulse_reseeds(sid: SidFile, det: Detection,
         if i + lead >= len(pulse_starts) or not pulse_starts[i + lead]:
             continue
         starts[i + lead + 1] = pulse_starts[i + lead] & 0xFF
-        if _pulse_tri_program(sid, det, i, multiplier) is not None:
+        if bounds:
+            if _bounds_record(sid, det, i) is not None:
+                sweeps.add(i + lead + 1)
+        elif _pulse_tri_program(sid, det, i, multiplier) is not None:
             sweeps.add(i + lead + 1)
     if not sweeps:
         return patterns, tracks, 0

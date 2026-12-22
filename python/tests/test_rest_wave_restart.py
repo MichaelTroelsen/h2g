@@ -201,7 +201,9 @@ def test_the_named_songs_restart_on_their_rests(name, rows):
             k += 1
         assert block, "a pointer on a jump names nothing"
         own = p in {i.wave_ptr for i in song.instruments}
-        first = next(r for lft, r in block if lft > 0x0F)
+        # (a wavetable command row, $F0 and up, is not a waveform: the pulse
+        # reseed `rest_bounds_reseed` puts after the hold is one)
+        first = next(r for lft, r in block if 0x0F < lft < 0xF0)
         assert first == WAVE_NOTE_KEEP or own,             "the fetch frame's write carries no pitch of its own"
 
 

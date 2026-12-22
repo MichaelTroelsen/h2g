@@ -4,6 +4,10 @@ Versioning: the single source of truth is `__version__` in
 `python/h2g/__init__.py`. Bump the patch on every commit with
 `python python/bump_version.py "short description"`.
 
+## 0.5.736 — 2026-12-22
+
+- Round 50: rest_bounds_reseed (W_A_R_Preview aud .9567 -> .9615); zero-wave tail (Trans-Atlantic aud .9590 -> .9597)
+
 ## 0.5.735 — 2026-12-22
 
 - Round 49: voice-0 filter clear (Dragons_Lair_Part_II aud .9562 -> .9582); slide_tie_row (Thanatos aud .9614 -> .9627)

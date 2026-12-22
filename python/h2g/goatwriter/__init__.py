@@ -318,7 +318,8 @@ from .swell_phase import (SWELL_TRIANGLE_SHAPE, SWELL_PREFIXES,  # noqa: F401
                           player_offsets, _vib_call, goat_offsets,
                           plan_gate)
 from .rest_reseed import (_rest_reseed_pattern, _rest_reseed_plan,
-                          rest_pulse_reseeds)  # noqa: F401
+                          bounds_rest_pulses, rest_pulse_reseeds,
+                          rest_reaches_bounds_reseed)  # noqa: F401
 from .release_row import (instrument_release_ticks, release_calls,  # noqa: F401
                           release_row_keyoffs, release_row_plan,
                           release_ticks, _release_walk)
@@ -552,6 +553,8 @@ from .dead_blocks import (DeadBlocks, dead_records, named_records, plan_dead_blo
                           setwaveptr_operands, WAVE_SETPTR,
                           _targets)  # noqa: F401
 from .shared_blocks import (SharedBlocks, plan_shared_blocks)  # noqa: F401
+from .zero_wave_tail import (EFFECT_TWO_STAGE_MASK, _played_patterns,  # noqa: F401
+                             silent_zero_tails, song_keeps_wave_delay)
 from .phase_thin import (FAR, _allocate, _curve,  # noqa: F401
                          _dist, _plain, note_span, thin_plan)
 from .build import (_arp_phase_distinct, _block_is_steady, _build_sng,

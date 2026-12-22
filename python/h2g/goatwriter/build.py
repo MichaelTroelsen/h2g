@@ -66,6 +66,7 @@ from . import note_rise as _gw_note_rise
 from . import wave_eor as _gw_wave_eor
 from . import note_pitch_split as _gw_note_pitch_split
 from . import dead_blocks as _gw_dead_blocks
+from . import zero_wave_tail as _gw_zero_wave_tail
 from . import shared_blocks as _gw_shared_blocks
 from . import counter_fall as _gw_counter_fall
 from . import rise_stair as _gw_rise_stair
@@ -630,6 +631,7 @@ def _build_sng(sid: SidFile, det: Detection, tracks: List[List[int]],
               master_volume: bool = False,
               pre_note_wave: bool = False,
               rest_wave_restart: bool = False,
+              rest_bounds_reseed: bool = False,
               release_row: bool = False,
               _split_only: Optional[frozenset] = None) -> bytes:
     if fmt not in FORMATS:
@@ -1952,11 +1954,17 @@ def _build_sng(sid: SidFile, det: Detection, tracks: List[List[int]],
     # on the KEYOFF row. After every pass that fills a command column, so it
     # takes only the columns nobody else wanted, and before the budget and the
     # instrument records.
+    # `rest_bounds_reseed`: a rest on a sweeping record of the per-record-
+    # bounds player also reseeds its pulse (`rest_reseed`), inside the wave
+    # block where the KEYOFF row's one command column already names one.
+    rest_pulses = (_gw_rest_reseed.bounds_rest_pulses(
+        sid, det, pulse_starts, instr_used, lead)
+        if rest_bounds_reseed and pulse and pulse_plan is None else {})
     if rest_wave_restart and effects and det.wave_alternate >= 0:
         patterns, tracks, _restarted, wave_entries = (
             _gw_rest_wave_restart.rest_wave_restarts(
                 sid, det, tracks, patterns, wave_entries, wave_starts,
-                instr_used, lead, log))
+                instr_used, lead, log, pulses=rest_pulses))
         for at, track in zip(track_at, tracks):
             out[at:at + len(track)] = bytes(track)
     # A REST replays the two-stage attack, gate off (`rest_two_stage`): a
@@ -1967,7 +1975,17 @@ def _build_sng(sid: SidFile, det: Detection, tracks: List[List[int]],
         patterns, tracks, _replayed, wave_entries = (
             _gw_rest_two_stage.rest_two_stages(
                 sid, det, tracks, patterns, wave_entries, wave_starts,
-                instr_used, lead, log))
+                instr_used, lead, log, pulses=rest_pulses))
+        for at, track in zip(track_at, tracks):
+            out[at:at + len(track)] = bytes(track)
+    # Opt-in, per song (`rest_bounds_reseed`, off by default): the per-record-
+    # bounds player reseeds its pulse on a REST as on a note
+    # (`rest_reseed.rest_reaches_bounds_reseed`).
+    if rest_bounds_reseed and pulse and pulse_plan is None:
+        patterns, tracks, more = _gw_rest_reseed.rest_pulse_reseeds(
+            sid, det, tracks, patterns, pulse_starts, instr_used, lead,
+            multiplier, log, bounds=True)
+        reseeded += more
         for at, track in zip(track_at, tracks):
             out[at:at + len(track)] = bytes(track)
     # A free-running filter sweep's accumulator starts at the file's byte, not
@@ -1996,6 +2014,15 @@ def _build_sng(sid: SidFile, det: Detection, tracks: List[List[int]],
         if parked and log:
             log(f"Free-running park.....: {len(parked)} waveform-$00 "
                 f"record(s) write $E0 (wave $00) after the init call")
+    # A waveform-$00 two-stage record's second stage is the record's own
+    # `+2`, `$00` (`zero_wave_tail`): `$E0` where the song keeps a delay.
+    if effects:
+        silenced = _gw_zero_wave_tail.silent_zero_tails(
+            sid, det, instr_used, wave_entries, wave_starts, lead, tracks,
+            patterns, two_stage)
+        if silenced and log:
+            log(f"Zero-wave tail........: {len(silenced)} second-stage "
+                f"row(s) write $E0 (wave $00), not $18 (test bit)")
     # Opt-in, per song (`release_row`, off by default): the original's gate
     # lead is longer than a row, which no gatetimer reaches
     # (`hard_restart._hard_restart_ticks`). The lead is one row plus a short

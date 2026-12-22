@@ -1,7 +1,7 @@
 {
  "generated_from": {
-  "head": "949765a",
-  "focus": "round 49: least-attempted songs with an old-order floor gap over .012",
+  "head": "3c95f2a",
+  "focus": "round 50: least-attempted songs with an old-order floor gap over .008",
   "date": "2026-12-21",
   "sources": [
    "runs.jsonl",
@@ -44,8 +44,8 @@
    "offload": null,
    "why_offload": "not offloadable: diagnosis against player bytes and a corpus A/B",
    "lane": "parallel",
-   "id": "aud-gap-dragons-lair-part-ii-r2",
-   "title": "Dragons_Lair_Part_II: gap +.0143 (old-order floor gap +.0142) on the write-order replay floor; attribute it with the hybrid replay and close what can be encoded",
+   "id": "aud-gap-w-a-r-preview-r2",
+   "title": "W_A_R_Preview: gap +.0115 (old-order floor gap +.0114) on the write-order replay floor; attribute it with the hybrid replay and close what can be encoded",
    "source": "C:/t/replay-floor-write-order-rerank/ranking.md",
    "model": "sonnet",
    "why_model": "diagnosis against a trace and player bytes; Sonnet 5.5 default",
@@ -63,11 +63,11 @@
     "rw:python/h2g/vibrato_phase.py",
     "r:build/fidelity.json",
     "r:presets.json",
-    "rw:C:/t/aud-gap-dragons-lair-part-ii-r2",
+    "rw:C:/t/aud-gap-w-a-r-preview-r2",
     "r:C:/t/aud-gap-flash-gordon",
     "r:C:/t/replay-floor-write-order-rerank"
    ],
-   "verify": "Base = the HEAD the runner launches from (949765a, v0.5.734). Copy python/tools/siddump-rt/siddump.exe and build/fidelity.json into the worktree first; for A/B runs writing only under C:/t/<id>/ set H2G_ALLOW_DIRTY_ARTEFACT=1. Run the per-family/per-voice hybrid attribution against the original-order floor (tools as in C:/t/aud-gap-flash-gordon), find the largest family and voice, read the player bytes for it and fix it. Prior Dragons_Lair_Part_II work is in runs.jsonl/closed.jsonl (every record naming Dragons_Lair_Part_II, notably aud-gap-dragons-lair-part-ii, dragons-lair-part-ii-tempo-remap-decision): read their outcomes first and do not redo a refuted approach; most of this song's gap is NOT write order (old-order floor gap shown), so look for a player mechanism. End (a) C:/t/<id>/final.patch derived from player bytes, no tuned constant: corpus byte-hash naming exactly the moved files, A/B fidelity.py -t 180 --presets --sound with the target's aud rising and no printed column falling beyond its noise floor on any moved file, and a new test that fails with the change short-circuited and passes restored; or (b) C:/t/<id>/finding.md with the measured cause and why it cannot be encoded. The orchestrator writes presets.json: hand any preset key over as C:/t/<id>/presets_key.patch. Write only under the declared touches and C:/t/<id>/. Before returning, run every test file that names a moved song (grep -l over python/tests) with the shipped presets plus your key, and report the counts: preset-keyed pins are where the last three landings failed."
+   "verify": "Base = the HEAD the runner launches from (3c95f2a, v0.5.735). Copy python/tools/siddump-rt/siddump.exe and build/fidelity.json into the worktree first; for A/B runs writing only under C:/t/<id>/ set H2G_ALLOW_DIRTY_ARTEFACT=1. Run the per-family/per-voice hybrid attribution against the original-order floor (tools as in C:/t/aud-gap-flash-gordon), find the largest family and voice, read the player bytes for it and fix it. Prior W_A_R_Preview work is in runs.jsonl/closed.jsonl (every record naming W_A_R_Preview, notably w-a-r work, aud-gap-w-a-r): read their outcomes first and do not redo a refuted approach; most of this song's gap is NOT write order (old-order floor gap shown), so look for a player mechanism. End (a) C:/t/<id>/final.patch derived from player bytes, no tuned constant: corpus byte-hash naming exactly the moved files, A/B fidelity.py -t 180 --presets --sound with the target's aud rising and no printed column falling beyond its noise floor on any moved file, and a new test that fails with the change short-circuited and passes restored; or (b) C:/t/<id>/finding.md with the measured cause and why it cannot be encoded. The orchestrator writes presets.json: hand any preset key over as C:/t/<id>/presets_key.patch. Write only under the declared touches and C:/t/<id>/. Before returning, run every test file that names a moved song (grep -l over python/tests) with the shipped presets plus your key, and report the counts: preset-keyed pins are where the last three landings failed."
   },
   {
    "mcp": [],
@@ -81,8 +81,8 @@
    "offload": null,
    "why_offload": "not offloadable: diagnosis against player bytes and a corpus A/B",
    "lane": "parallel",
-   "id": "aud-gap-saboteur-ii-r2",
-   "title": "Saboteur_II: gap +.0133 (old-order floor gap +.0135) on the write-order replay floor; attribute it with the hybrid replay and close what can be encoded",
+   "id": "aud-gap-shockway-rider-r2",
+   "title": "Shockway_Rider: gap +.0106 (old-order floor gap +.0105) on the write-order replay floor; attribute it with the hybrid replay and close what can be encoded",
    "source": "C:/t/replay-floor-write-order-rerank/ranking.md",
    "model": "sonnet",
    "why_model": "diagnosis against a trace and player bytes; Sonnet 5.5 default",
@@ -100,11 +100,11 @@
     "rw:python/h2g/vibrato_phase.py",
     "r:build/fidelity.json",
     "r:presets.json",
-    "rw:C:/t/aud-gap-saboteur-ii-r2",
+    "rw:C:/t/aud-gap-shockway-rider-r2",
     "r:C:/t/aud-gap-flash-gordon",
     "r:C:/t/replay-floor-write-order-rerank"
    ],
-   "verify": "Base = the HEAD the runner launches from (949765a, v0.5.734). Copy python/tools/siddump-rt/siddump.exe and build/fidelity.json into the worktree first; for A/B runs writing only under C:/t/<id>/ set H2G_ALLOW_DIRTY_ARTEFACT=1. Run the per-family/per-voice hybrid attribution against the original-order floor (tools as in C:/t/aud-gap-flash-gordon), find the largest family and voice, read the player bytes for it and fix it. Prior Saboteur_II work is in runs.jsonl/closed.jsonl (every record naming Saboteur_II, notably aud-gap-saboteur-ii, saboteur-ii-regates-on-wait0-rows, decide-saboteur-ii-vibrato-phase): read their outcomes first and do not redo a refuted approach; most of this song's gap is NOT write order (old-order floor gap shown), so look for a player mechanism. End (a) C:/t/<id>/final.patch derived from player bytes, no tuned constant: corpus byte-hash naming exactly the moved files, A/B fidelity.py -t 180 --presets --sound with the target's aud rising and no printed column falling beyond its noise floor on any moved file, and a new test that fails with the change short-circuited and passes restored; or (b) C:/t/<id>/finding.md with the measured cause and why it cannot be encoded. The orchestrator writes presets.json: hand any preset key over as C:/t/<id>/presets_key.patch. Write only under the declared touches and C:/t/<id>/. Before returning, run every test file that names a moved song (grep -l over python/tests) with the shipped presets plus your key, and report the counts: preset-keyed pins are where the last three landings failed."
+   "verify": "Base = the HEAD the runner launches from (3c95f2a, v0.5.735). Copy python/tools/siddump-rt/siddump.exe and build/fidelity.json into the worktree first; for A/B runs writing only under C:/t/<id>/ set H2G_ALLOW_DIRTY_ARTEFACT=1. Run the per-family/per-voice hybrid attribution against the original-order floor (tools as in C:/t/aud-gap-flash-gordon), find the largest family and voice, read the player bytes for it and fix it. Prior Shockway_Rider work is in runs.jsonl/closed.jsonl (every record naming Shockway_Rider, notably shockway-rest-twin-delay-opened): read their outcomes first and do not redo a refuted approach; most of this song's gap is NOT write order (old-order floor gap shown), so look for a player mechanism. End (a) C:/t/<id>/final.patch derived from player bytes, no tuned constant: corpus byte-hash naming exactly the moved files, A/B fidelity.py -t 180 --presets --sound with the target's aud rising and no printed column falling beyond its noise floor on any moved file, and a new test that fails with the change short-circuited and passes restored; or (b) C:/t/<id>/finding.md with the measured cause and why it cannot be encoded. The orchestrator writes presets.json: hand any preset key over as C:/t/<id>/presets_key.patch. Write only under the declared touches and C:/t/<id>/. Before returning, run every test file that names a moved song (grep -l over python/tests) with the shipped presets plus your key, and report the counts: preset-keyed pins are where the last three landings failed."
   },
   {
    "mcp": [],
@@ -118,8 +118,8 @@
    "offload": null,
    "why_offload": "not offloadable: diagnosis against player bytes and a corpus A/B",
    "lane": "parallel",
-   "id": "aud-gap-master-of-magic-r2",
-   "title": "Master_of_Magic: gap +.0180 (old-order floor gap +.0125) on the write-order replay floor; attribute it with the hybrid replay and close what can be encoded",
+   "id": "aud-gap-trans-atlantic-balloon-challenge-r2",
+   "title": "Trans-Atlantic_Balloon_Challenge: gap +.0086 (old-order floor gap +.0083) on the write-order replay floor; attribute it with the hybrid replay and close what can be encoded",
    "source": "C:/t/replay-floor-write-order-rerank/ranking.md",
    "model": "sonnet",
    "why_model": "diagnosis against a trace and player bytes; Sonnet 5.5 default",
@@ -137,11 +137,11 @@
     "rw:python/h2g/vibrato_phase.py",
     "r:build/fidelity.json",
     "r:presets.json",
-    "rw:C:/t/aud-gap-master-of-magic-r2",
+    "rw:C:/t/aud-gap-trans-atlantic-balloon-challenge-r2",
     "r:C:/t/aud-gap-flash-gordon",
     "r:C:/t/replay-floor-write-order-rerank"
    ],
-   "verify": "Base = the HEAD the runner launches from (949765a, v0.5.734). Copy python/tools/siddump-rt/siddump.exe and build/fidelity.json into the worktree first; for A/B runs writing only under C:/t/<id>/ set H2G_ALLOW_DIRTY_ARTEFACT=1. Run the per-family/per-voice hybrid attribution against the original-order floor (tools as in C:/t/aud-gap-flash-gordon), find the largest family and voice, read the player bytes for it and fix it. Prior Master_of_Magic work is in runs.jsonl/closed.jsonl (every record naming Master_of_Magic, notably aud-gap-master-of-magic): read their outcomes first and do not redo a refuted approach; most of this song's gap is NOT write order (old-order floor gap shown), so look for a player mechanism. End (a) C:/t/<id>/final.patch derived from player bytes, no tuned constant: corpus byte-hash naming exactly the moved files, A/B fidelity.py -t 180 --presets --sound with the target's aud rising and no printed column falling beyond its noise floor on any moved file, and a new test that fails with the change short-circuited and passes restored; or (b) C:/t/<id>/finding.md with the measured cause and why it cannot be encoded. The orchestrator writes presets.json: hand any preset key over as C:/t/<id>/presets_key.patch. Write only under the declared touches and C:/t/<id>/. Before returning, run every test file that names a moved song (grep -l over python/tests) with the shipped presets plus your key, and report the counts: preset-keyed pins are where the last three landings failed."
+   "verify": "Base = the HEAD the runner launches from (3c95f2a, v0.5.735). Copy python/tools/siddump-rt/siddump.exe and build/fidelity.json into the worktree first; for A/B runs writing only under C:/t/<id>/ set H2G_ALLOW_DIRTY_ARTEFACT=1. Run the per-family/per-voice hybrid attribution against the original-order floor (tools as in C:/t/aud-gap-flash-gordon), find the largest family and voice, read the player bytes for it and fix it. Prior Trans-Atlantic_Balloon_Challenge work is in runs.jsonl/closed.jsonl (every record naming Trans-Atlantic_Balloon_Challenge, notably aud-gap-trans-atlantic-balloon, trans-atlantic-vibrato-phase-start-state, wave-program-window-pandora-trans-atlantic): read their outcomes first and do not redo a refuted approach; most of this song's gap is NOT write order (old-order floor gap shown), so look for a player mechanism. End (a) C:/t/<id>/final.patch derived from player bytes, no tuned constant: corpus byte-hash naming exactly the moved files, A/B fidelity.py -t 180 --presets --sound with the target's aud rising and no printed column falling beyond its noise floor on any moved file, and a new test that fails with the change short-circuited and passes restored; or (b) C:/t/<id>/finding.md with the measured cause and why it cannot be encoded. The orchestrator writes presets.json: hand any preset key over as C:/t/<id>/presets_key.patch. Write only under the declared touches and C:/t/<id>/. Before returning, run every test file that names a moved song (grep -l over python/tests) with the shipped presets plus your key, and report the counts: preset-keyed pins are where the last three landings failed."
   },
   {
    "mcp": [],
@@ -155,8 +155,8 @@
    "offload": null,
    "why_offload": "not offloadable: diagnosis against player bytes and a corpus A/B",
    "lane": "parallel",
-   "id": "aud-gap-thanatos-r2",
-   "title": "Thanatos: gap +.0143 (old-order floor gap +.0141) on the write-order replay floor; attribute it with the hybrid replay and close what can be encoded",
+   "id": "aud-gap-deep-strike-r2",
+   "title": "Deep_Strike: gap +.0104 (old-order floor gap +.0105) on the write-order replay floor; attribute it with the hybrid replay and close what can be encoded",
    "source": "C:/t/replay-floor-write-order-rerank/ranking.md",
    "model": "sonnet",
    "why_model": "diagnosis against a trace and player bytes; Sonnet 5.5 default",
@@ -174,14 +174,14 @@
     "rw:python/h2g/vibrato_phase.py",
     "r:build/fidelity.json",
     "r:presets.json",
-    "rw:C:/t/aud-gap-thanatos-r2",
+    "rw:C:/t/aud-gap-deep-strike-r2",
     "r:C:/t/aud-gap-flash-gordon",
     "r:C:/t/replay-floor-write-order-rerank"
    ],
-   "verify": "Base = the HEAD the runner launches from (949765a, v0.5.734). Copy python/tools/siddump-rt/siddump.exe and build/fidelity.json into the worktree first; for A/B runs writing only under C:/t/<id>/ set H2G_ALLOW_DIRTY_ARTEFACT=1. Run the per-family/per-voice hybrid attribution against the original-order floor (tools as in C:/t/aud-gap-flash-gordon), find the largest family and voice, read the player bytes for it and fix it. Prior Thanatos work is in runs.jsonl/closed.jsonl (every record naming Thanatos, notably aud-gap-thanatos): read their outcomes first and do not redo a refuted approach; most of this song's gap is NOT write order (old-order floor gap shown), so look for a player mechanism. End (a) C:/t/<id>/final.patch derived from player bytes, no tuned constant: corpus byte-hash naming exactly the moved files, A/B fidelity.py -t 180 --presets --sound with the target's aud rising and no printed column falling beyond its noise floor on any moved file, and a new test that fails with the change short-circuited and passes restored; or (b) C:/t/<id>/finding.md with the measured cause and why it cannot be encoded. The orchestrator writes presets.json: hand any preset key over as C:/t/<id>/presets_key.patch. Write only under the declared touches and C:/t/<id>/. Before returning, run every test file that names a moved song (grep -l over python/tests) with the shipped presets plus your key, and report the counts: preset-keyed pins are where the last three landings failed."
+   "verify": "Base = the HEAD the runner launches from (3c95f2a, v0.5.735). Copy python/tools/siddump-rt/siddump.exe and build/fidelity.json into the worktree first; for A/B runs writing only under C:/t/<id>/ set H2G_ALLOW_DIRTY_ARTEFACT=1. Run the per-family/per-voice hybrid attribution against the original-order floor (tools as in C:/t/aud-gap-flash-gordon), find the largest family and voice, read the player bytes for it and fix it. Prior Deep_Strike work is in runs.jsonl/closed.jsonl (every record naming Deep_Strike, notably aud-gap-deep-strike): read their outcomes first and do not redo a refuted approach; most of this song's gap is NOT write order (old-order floor gap shown), so look for a player mechanism. End (a) C:/t/<id>/final.patch derived from player bytes, no tuned constant: corpus byte-hash naming exactly the moved files, A/B fidelity.py -t 180 --presets --sound with the target's aud rising and no printed column falling beyond its noise floor on any moved file, and a new test that fails with the change short-circuited and passes restored; or (b) C:/t/<id>/finding.md with the measured cause and why it cannot be encoded. The orchestrator writes presets.json: hand any preset key over as C:/t/<id>/presets_key.patch. Write only under the declared touches and C:/t/<id>/. Before returning, run every test file that names a moved song (grep -l over python/tests) with the shipped presets plus your key, and report the counts: preset-keyed pins are where the last three landings failed."
   }
  ],
  "closed_archive": "closed.jsonl",
- "closed_count": 2190,
+ "closed_count": 2194,
  "closed": []
 }
