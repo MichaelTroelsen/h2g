@@ -1,5 +1,5 @@
 {
-  "generator": "h2g 0.5.741 presets.py",
+  "generator": "h2g 0.5.742 presets.py",
   "corpus": "..\\..\\c64server\\SIDM2\\SID\\Hubbard_Rob",
   "always": {
     "format": "gts5",
@@ -1229,8 +1229,8 @@
       "prev_class_firstwave": true,
       "pulse_phase": true,
       "pulse_tie_hold": true,
-      "vibrato_phase": true,
-      "vibrato_exact_speed": true
+      "vibrato_exact_speed": true,
+      "vibrato_phase": true
     },
     "Formula_1_Simulator.sid": {
       "max_rows": 128,
