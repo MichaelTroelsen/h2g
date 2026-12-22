@@ -100,8 +100,31 @@ note's phase (`cycle_rotation`, no `vibtime`, so no free calls to find). A
 record whose program has a row after frame 1 (Zoolook's byte `$1A` record, which re-gates
 at call 15) has the loop's steps unrolled in the class up to that frame, its
 rows there naming no note (`early_rows`); a note whose next fetch is a tie
-(`EARLY_SKIP_TIED`) keeps the record's own vibrato. Needs a gap of `m - 1 >= 2` calls between steps: -S3 and
-up.
+(`EARLY_SKIP_TIED`) keeps the record's own vibrato. A frame of `m = 2` calls is the step and a null step (`_loop_wait`);
+`m = 1` has no call to spare.
+
+**Delta: `-S2`, every subtune, `$6x/$7x` fetches** (`ALL_SUBTUNES_VERIFIED`,
+`continue_stalls`, `record_reserve`). Delta is the duration-gated update at two
+calls a frame (`EARLY_MIN_MULTIPLIER`), on 13 subtunes whose classes
+`(record, rotation, move)` are the same everywhere, so one pass names them all.
+Its note fetch tests `status & $60 == $60` before the rest test
+(`detect.STATUS_CONTINUE_SHAPE`): a `$6x/$7x` status byte is a fetch frame, on
+which the update steps no counter, that writes no note, and the converted
+pattern holds it as a hold row like any other. `det.continue_stalls` says which
+rows of each track are such events (`convert_patterns`' `event_rows`, read
+before the prune renumbers them); the model leaves the counter where it is
+on those frames, which is the difference between 1761 and 3595 of subtune 12's
+steps agreeing with the original's. The 62 instrument records are spent on
+classes first, and 16 of them filled the table so that the three clones
+`prev_class_firstwave` makes afterwards were never built: voice 1's note
+starts then wrote the wrong waveform (`wave` 100% -> 98%). `convert` counts
+what that pass would make and leaves that many free (`det.record_reserve`).
+Measured, `-t 180 --presets --sound`, `vibrato_phase` on Delta alone
+(historical, v0.5.736, C:/t/aud-gap-delta-13-r2): the start subtune `aud`
+.9558 -> .9563, subtune 12 (page Delta_13) .9585 -> .9604, `bend` .72 -> .97,
+`travel` .76 -> .98; `depth` overshoots 0.85 -> 1.06, since the class's step
+is the gap above the note and the player's the gap below (`ABSOLUTE_DEPTH`
+needs one pitch, and Delta's lead plays many).
 
 **A frame-1 row that writes keeps its call** (`early_rows`). The record's own
 row on frame 1 (call `m`: Hubbard's second waveform) and the class's swing move
@@ -433,7 +456,8 @@ from .goatwriter.constants import (CMD_SETTEMPO, CMD_SETWAVEPTR,
                                    VIBRATO_CMP_BIAS, WAVECMD_PORTADOWN,
                                    WAVECMD_PORTAUP)
 from .instrument_drop import _RECORD_LEN, _layout
-from .patterns import (GT_COMMAND_FLOOR, GT_ORDER_RESTART, MAX_PATTERNS,
+from .patterns import (GT_COMMAND_FLOOR, GT_END_PATTERN, GT_ORDER_RESTART,
+                       GT_REPEAT, GT_TRANSPOSE_DOWN, MAX_PATTERNS,
                        pattern_references)
 from .sidfile import HLEN, SidFile, _OPLEN, find_freq_table
 from .tracks import _voice_addr
@@ -463,6 +487,9 @@ FIRST_ACTIVE = 4
 # A duration-gated update (Zoolook, `_duration_gate`) writes from frame 1: the
 # fetch frame (0) runs none of the update, the next one steps and shows.
 EARLY_FIRST_ACTIVE = 1
+# The fewest calls a frame an early class is laid out for: two (`-S2`) is the
+# step and a null step (`_loop_wait`), where a delay row needs three.
+EARLY_MIN_MULTIPLIER = 2
 # The duration-gated files the counter model has been read against a trace of
 # the original on, by PSID title. 23 corpus files carry the dialect
 # (`_duration_gate`) and the pass reads the clock and counter of three of them
@@ -503,9 +530,18 @@ EARLY_FIRST_ACTIVE = 1
 # orderlists into `fetch_frames`, and the counter is then the original's on
 # 5800 of 5800 values over 180 s and 6580 of 6580 over 400 s (v0.5.690 + this
 # change, historical; C:/t/knucklebusters-mid-song-skip-patch).
+# Delta (m=2, a blob of 13 subtunes) is read on all of them against a full 6502
+# run of the original's player (init at each subtune, 9000 `play` calls, the
+# counter cells read every call): 11745 of 11745 steps of 429 vibrating notes in
+# the 11 subtunes that have one, 3363 of 3363 on the start subtune 11 and 3595
+# of 3595 on subtune 12 (v0.5.736, historical; C:/t/aud-gap-delta-13-r2,
+# verify_model.py). Without the `$6x/$7x` fetches modelled (`continue_stalls`)
+# subtune 12 read 1761 of 3595: the first of them, frame 1142, is the one
+# `gate-m8-delta-13-releases-gate-mid-note` found.
 EARLY_VERIFIED = frozenset({"Zoolook", "Chain Reaction", "Deep Strike",
                             "Thanatos", "Dragon's Lair Part II",
-                            "Knucklebusters", "Delta Mix-E-Load (loader)"})
+                            "Knucklebusters", "Delta Mix-E-Load (loader)",
+                            "Delta"})
 # The files whose PSID init runs the player's entry itself (`JSR $C012` in
 # Delta_Mix-E-Load_loader's `$CCEE`), so one ordinary update has stepped the
 # row clock and the vibrato counters before the first play call, which is
@@ -1037,6 +1073,62 @@ def fd_clock_patches(sid: SidFile, det: Detection, tracks: List[List[int]],
     return {"groups": len(tracks) // 3, "patches": patches}
 
 
+def continue_stalls(tracks: List[List[int]], patterns: List[List[int]],
+                    event_rows: Dict[int, frozenset]
+                    ) -> Dict[int, Tuple[int, frozenset]]:
+    """`{track: (rows of one lap, rows a fetch starts on that writes no note)}`
+    for the finished orderlists, walked as `_note_phases` walks the blob's: the
+    rows of every play of every entry in turn.
+
+    A player's update steps no counter on a frame the note fetch runs, and an
+    event the fetch reads is a fetch whatever it writes (`STATUS_CONTINUE_
+    SHAPE`: a `$6x/$7x` status byte reloads the row counter and moves on, with
+    no note, no rest and no operand), but the converted pattern holds it as a
+    hold row like the rows between events. `event_rows[p]` is the rows of
+    pattern `p` an event starts on (`convert_patterns`); a track with a pattern
+    it does not know is left out."""
+    out: Dict[int, Tuple[int, frozenset]] = {}
+    for t, order in enumerate(tracks):
+        lane = 0
+        stalls = set()
+        repeat, operand, known = 1, False, True
+        for b in order:
+            if operand:
+                operand = False
+                continue
+            if b == GT_ORDER_RESTART:
+                operand = True
+                continue
+            if GT_TRANSPOSE_DOWN <= b < GT_ORDER_RESTART:
+                continue
+            if GT_REPEAT <= b < GT_TRANSPOSE_DOWN:
+                repeat = b - GT_REPEAT + 1
+                continue
+            if b >= len(patterns):
+                repeat = 1
+                continue
+            if b not in event_rows:
+                known = False
+                break
+            pat = patterns[b]
+            rows = []
+            for r in range(len(pat) // 4):
+                if pat[4 * r] == GT_END_PATTERN:
+                    break
+                rows.append(pat[4 * r])
+            for _play in range(repeat):
+                for r, n in enumerate(rows):
+                    if (r in event_rows[b] and not
+                            (GT_FIRST_NOTE <= n <= GT_LAST_NOTE
+                             or n == GT_KEYOFF)):
+                        stalls.add(lane)
+                    lane += 1
+            repeat = 1
+        if known:
+            out[t] = (lane, frozenset(stalls))
+    return out
+
+
 # --- the original's triangle, note by note ----------------------------------
 
 def gt_directions(cmp_value: int, count: int) -> List[int]:
@@ -1299,9 +1391,46 @@ def precall_state(sid: SidFile, det: Detection,
     return out
 
 
+# The files whose counter model has been read against a run of the original's
+# player on EVERY subtune the blob holds, by PSID title: `note_phases` reads
+# them all, not only the one the header starts. A class is `(record, rotation,
+# move)` and names nothing of a subtune, so the notes of a second subtune take
+# the clones the first's already made. Delta (`-S2`): 13 subtunes, the 11
+# that carry a vibrating note agree on 11745 of 11745 steps over 9000 frames
+# (the other two have none), the start subtune among them (v0.5.736,
+# historical; C:/t/aud-gap-delta-13-r2).
+ALL_SUBTUNES_VERIFIED = frozenset({"Delta"})
+# The files that leave `prev_class_firstwave` the records it would make, by
+# PSID title (`phase_classic_vibrato`, `det.record_reserve`). The classes and
+# the clones that pass makes after them share the 62 records; where the classes
+# come first they take the table and the clones are never built. Delta: 16
+# classes, no clones, `wave` 100% -> 98% on voice 1's note starts; 13 classes
+# and the 3 clones, `wave` 100%. Not for the others: Zoolook and Chain_Reaction
+# want 23 clones against 23 free records, which would leave the classes none
+# (historical, v0.5.736; C:/t/aud-gap-delta-13-r2).
+RESERVE_VERIFIED = frozenset({"Delta"})
+
+
 def note_phases(blob: bytes, sid: SidFile, det: Detection,
                 slides: bool = False, trace: Optional[dict] = None,
                 ties: bool = False) -> list:
+    """`_note_phases` of the subtune the header starts, then, for a file in
+    `ALL_SUBTUNES_VERIFIED`, of every other subtune the blob holds; `trace` is
+    the first one's."""
+    read = read_subtune(blob, sid)
+    out = _note_phases(blob, sid, det, read, slides, trace, ties)
+    if read is not None and sid.name in ALL_SUBTUNES_VERIFIED:
+        for other in range(min(blob[HEADER_LEN], sid.subtunes)):
+            if other != read[1]:
+                out += _note_phases(blob, sid, det, (other, other), slides,
+                                    None, ties)
+    return out
+
+
+def _note_phases(blob: bytes, sid: SidFile, det: Detection,
+                 read: Optional[Tuple[int, int]],
+                 slides: bool = False, trace: Optional[dict] = None,
+                 ties: bool = False) -> list:
     """Every vibrating note of the first lap, with the original's triangle:
     `{place, record, byte, bound, shift, life, frame, offsets}` where `place`
     is `(track, orderlist index, play, row)` and `offsets[j]` (j = 1 .. life
@@ -1328,7 +1457,6 @@ def note_phases(blob: bytes, sid: SidFile, det: Detection,
     re-entered with no move (`_rest_entries`)."""
     cells_at = _counter_cells(sid, det)
     speeds = _gw_tempo.find_song_speeds(sid, det)
-    read = read_subtune(blob, sid)
     init_sub, sub = read if read is not None else (0, None)
     clock = _clock_cells(sid, init_sub)
     swing_from = first_active(sid, det)
@@ -1414,6 +1542,23 @@ def note_phases(blob: bytes, sid: SidFile, det: Detection,
                 rowstart[idx] = a["first"]
             rowbyte = rowbyte[:len(ann)]
         frames = row_frames(clock, len(lane), patched)
+        stalled = frozenset()
+        if getattr(det, "status_continue", False):
+            # Delta's `$6x/$7x` status byte is a fetch that writes no note
+            # (`detect.STATUS_CONTINUE_SHAPE`), a row of the converted pattern
+            # like any hold row: only the original's events say which.
+            known = (getattr(det, "continue_stalls", None) or {}).get(
+                3 * sub + v)
+            if known is None:
+                return []
+            rows, stalled = known
+            if stalled and len(lane) % rows == 0 and rows:
+                # The build lays a lap out again (the pulse engine's second
+                # pass): the same rows, so the same starts.
+                stalled = frozenset(r + k * rows for r in stalled
+                                    for k in range(len(lane) // rows))
+            elif stalled:
+                return []
         state = start[v]
         after: Dict[int, tuple] = {}
         f_first = frames[0]
@@ -1440,7 +1585,7 @@ def note_phases(blob: bytes, sid: SidFile, det: Detection,
                     # `d + 1` frames of the `$1684,X` countdown, the record's
                     # own is not read (`_digi_rows`).
                     fb = ovr[0] if ovr[1] >= 0x80 or f - ev_f0 > ovr[1] + 1 else 0
-                if (fetch and f == f0) or not fb:
+                if (((fetch or idx in stalled) and f == f0) or not fb):
                     after[f] = state
                     continue
                 bound = (fb & VIBRATO_BOUND_MASK) >> VIBRATO_BOUND_SHIFT
@@ -1690,11 +1835,22 @@ def chain_rows(kept: Dict[int, tuple], n: int, a_move: int, calls: int,
                     _last_wave(kept, t_row))
 
 
+def _loop_wait(rows: List[tuple], gap: int) -> None:
+    """The shared loop's `gap` calls of nothing: `_wait`'s delay rows, and for
+    a one-call gap (a frame of two calls, `-S2`) a null step (`_SYM_NULL`, a
+    `$F4` of speed 0 that moves nothing), since the loop is shared by records
+    and holds no waveform of its own to write again with no note."""
+    if gap == 1:
+        rows.append((_SYM_NULL, 0))
+    else:
+        _wait(rows, [None], gap)
+
+
 def early_frame_rows(calls: int) -> int:
     """Rows one frame of the explicit loop takes: the step and the delay that
     holds the other `calls - 1` calls."""
     gap: List[tuple] = []
-    _wait(gap, [None], calls - 1)
+    _loop_wait(gap, calls - 1)
     return 1 + len(gap)
 
 
@@ -1705,7 +1861,7 @@ def early_loop(bound: int, calls: int, first_row: int) -> List[tuple]:
     rows: List[tuple] = []
     for i in range(2 * bound):
         rows.append(((_SYM_UP if i < bound else _SYM_DOWN), 1))
-        _wait(rows, [None], calls - 1)
+        _loop_wait(rows, calls - 1)
     rows.append((GT_WAVE_JUMP, first_row))
     return rows
 
@@ -2248,6 +2404,11 @@ def tie_chains(notes: list, classes: dict, made: dict, taken: dict,
                       if key in chain_at}
 
 
+def record_count(blob: bytes) -> int:
+    """The instrument records `blob` holds."""
+    return blob[_layout(blob)[0]]
+
+
 def phase_classic_vibrato(blob: bytes, sid: SidFile, det: Detection,
                           multiplier: int,
                           log: Optional[Callable[[str], None]] = None
@@ -2256,7 +2417,15 @@ def phase_classic_vibrato(blob: bytes, sid: SidFile, det: Detection,
     the original's triangle phase (module docstring): the notes of the first
     lap, or of every lap inside `WEIGHT_WINDOW` where the lap is shorter
     (`unroll_laps`). Unchanged where the player's clock, counter or age gate
-    is not read, a pattern commands a vibrato of its own, or nothing fits."""
+    is not read, a pattern commands a vibrato of its own, or nothing fits.
+
+    `det.record_reserve` instrument records are left for the passes that
+    clone a record after this one (`convert` counts what `prev_class_firstwave`
+    wants, and sets it): the
+    classes are spent on the 62 records first, and a class that takes the last
+    of them starves the later clones of the room they need (Delta: 16 phase
+    classes filled the table and the 3 previous-class clones that follow the
+    record's own firstwave were never made, `wave` 100% -> 98%)."""
     longer = unroll_laps(blob, sid, det) if UNROLL_LAPS else None
     if longer is None:
         return _phase_first_lap(blob, sid, det, multiplier, log)
@@ -2268,6 +2437,7 @@ def _phase_first_lap(blob: bytes, sid: SidFile, det: Detection,
                      multiplier: int,
                      log: Optional[Callable[[str], None]] = None) -> bytes:
     m = multiplier
+    limit = _MAX_RECORDS - getattr(det, "record_reserve", 0)
     if (m < (1 if ALLOW_S1 else 2) or det.vibrato_offset is None
             or det.triangle_vibrato is not None
             or det.table_vibrato is not None or det.vibrato_dwell
@@ -2291,7 +2461,7 @@ def _phase_first_lap(blob: bytes, sid: SidFile, det: Detection,
     # (`early_rows`), not a chain a second row starts. Its rows need a gap of
     # `m - 1` calls between two steps, and one call is no delay row.
     early = first == EARLY_FIRST_ACTIVE
-    if early and m < 3:
+    if early and m < EARLY_MIN_MULTIPLIER:
         return blob
     wtbl, ptbl, ftbl, stbl = _read_tables(blob, tables_at, patt_at)
     count = blob[instr_at]
@@ -2605,7 +2775,7 @@ def _phase_first_lap(blob: bytes, sid: SidFile, det: Detection,
                     return prog["at"] + j
         return None
 
-    while (pending and count + len(bases) < _MAX_RECORDS
+    while (pending and count + len(bases) < limit
            and (not early or EARLY_MAX_CLONES is None
                 or len(bases) < EARLY_MAX_CLONES)):
         if own_clock:
@@ -3036,7 +3206,7 @@ def _phase_first_lap(blob: bytes, sid: SidFile, det: Detection,
             slot_of = [free[j] if j < len(free) else len(pats) + j - len(free)
                        for j in range(len(new_patterns))]
             n_after = len(pats) + max(0, len(new_patterns) - len(free))
-        if count + len(keys) > _MAX_RECORDS or n_after > MAX_PATTERNS:
+        if count + len(keys) > limit or n_after > MAX_PATTERNS:
             if cutoff_i + 1 < len(cutoffs):
                 continue
             if log:

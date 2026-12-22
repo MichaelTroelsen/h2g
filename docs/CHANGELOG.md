@@ -4,6 +4,10 @@ Versioning: the single source of truth is `__version__` in
 `python/h2g/__init__.py`. Bump the patch on every commit with
 `python python/bump_version.py "short description"`.
 
+## 0.5.737 — 2026-12-22
+
+- Round 51: vibrato_phase reads Delta (Delta_13 aud .9585 -> .9604); Formula_1_Simulator keeps the hard restart (aud .9271 -> .9392)
+
 ## 0.5.736 — 2026-12-22
 
 - Round 50: rest_bounds_reseed (W_A_R_Preview aud .9567 -> .9615); zero-wave tail (Trans-Atlantic aud .9590 -> .9597)

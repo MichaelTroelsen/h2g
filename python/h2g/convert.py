@@ -64,7 +64,9 @@ from .pitch_lead import lead_ties
 from .unison_vibrato import chorus_doubled_notes
 from .vibrato_hold import hold_classic_vibrato, keyed_records
 from .goatwriter.slide_tie_row import slide_tie_rows as _slide_tie_rows
-from .vibrato_phase import fd_clock_patches, phase_classic_vibrato
+from .vibrato_phase import (RESERVE_VERIFIED, continue_stalls,
+                            fd_clock_patches, phase_classic_vibrato,
+                            record_count as _phase_record_count)
 from .prev_class_firstwave import prev_class_firstwave as _prev_class_firstwave
 from .rest_late_keyoff import rest_late_keyoff as _rest_late_keyoff
 from .goatwriter.release_row import (
@@ -1438,7 +1440,10 @@ def convert(sid_path: str, log: Logger = print,
         first=(det.pattern_used + 1 + len(variants) + len(wave_copies)
                + len(rest_copies)),
         limit=floor)
-    want_event_rows = bool(pulse_phase and pulse and det.pulse_tri_hi >= 0)
+    # ...and the vibrato phase's, for a player whose fetch writes no note
+    # (`vibrato_phase.continue_stalls`).
+    want_event_rows = bool(pulse_phase and pulse and det.pulse_tri_hi >= 0
+                           or vibrato_phase and det.status_continue)
     # `--rest-program-stop`: a bit-6 rest bypasses the wave-program
     # interpreter in the players that carry the branch, so it stops the
     # program (`detect.wave_program_rest_bypass`). Inert without the program
@@ -2208,6 +2213,12 @@ def convert(sid_path: str, log: Logger = print,
     # copies, pulse phase) can leave its source unplayed. Last before the
     # writer, after the last pass that rewrites an orderlist; it REBINDS
     # rather than edits (see `drop_unplayed_patterns`).
+    if vibrato_phase and det.status_continue and want_event_rows:
+        # Read off the orderlists and patterns as they stand, before the prune
+        # renumbers the table `event_rows` is keyed to.
+        det.continue_stalls = continue_stalls(
+            tracks, new_patterns,
+            inherit_event_rows(new_patterns, track_index.event_rows, None))
     if prune:
         tracks, new_patterns, dropped = drop_unplayed_patterns(
             tracks, new_patterns)
@@ -2425,6 +2436,17 @@ def convert(sid_path: str, log: Logger = print,
             # On the finished rows and records, before the held program
             # (which turns every record's vibrato into rows this reads as
             # events) and before the startup record.
+            # The records `prev_class_firstwave` will clone after it are
+            # counted on the rows as they stand and left free.
+            det.record_reserve = 0
+            if prev_class_firstwave and sid.name in RESERVE_VERIFIED:
+                det.record_reserve = max(0, _phase_record_count(
+                    _prev_class_firstwave(
+                        sng, group_tempos, multiplier, None,
+                        raw_gate_legato=(_wave_program_has_jump(sid, det)
+                                         and _wave_program_set_stores(
+                                             sid, det))))
+                    - _phase_record_count(sng))
             sng = phase_classic_vibrato(sng, sid, det, multiplier, log)
         if vibrato_hold or keyed_records(sid):
             # On the finished rows and records, after every pass that writes

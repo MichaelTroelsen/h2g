@@ -951,6 +951,7 @@
       ],
       "prev_class_firstwave": true,
       "regrid": true,
+      "vibrato_phase": true,
       "vibrato_round_up": true
     },
     "Delta_Mix-E-Load_loader.sid": {
@@ -1302,6 +1303,7 @@
         61,
         62
       ],
+      "keep_hard_restart": true,
       "pre_note_wave": true,
       "prev_class_firstwave": true
     },

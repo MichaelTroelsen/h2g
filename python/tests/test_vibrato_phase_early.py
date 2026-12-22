@@ -113,12 +113,18 @@ def test_first_active_names_the_dialect():
     assert vp._duration_gate(sid, det)
     assert vp.first_active(sid, det) == vp.EARLY_FIRST_ACTIVE
     # Thanatos is read since its first fetch (call 3) was: 4714 of 4714
-    # (`test_vibrato_phase_thanatos.py`). A carrier of the dialect nobody has
-    # traced stays shut: Delta, the same shape at -S2
+    # (`test_vibrato_phase_thanatos.py`), and Delta since its counter was
+    # read against a 6502 run of every subtune: 11745 of 11745
+    # (`test_vibrato_phase_delta.py`).
     sid, det = _detected(CORPUS / "Thanatos.sid")
     assert vp._duration_gate(sid, det)
     assert vp.first_active(sid, det) == vp.EARLY_FIRST_ACTIVE
     sid, det = _detected(CORPUS / "Delta.sid")
+    assert vp._duration_gate(sid, det)
+    assert vp.first_active(sid, det) == vp.EARLY_FIRST_ACTIVE
+    # A carrier of the dialect nobody has traced stays shut: Formula_1_
+    # Simulator, the same shape at -S2
+    sid, det = _detected(CORPUS / "Formula_1_Simulator.sid")
     assert vp._duration_gate(sid, det)
     assert vp.first_active(sid, det) is None
 
