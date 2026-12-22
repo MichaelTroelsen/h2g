@@ -1,5 +1,5 @@
 {
-  "generator": "h2g 0.5.740 presets.py",
+  "generator": "h2g 0.5.741 presets.py",
   "corpus": "..\\..\\c64server\\SIDM2\\SID\\Hubbard_Rob",
   "always": {
     "format": "gts5",
@@ -1886,7 +1886,7 @@
       "pack": true,
       "prune": true,
       "dedup": true,
-      "bytes": 34315,
+      "bytes": 35487,
       "subtunes": 1,
       "rows": 36388,
       "multiplier": 10,
