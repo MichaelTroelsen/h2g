@@ -1,5 +1,5 @@
 {
-  "generator": "h2g 0.5.735 presets.py",
+  "generator": "h2g 0.5.736 presets.py",
   "corpus": "..\\..\\c64server\\SIDM2\\SID\\Hubbard_Rob",
   "always": {
     "format": "gts5",
@@ -4206,8 +4206,8 @@
       "aligned_firstwave": true,
       "drum_alt_sweep": true,
       "drum_gate_off": true,
-      "rest_wave_restart": true,
-      "rest_bounds_reseed": true
+      "rest_bounds_reseed": true,
+      "rest_wave_restart": true
     },
     "Warhawk.sid": {
       "max_rows": 94,
