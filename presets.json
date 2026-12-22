@@ -1,5 +1,5 @@
 {
-  "generator": "h2g 0.5.734 presets.py",
+  "generator": "h2g 0.5.735 presets.py",
   "corpus": "..\\..\\c64server\\SIDM2\\SID\\Hubbard_Rob",
   "always": {
     "format": "gts5",
@@ -1113,15 +1113,15 @@
     },
     "Dragons_Lair_Part_II.sid": {
       "max_rows": 94,
-      "max_hard_restart": true,
       "pack": true,
       "prune": true,
       "dedup": true,
-      "bytes": 23685,
+      "bytes": 23691,
       "subtunes": 10,
       "rows": 28732,
       "multiplier": 3,
       "two_stage": true,
+      "max_hard_restart": true,
       "drum_gate_off": true,
       "gate_off_firstwave_instruments": [
         1,
@@ -3973,9 +3973,9 @@
       "max_hard_restart": true,
       "hard_restart_frames": 4,
       "pulse_tie_hold": true,
+      "slide_tie_row": true,
       "vibrato_hold": true,
-      "vibrato_phase": true,
-      "slide_tie_row": true
+      "vibrato_phase": true
     },
     "Thing_on_a_Spring.sid": {
       "max_rows": 94,
