@@ -375,7 +375,7 @@ from .sfx_tick_voice import (FALLBACK_NOTE, _ORDER_RESTART, _REPEAT_LO, _rows,
                              tick_entries, tick_rows)  # noqa: F401
 from .lo_phase import (PulseLoSim, lo_params, lo_phase_block,  # noqa: F401
                        lo_sims, _STATE, _wrap, _lo_leg_rows, enabled,
-                       set_enabled)
+                       set_enabled, spelled)
 from .lo_phase import set_enabled as set_lo_phase  # noqa: F401
 from .lo_fold_phase import (PulseLoFoldSim, is_lo_fold_record,  # noqa: F401
                             lo_fold_params, lo_fold_sims,

@@ -26,6 +26,19 @@ carry is a function of the play-call counter and the voice's note length, the
 walk hands it to `advance` (`pending_carry`, from `carry_for`), and the step
 is `rate + 1` on those calls (tests/test_pulse_lo_carry.py).
 
+A rate above `GT_MAX_PULSE_SPEED` at one play call a tick (Hunter_Patrol's
+records 14 and 15, rates $99 and $91; Zoids 7, Human_Race 9 and 22, Gremlins
+22) is more than a modulation row's signed byte moves in a call, so the leg
+is SPELLED: one set-width row per call, each the width the player has on
+that tick (`pulse._ramp_rows` spells a triangle step the same way). A tick
+that does not wrap lands `rate` higher, so a segment of such a record is one
+or two ticks and the low byte visits every value: the exact block is a row or
+three for each of up to 256 phases and never fits. The grid rescue
+(`pulse.build_pulse_phase_table`) therefore takes the finest power-of-two
+grid at which every such record fits together, and a segment's wrap lands on
+the segment of the grid cell it falls in (`lo_phase_block`'s `snap`), where
+a record whose rate is one a row carries lands it on the exact low byte.
+
 The table side is a closed graph of `(set, leg, jump)` SEGMENTS over the low
 byte: from a low byte `lo` the width climbs by `rate` a tick for the ticks that
 do not wrap, and the tick that does lands on `nxt = (lo + k * rate) & $FF`.
@@ -118,6 +131,13 @@ class PulseLoSim:
         return c
 
 
+def spelled(rate: int, multiplier: int) -> bool:
+    """Whether a record's step is more than one modulation row carries in a
+    call, so its legs are spelled as set-width rows (module docstring). Only
+    where one tick is one call: a row per call is a row per tick."""
+    return multiplier == 1 and rate > GT_MAX_PULSE_SPEED
+
+
 def lo_params(sid: SidFile, det: Detection, i: int,
               multiplier: int) -> Optional[Tuple[int, int]]:
     """(width, rate) of record `i` for the phase table, or None where the
@@ -139,7 +159,8 @@ def lo_params(sid: SidFile, det: Detection, i: int,
     if d[rec + det.pulse_lo_skip_field] != 0 and not det.pulse_lo_carry:
         return None
     rate = d[rec + 6]
-    if -(-rate // max(1, multiplier)) > GT_MAX_PULSE_SPEED:
+    if (-(-rate // max(1, multiplier)) > GT_MAX_PULSE_SPEED
+            and not spelled(rate, multiplier)):
         return None
     return (((d[rec + 1] & 0x0F) << 8) | d[rec], rate)
 
@@ -165,7 +186,8 @@ def _wrap(lo: int, rate: int) -> Tuple[int, int]:
     return k, (lo + k * rate) & 0xFF
 
 
-def _lo_leg_rows(lo: int, rate: int, multiplier: int, ticks: int) -> List[tuple]:
+def _lo_leg_rows(lo: int, rate: int, multiplier: int, ticks: int,
+                 hi: int = 0) -> List[tuple]:
     """The modulation rows after a segment's set row: the set row is the first
     call of tick 0, the rows here the other `multiplier * ticks - 1` calls, so
     the next segment's set row falls on the first call of tick `ticks`.
@@ -175,7 +197,11 @@ def _lo_leg_rows(lo: int, rate: int, multiplier: int, ticks: int) -> List[tuple]
     player's `lo + j * rate`, and the calls between interpolate it. The
     carry out of the byte is the player's to drop, so no call is taken past
     $FF: a call that would be holds the byte's top instead."""
-    from .pulse import _split_ticks              # pulse imports this module
+    from .pulse import _setrow, _split_ticks     # pulse imports this module
+    if spelled(rate, multiplier):
+        # one call a tick, and no tick before the last wraps: each is the
+        # width the player shows on it, `lo + c * rate`
+        return [_setrow(hi | (lo + c * rate)) for c in range(1, ticks)]
     calls = multiplier * ticks - 1
     speeds: List[int] = []
     prev = lo
@@ -217,7 +243,19 @@ def lo_phase_block(base: int, num: int, want_set: set, width: int,
     hi = width & 0xF00
 
     def snap(lo: int) -> int:
-        return lo // grid * grid
+        cell = lo // grid * grid
+        # a spelled record's cell is shown by its CENTRE: its wraps land all
+        # over the byte, and from a cell's floor the map `floor(lo + k * rate
+        # - 256)` falls into the cell at 0 and stays (rate 153, grid 64: 0 ->
+        # 50 -> 0), where from the centres it walks every cell
+        return cell + grid // 2 if spelled(rate, multiplier) else cell
+
+    def land(lo: int) -> int:
+        """The low byte the segment of `lo` jumps to: the wrap's, in the grid
+        cell it falls in for a spelled record (whose wraps reach almost
+        every byte and would each be a segment of their own)."""
+        nxt = _wrap(lo, rate)[1]
+        return snap(nxt) if spelled(rate, multiplier) else nxt
 
     wants = sorted({snap(w & 0xFF) for (w, _d) in want_set}
                    | {snap(width & 0xFF)})
@@ -228,11 +266,11 @@ def lo_phase_block(base: int, num: int, want_set: set, width: int,
         while lo not in seen:
             seen.add(lo)
             order.append(lo)
-            lo = _wrap(lo, rate)[1]
+            lo = land(lo)
 
     for lo in wants:
         reach(lo)
-    legs = {lo: _lo_leg_rows(lo, rate, multiplier, _wrap(lo, rate)[0])
+    legs = {lo: _lo_leg_rows(lo, rate, multiplier, _wrap(lo, rate)[0], hi)
             for lo in order}
     at: Dict[int, int] = {}
     row = base + 1
@@ -243,7 +281,7 @@ def lo_phase_block(base: int, num: int, want_set: set, width: int,
     for lo in order:
         block.append(_setrow(hi | lo))
         block += legs[lo]
-        block.append((0xFF, at[_wrap(lo, rate)[1]]))
+        block.append((0xFF, at[land(lo)]))
     index = {(num, (w & 0xF00) | (w & 0xFF), +1): at[snap(w & 0xFF)]
              for (w, _d) in want_set}
     index[(num, width, +1)] = at[snap(width & 0xFF)]

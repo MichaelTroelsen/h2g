@@ -4,6 +4,10 @@ Versioning: the single source of truth is `__version__` in
 `python/h2g/__init__.py`. Bump the patch on every commit with
 `python python/bump_version.py "short description"`.
 
+## 0.5.738 — 2026-12-22
+
+- Round 52: spelled pulse lo-phase legs (Hunter_Patrol aud .9514 -> .9527); vibrato_phase runs through an own-pitch tie (Nemesis_the_Warlock aud .9653 -> .9661)
+
 ## 0.5.737 — 2026-12-22
 
 - Round 51: vibrato_phase reads Delta (Delta_13 aud .9585 -> .9604); Formula_1_Simulator keeps the hard restart (aud .9271 -> .9392)

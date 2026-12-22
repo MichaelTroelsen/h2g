@@ -3189,11 +3189,13 @@ def build_pulse_phase_table(sid: SidFile, det: Detection, instr_used: int,
     entries, starts, index = list(entries), list(starts), dict(index)
     cap = _gw_constants.GT_MAX_TABLELEN
 
-    def block_for(num: int, grid: int) -> tuple:
+    def block_for(num: int, grid: int, ahead: int = 0) -> tuple:
+        """`num`'s block as it would sit after `ahead` rows beyond the
+        table so far (blocks laid together name each other's rows)."""
         want, (width, rate) = lo[num]
         return _lo_phase.lo_phase_block(
-            len(entries), num, set(want) | {(width, +1)}, width, rate,
-            multiplier, grid)
+            len(entries) + ahead, num, set(want) | {(width, +1)}, width,
+            rate, multiplier, grid)
 
     def place(num: int, block: list, idx: dict, grid: int) -> None:
         want, (width, _rate) = lo[num]
@@ -3222,6 +3224,13 @@ def build_pulse_phase_table(sid: SidFile, det: Detection, instr_used: int,
             pending.append((num, len(block)))
         else:
             place(num, block, idx, 1)
+    # A SPELLED record (`lo_phase.spelled`: a step one modulation row cannot
+    # carry) has no "one rate step" to start from -- the step is most of the
+    # byte -- so the records that are take, TOGETHER and after the others,
+    # the finest power-of-two grid at which all of them fit in what is left.
+    spelled_pending = [(n, r) for n, r in pending
+                       if _lo_phase.spelled(lo[n][1][1], multiplier)]
+    pending = [(n, r) for n, r in pending if (n, r) not in spelled_pending]
     for num, exact_rows in pending:
         grid = max(2, lo[num][1][1])
         while True:
@@ -3237,6 +3246,26 @@ def build_pulse_phase_table(sid: SidFile, det: Detection, instr_used: int,
                         "the record keeps its ordinary sweep")
                 break
             grid *= 2
+    grid = 2
+    while spelled_pending:
+        blocks, ahead = [], 0
+        for n, _r in spelled_pending:
+            b, i = block_for(n, grid, ahead)
+            blocks.append((n, b, i))
+            ahead += len(b)
+        if len(entries) + sum(len(b) for _n, b, _i in blocks) <= cap:
+            for n, b, i in blocks:
+                place(n, b, i, grid)
+            break
+        if grid >= 0x100:
+            for num, exact_rows in spelled_pending:
+                if log:
+                    log(f"Pulse phase.............: instrument {num}: the "
+                        f"accumulate engine's phases need {exact_rows} "
+                        f"table row(s) and {cap - len(entries)} are left; "
+                        "the record keeps its ordinary sweep")
+            break
+        grid *= 2
     if not rest and not index:
         return None          # nothing placed: the caller reverts, as before
     return entries, starts, index

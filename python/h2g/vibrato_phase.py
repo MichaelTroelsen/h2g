@@ -673,6 +673,32 @@ _AGE_GATE = bytes([0xC9, FIRST_ACTIVE, 0x90])     # CMP #4 / BCC
 # (a three-row slide, then a re-base on the note) runs through frames 0-4
 # (module docstring, "Gate 3 and the slide record").
 GATE3_VERIFIED = frozenset({"Nemesis the Warlock"})
+# A note that runs to its pattern's end and is followed by an INSTANT TIE TO ITS
+# OWN PITCH (`CMD_TONEPORTA`, data 0, the same note and transposition) that no
+# chain of its own carries (`CARRY_VERIFIED` off, or the tie's class not made)
+# keeps its phase: the tie sets the pitch the note already has, and the cycle's
+# `$F1`/`$F2` rows, being wavetable commands, jump to `PULSEEXEC` (gplay.c:714-
+# 715) past the tick-N effects (:730) that would carry the tie out, so the tie
+# is starved, not stopped; the next NOTE row that is no tie restarts the
+# wavetable pointer (gplay.c:367) and ends the program by itself. The tied
+# segment keeps the cycle but not the original's counter (a fetch frame and the
+# age gate after it step none of it, which the cycle does not stall for), where
+# the note used to be left on the record's own vibrato, a plateau at every row
+# boundary that is the original's shape on no frame.
+# Nemesis_the_Warlock `$14A9` opens its 129-frame notes this way. A pattern
+# with no note in it runs the program on to the next (`_quiet_ahead`). Measured,
+# `-t 180 --presets --sound` (historical, C:/t/aud-gap-nemesis-the-warlock-r2,
+# v0.5.737): 7 more notes phased (923 -> 930 of 1273), `aud` .96532 -> .96605,
+# `bend` .958 -> .976, `travel` .988 -> 1.006, `slides` 11361 -> 11604, the
+# `vib` reversal ratio .9846 -> .9842 the one figure down. Keyed to the file
+# the model was read against (`OWN_TIE_THROUGH_VERIFIED`): opened to the five
+# other files it moves under their shipped presets, Auf_Wiedersehen_Monty
+# `travel` .992 -> .908 and `vib` .992 -> .894, IK_plus `travel` .992 -> 1.110
+# and `aud` .9366 -> .9363, Nineteen `aud` .9428 -> .9423, Bangkok_Knights `aud`
+# .9474 -> .9480 at `loud` .9722 -> .9717, Pygmies_Revenge flat. False restores
+# `lost["next row"]` for the note (tests/test_vibrato_phase_own_tie.py).
+OWN_TIE_THROUGH = True
+OWN_TIE_THROUGH_VERIFIED = GATE3_VERIFIED
 _AGE_GATE3 = bytes([0xC9, 3, 0x90])                # CMP #3 / BCC
 _MAX_RECORDS = 62                                  # GT_TEMPO_INSTRUMENT - 1
 # Notes shorter than this (in frames, fetch to next fetch) show no swing the
@@ -2095,6 +2121,37 @@ def _quiet_to_note(rows: Optional[list]) -> Optional[bool]:
     return None
 
 
+def _quiet_ahead(tail: Optional[list], entries: list, start: int
+                 ) -> Optional[bool]:
+    """`_quiet_to_note` of `tail`, and where it holds no note at all of the
+    entries from `start` on, one after the other: the first of them that holds
+    a note or a pitch command answers (a program that runs on to a pattern
+    with no note in it runs on to the next)."""
+    verdict = _quiet_to_note(tail)
+    while verdict is None and start < len(entries):
+        verdict = _quiet_to_note(entries[start][4])
+        start += 1
+    return verdict
+
+
+def _tie_runs_through(entries: list, e: int, trans: int, pitch: int, pats,
+                      instant_tie) -> bool:
+    """Whether the entry after `e` opens, before any other note or pitch
+    command, on an instant tie to `pitch` at the transposition `trans` that
+    reaches a NOTE with no pitch command on the way (`OWN_TIE_THROUGH`): the
+    cycle of the note before it may run through."""
+    _i, p, repeat, tr, rows = entries[e + 1]
+    if repeat != 1 or tr != trans:
+        return False
+    h = next((q for q, row in enumerate(rows)
+              if row[2] in _PITCH_COMMANDS
+              or GT_FIRST_NOTE <= row[0] <= GT_LAST_NOTE), None)
+    if h is None or rows[h][0] != pitch or not instant_tie(
+            rows[h], pats[p][0] + h * 4):
+        return False
+    return _quiet_ahead(rows[h + 1:], entries, e + 2) is True
+
+
 def depth_unit(sid: SidFile, pitches, shift: int) -> Optional[int]:
     """The player's swing step, `(freq(n) - freq(n - 1)) >> shift`, for the
     single Goattracker note `n` all of `pitches` name, read out of the
@@ -3017,12 +3074,15 @@ def _phase_first_lap(blob: bytes, sid: SidFile, det: Detection,
                                 # follows is the pattern again (a repeat) and
                                 # the next entry; both must reach a note
                                 # with no pitch command on the way.
-                                follow = [entries[e + 1][4]
-                                          if e + 1 < len(entries) else None]
+                                walk = (OWN_TIE_THROUGH and m == 1
+                                        and sid.name in OWN_TIE_THROUGH_VERIFIED)
+                                follow = [None if e + 1 >= len(entries) else (
+                                    _quiet_ahead(entries[e + 1][4], entries,
+                                                 e + 2) if walk
+                                    else _quiet_to_note(entries[e + 1][4]))]
                                 if repeat > 1:
-                                    follow.append(rows)
-                                if any(_quiet_to_note(f) is not True
-                                       for f in follow):
+                                    follow.append(_quiet_to_note(rows))
+                                if any(v is not True for v in follow):
                                     # What follows may open on an instant tie
                                     # to this note's own pitch that is itself
                                     # a segment: the cycle runs on to its
@@ -3046,10 +3106,19 @@ def _phase_first_lap(blob: bytes, sid: SidFile, det: Detection,
                                                 and h in want.get((ti, i2, 0),
                                                                   {})):
                                             head = (ti, i2, h)
-                                    if head is None:
+                                    through = (
+                                        head is None and OWN_TIE_THROUGH
+                                        and sid.name in OWN_TIE_THROUGH_VERIFIED
+                                        and repeat == 1
+                                        and e + 1 < len(entries)
+                                        and _tie_runs_through(
+                                            entries, e, _trans,
+                                            rows[r][0], pats, instant_tie))
+                                    if head is None and not through:
                                         lost["next row"] += 1
                                         continue
-                                    relies.append(((ti, i, r), head))
+                                    if head is not None:
+                                        relies.append(((ti, i, r), head))
                             elif (carry and note_at in mapping
                                     and instant_tie(rows[note_at],
                                                     p_at + note_at * 4)
