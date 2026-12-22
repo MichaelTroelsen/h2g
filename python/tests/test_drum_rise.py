@@ -47,14 +47,14 @@ def _entries(rise_calls, budget=118):
 def _walk(left, right):
     """{call: right byte} for each note entry the program reaches, calls
     counted from the note's first. A delay entry (1..15) holds for value + 1
-    calls; the waveform and note entries take one; $FF with right 0 stops."""
+    calls and its right side is read on the last; the waveform and note
+    entries take one; $FF with right 0 stops."""
     out, call = {}, 0
     for l, r in zip(left, right):
         if l == 0xFF:
             break
         if 0 < l <= 15:
-            call += l + 1
-            continue
+            call += l
         if r != 0x80:
             out[call] = r
         call += 1
@@ -62,9 +62,23 @@ def _walk(left, right):
 
 
 def test_the_steps_follow_the_players_cadence():
-    """One step in four working frames, 4 * (O + 1) / O = 4.4 frames at O 10,
-    from the mode of Kentilla's 48 notes (frames 2 7 11 15 20 24 29 33 37)."""
-    assert STEPS == [f * 10 for f in (2, 7, 11, 15, 20, 24, 29, 33, 37)]
+    """Working frames 2, 6, 10, ... of 11 calls each (O 10 at -S10)."""
+    assert STEPS == [11 * w for w in range(2, 36, 4)]
+
+
+def test_one_program_reads_as_the_five_patterns_of_the_original():
+    """The frame each step is first seen on, for an attack on call 0, 2, 4, 6
+    or 8 of its frame, is one of the five step-frame patterns traced on the
+    original's 48 notes (-t 180, 10/10/10/9/9 notes; the counts are
+    historical). The mode per step reproduced none of them whole but one."""
+    original = {(2, 6, 11, 15, 19, 24, 28, 33, 37),
+                (2, 6, 11, 15, 20, 24, 28, 33, 37),
+                (2, 7, 11, 15, 20, 24, 29, 33, 37),
+                (2, 7, 11, 16, 20, 24, 29, 33, 38),
+                (3, 7, 11, 16, 20, 25, 29, 33, 38)}
+    seen = {tuple((phase + at) // 10 for at in STEPS)
+            for phase in range(0, 10, 2)}
+    assert seen == original
 
 
 def test_no_note_length_no_steps():
@@ -78,14 +92,30 @@ def test_a_note_too_short_for_the_first_step_has_none():
 
 def test_every_step_lands_on_its_call_with_its_semitone():
     left, right = _entries(STEPS)
-    notes = {c: r for c, r in _walk(left, right).items() if r}
-    # The first step's frame is 2, but the noise tick and the gate-off entry
-    # hold the first 28 calls (10 + 17 + 1), so it goes on the next call, still
-    # inside frame 2 (calls 20-29); the rest are exact.
-    (first, one), *rest = notes.items()
-    assert one == 1 and 20 <= first < 30
-    assert dict(rest) == {c: k for k, c in enumerate(STEPS, start=1)
-                          if k > 1}
+    pitch, seen = 0, {}
+    for call, r in _walk(left, right).items():
+        if r != pitch:
+            pitch = seen[call] = r
+    assert seen == {c: k for k, c in enumerate(STEPS, start=1)}
+
+
+def test_the_first_step_is_inside_the_noise_tick():
+    """The player's rise block runs on the noise frames too; the tick keeps its
+    20 calls and the step waits for nothing."""
+    left, right = _entries(STEPS)
+    base_l, _ = _entries(None)
+    off = left.index(0x14)
+    assert wavetable._calls_of(left[:off]) == wavetable._calls_of(
+        base_l[:base_l.index(0x14)]) > STEPS[0]
+    assert 1 in right[:off] and right[off] == 1
+
+
+def test_the_seam_restores_the_step_after_the_tick(monkeypatch):
+    monkeypatch.setattr(wavetable, "_DRUM_RISE_WORKING_FRAMES", False)
+    steps = _drum_rise_step_calls(10, 10, 12 * 33)
+    assert steps == [f * 10 for f in (2, 7, 11, 15, 20, 24, 29, 33, 37)]
+    first = min(c for c, r in _walk(*_entries(steps)).items() if r)
+    assert first > steps[0]
 
 
 def test_the_program_stops_after_the_last_step_and_fits_its_budget():
@@ -96,7 +126,7 @@ def test_the_program_stops_after_the_last_step_and_fits_its_budget():
 
 def test_a_small_budget_drops_the_late_steps_not_the_early_ones():
     left, right = _entries(STEPS, budget=20)
-    got = [r for r in _walk(left, right).values() if r]
+    got = sorted({r for r in _walk(left, right).values() if r})
     assert got == list(range(1, len(got) + 1)) and 0 < len(got) < len(STEPS)
     assert left.index(0xFF) <= 20
 
@@ -140,7 +170,10 @@ def test_kentilla_record_4_climbs_nine_semitones():
     left, right = _program(songview.parse_sng(_converted("Kentilla")),
                            0x34, 0x0B)
     steps = {c: r for c, r in _walk(left, right).items() if r}
-    assert list(steps.values()) == list(range(1, 10)), (left, right)
+    # the gate-off entry after the noise writes the first step's note again
+    assert sorted(set(steps.values())) == list(range(1, 10)), (left, right)
+    assert [min(c for c, r in steps.items() if r == k)
+            for k in range(1, 10)] == [22 + 44 * k for k in range(9)]
 
 
 @needs_corpus

@@ -252,10 +252,15 @@ def test_the_movers_stay_inside_max_patterns(name):
 @pytest.mark.parametrize("name", ["Kentilla", "Commando"])
 def test_no_stair_where_no_arpeggio_program_rises(name):
     """Kentilla's only rise+arp record that plays, $04, has a zero nibble;
-    $11 is never played. Commando has no rise block at all."""
+    $11 is never played. Commando has no rise block at all. (Kentilla's
+    stair line is the TAIL's alone -- ties on the rests of its held `$05`
+    notes, no zero-speed row: tests/test_rise_tail.py.)"""
     sng, lines, _ = _song(name)
     assert not _zero_speed_rows(parse_sng(sng))
-    assert not any(l.startswith("Rise stair") for l in lines)
+    assert all("tail:" in l and "speed $0000" not in l
+               for l in lines if l.startswith("Rise stair"))
+    if name == "Commando":
+        assert not any(l.startswith("Rise stair") for l in lines)
 
 
 # --- against the original ----------------------------------------------------

@@ -601,6 +601,15 @@ def main(argv=None) -> int:
              "entry's vibrato_round_up); off leaves every conversion "
              "byte-identical.")
     parser.add_argument(
+        "--vibrato-exact-speed", action="store_true",
+        help="play a classic vibrato's depth as absolute speeds, one per "
+             "pitch, commanded on each note's hold rows, where the "
+             "instrument's own note-relative speed can only halve and so "
+             "misses a call rate that is not a power of two. Needs "
+             "--vibrato-command. Per song (a --presets entry's "
+             "vibrato_exact_speed); off leaves every conversion "
+             "byte-identical.")
+    parser.add_argument(
         "--lfo-wave", action="store_true",
         help="emit the command-table engine's LFO-table vibrato as a "
              "per-frame wave program (portamento steps by the table's own "
@@ -1185,6 +1194,7 @@ def main(argv=None) -> int:
                           ("--vibrato-onset", "vibrato_onset"),
                           ("--vibrato-early-delay", "vibrato_early_delay"),
                           ("--vibrato-round-up", "vibrato_round_up"),
+                          ("--vibrato-exact-speed", "vibrato_exact_speed"),
                           ("--lfo-wave", "lfo_wave"),
                           ("--tie-pulse-restart", "tie_pulse_restart"),
                           ("--tie-late-pitch", "tie_late_pitch"),
@@ -1362,6 +1372,7 @@ def main(argv=None) -> int:
                       vibrato_onset=args.vibrato_onset,
                       vibrato_early_delay=args.vibrato_early_delay,
                       vibrato_round_up=args.vibrato_round_up,
+                      vibrato_exact_speed=args.vibrato_exact_speed,
                       lfo_wave=args.lfo_wave,
                       tie_pulse_restart=args.tie_pulse_restart,
                       tie_late_pitch=args.tie_late_pitch,

@@ -35,7 +35,7 @@ from h2g.goatwriter.wavetable import (_drum_entries,            # noqa: E402
                                       _drum_rise_step_calls)
 
 # Kentilla $05 at -S10: min note 21, outer gate reload 10, a 4-row note of
-# 33-call rows, so three rise steps fit (frames 2 7 11).
+# 33-call rows, so three rise steps fit (working frames 2 6 10).
 STEPS = _drum_rise_step_calls(10, 10, 4 * 33)
 
 
@@ -48,31 +48,31 @@ def _entries(rise_calls, budget=82):
 
 def _walk(left, right):
     """[(call, kind, right)] for each entry the program reaches, calls counted
-    from the note's first; kind is 'note' (right 1..), 'sweep' or 'wave'."""
+    from the note's first; kind is 'note' (right 1.., where it first sounds)
+    or 'sweep'. A delay's right side is read on its last call."""
     out, call = [], 0
     for l, r in zip(left, right):
         if l == 0xFF:
             break
         if 0 < l <= 15:
-            call += l + 1
-            continue
+            call += l
         if l == WAVECMD_PORTADOWN:
             out.append((call, "sweep", r))
-        elif 0 < r < 0x80:
+        elif 0 < r < 0x80 and ("note", r) not in [x[1:] for x in out]:
             out.append((call, "note", r))
         call += 1
     return out
 
 
 def test_the_steps_are_the_cadence_of_the_arpeggio_records():
-    assert STEPS == [20, 70, 110]
+    assert STEPS == [22, 66, 110]
 
 
-def test_first_step_goes_in_before_the_sweep_and_inside_frame_two():
+def test_first_step_goes_in_before_the_sweep_and_on_its_call():
     left, right = _entries(STEPS)
     walk = _walk(left, right)
     first = walk[0]
-    assert first[1:] == ("note", 1) and 20 <= first[0] < 30
+    assert first == (STEPS[0], "note", 1)
     assert all(kind == "sweep" for _, kind, _ in walk[1:-2])
 
 

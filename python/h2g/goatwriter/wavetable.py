@@ -1838,12 +1838,13 @@ def _drum_entries(wave: int, fmt: str, speed_table: List[tuple],
         prefix = left[:-1] if left[-1] == 0xFF else list(left)
         while len(prefix) > 1 and prefix[-1] == 0xFF:
             prefix.pop()
-        pre_r = right[:len(prefix)]
         gate_off = prefix[-1]
-        cur = sum((e + 1) if 0 < e <= WAVE_MAX_DELAY else 1 for e in prefix)
+        prefix, pre_r, inside = _rise_inside(prefix, right[:len(prefix)],
+                                             rise_calls, budget)
+        cur = _calls_of(prefix)
         add_l: List[int] = []
         add_r: List[int] = []
-        for k, at in enumerate(rise_calls, start=1):
+        for k, at in enumerate(rise_calls[inside:], start=inside + 1):
             gap = max(0, at - cur)
             pend_l: List[int] = []
             pend_r: List[int] = []
@@ -1874,12 +1875,21 @@ def _drum_entries(wave: int, fmt: str, speed_table: List[tuple],
 # working frames, so one semitone every `4 * (O + 1) / O` frames under an outer
 # gate of reload `O` (4.4 at Kentilla's 10). The first step's frame is measured
 # on Kentilla $04 (-t 180, subtune 0, 48 voice-1 notes): the global counter's
-# phase at the attack gives five step-frame patterns, 10/10/10/9/9 notes each,
-# which a static program cannot follow, so each step takes its own mode over the
-# notes: frames 2 7 11 15 20 24 29 33 37 after the attack, which
-# `int(2.7 + 4.4 k)` reproduces exactly.
-DRUM_RISE_FIRST_FRAME = 2.7
+# phase at the attack gives five step-frame patterns, 10/10/10/9/9 notes each.
+# RETRACTED: this said a static program cannot follow them, and took each step's
+# mode over the notes (`int(2.7 + 4.4 k)`: 2 7 11 15 20 24 29 33 37). The five
+# are ONE program on the player's own clock: the notes start whole multiples of
+# 4 working frames apart (24 rows of 3), so the counter always stands two
+# working frames short of its step at the attack, and a working frame is
+# `(O + 1) / O` frames. Steps at working frames 2, 6, 10, ... are 22 + 44 k
+# calls at -S10, and an attack on call 0, 2, 4, 6 or 8 of its frame then reads
+# the five patterns exactly (tests/test_drum_rise.py).
+DRUM_RISE_FIRST_FRAME = 2
 DRUM_RISE_STEP_FRAMES = 4
+
+# Seam for tests/test_drum_rise.py: False restores the mode-per-step frames and
+# the first step that waits for the noise tick to end.
+_DRUM_RISE_WORKING_FRAMES = True
 
 # Seam for tests/test_drum_rise.py: False restores the shape that drops the rise.
 _DRUM_RISE = True
@@ -1892,6 +1902,46 @@ _DRUM_SWEEP_RISE = True
 def _calls_of(entries: List[int]) -> int:
     """Play calls a run of wavetable entries takes (a delay is value + 1)."""
     return sum((e + 1) if 0 < e <= WAVE_MAX_DELAY else 1 for e in entries)
+
+
+def _rise_inside(prefix: List[int], pre_r: List[int], due: List[int],
+                 budget: int) -> tuple:
+    """(prefix, right, steps placed): the rise steps due before the drum's
+    noise tick has ended, written inside it.
+
+    The player's rise block runs on the noise frames too: Kentilla's first
+    step shows on the noise's second frame (`684C/80` then `6E84/80`). A delay
+    entry's right side is read on its last call, so the delay covering the step
+    is cut there and carries the note; the entries after it that re-write the
+    pitch write the raised one.
+    """
+    left, right = list(prefix), list(pre_r)
+    placed = 0
+    if not _DRUM_RISE_WORKING_FRAMES:
+        return left, right, placed
+    for at in due:
+        start = 0
+        for i, e in enumerate(left):
+            last = start + _calls_of([e]) - 1
+            if at <= last:
+                break
+            start = last + 1
+        else:
+            break
+        if at < last:
+            if len(left) + 2 > budget:
+                break
+            left[i:i + 1] = [at - start, last - at - 1]
+            right[i:i + 1] = [0x80, right[i]]
+            for j in (i, i + 1):
+                if not left[j]:
+                    # one call is no delay: repeat the waveform instead
+                    left[j] = next(w for w in reversed(left[:i])
+                                   if w > WAVE_MAX_DELAY)
+        placed += 1
+        right[i] = placed
+        right[i + 1:] = [r if r == 0x80 else placed for r in right[i + 1:]]
+    return left, right, placed
 
 
 def _sweep_with_rise(prefix: List[int], pre_r: List[int],
@@ -1911,18 +1961,18 @@ def _sweep_with_rise(prefix: List[int], pre_r: List[int],
     (`... 041B`). Without it the sweep ran on to the floor and the voice
     sat at `$0028` for the rest of the note.
 
-    The first step goes in before the sweep (it is already due when the
-    gate-off hold starts), taking its one call out of the hold; the sweep
+    The first step goes inside the noise tick, on its own call
+    (`_rise_inside`; where the tick has no room, or ends first, before the
+    sweep, taking its one call out of the hold); the sweep
     then runs until the second step, and the later steps follow as
     `_drum_entries` lays the climb of the arpeggio's record.
     """
     gate_off = prefix[-1]
-    left, right = list(prefix), list(pre_r)
+    due = list(rise_calls)
+    left, right, k = _rise_inside(prefix, pre_r, due, budget)
     hl, hr = list(hold_l), list(hold_r)
     cur = _calls_of(left)
-    due = list(rise_calls)
-    k = 0
-    if due and due[0] <= cur + _calls_of(hl):
+    if not k and due and due[0] <= cur + _calls_of(hl):
         left.append(gate_off)
         right.append(1)
         k = 1
@@ -1972,19 +2022,21 @@ def _drum_rise_step_calls(multiplier: int, gate_skip: Optional[int],
                           note_calls: Optional[int]) -> Optional[List[int]]:
     """Call offsets (from the note's first call) of each rise step.
 
-    Step `k` (0-based) lands on frame `int(first + step * k)` and goes on
-    that frame's first call. Stops once a step would fall at or past the end of
-    the note's typical length `note_calls`; None where that length is unknown.
+    Step `k` (0-based) lands `first + step * k` WORKING frames after the
+    attack, each `multiplier * (O + 1) / O` calls under an outer gate of reload
+    `O`. Stops once a step would fall at or past the end of the note's typical
+    length `note_calls`; None where that length is unknown.
     """
     if not note_calls:
         return None
     m = max(1, multiplier)
-    step = DRUM_RISE_STEP_FRAMES * (
-        (gate_skip + 1) / gate_skip if gate_skip else 1.0)
+    working = (gate_skip + 1) / gate_skip if gate_skip else 1.0
+    step = DRUM_RISE_STEP_FRAMES * working
     out: List[int] = []
     k = 0
     while True:
-        at = m * int(DRUM_RISE_FIRST_FRAME + step * k)
+        at = (round(m * (DRUM_RISE_FIRST_FRAME * working + step * k))
+              if _DRUM_RISE_WORKING_FRAMES else m * int(2.7 + step * k))
         if at >= note_calls:
             break
         out.append(at)

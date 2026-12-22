@@ -1036,6 +1036,11 @@ EXCLUDED_FROM_ALWAYS = {
     # .9511 -> .9480 (inside the 0.0095 floor). Not in FIDELITY_TOGGLES. A
     # song entry `"vibrato_round_up": true`.
     "vibrato_round_up",
+    # `vibrato_exact_speed`: a classic vibrato's step as an absolute speed per
+    # pitch on the hold rows (goatwriter.vibrato_speed). Off by default and per
+    # song: it moves every classic-vibrato file. A song entry
+    # `"vibrato_exact_speed": true`.
+    "vibrato_exact_speed",
     # `tie_pulse_restart`: a tie whose landing replays only the per-voice
     # pulse sweep is respelled as a legato clone. Off by default and per
     # song: it moved pitch the wrong way on International_Karate and

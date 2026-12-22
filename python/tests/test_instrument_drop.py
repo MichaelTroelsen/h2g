@@ -210,8 +210,10 @@ def test_clones_after_the_records_are_renumbered_not_dropped(name,
         # a skydive program in.
         import h2g.goatwriter.dead_blocks as DB
         monkeypatch.setattr(DB, "plan_dead_blocks", lambda *a, **k: None)
-    off = _convert(name)
-    on = _convert(name, drop_unnamed_instruments=True)
+    # `triangle_swing` (Zoids' preset) packs the table only when it is
+    # full, so the drop's two sides would not be one layout either.
+    off = _convert(name, triangle_swing=False)
+    on = _convert(name, drop_unnamed_instruments=True, triangle_swing=False)
     a = parse_sng(off)
     assert len(a.instruments) > len(parse_sng(on).instruments)
     _assert_same_music(off, on)

@@ -182,8 +182,10 @@ def test_short_circuited_the_glide_and_no_ties_come_back(monkeypatch):
 def test_kentilla_drum_shaped_rise_record_is_not_touched(monkeypatch):
     """Kentilla `$05` (effect $03) sits on the drum's program, which never
     glided: the stair there moved its past-table pins and cost melody 100%
-    -> 98%, pitch 100% -> 96%. It is only given ties where the glide was
-    taken out, and here none was."""
+    -> 98%, pitch 100% -> 96%. It is only given the rise-only ties where the
+    glide was taken out, and here none was. (Its held notes' rests get the
+    TAIL's ties, after the program stops, under a seam of their own:
+    tests/test_rise_tail.py -- so this seam still moves nothing.)"""
     on, _, _ = _song("Kentilla")
     monkeypatch.setattr(RS, "RISE_ONLY_STAIR", False)
     off, _, _ = _song("Kentilla")

@@ -198,7 +198,8 @@
         61,
         62
       ],
-      "prev_class_firstwave": true
+      "prev_class_firstwave": true,
+      "triangle_swing": true
     },
     "After_8.sid": {
       "max_rows": 94,
@@ -1402,7 +1403,8 @@
       "keep_hard_restart": true,
       "prev_class_firstwave": true,
       "pulse_lo_phase": true,
-      "pulse_phase": true
+      "pulse_phase": true,
+      "triangle_swing": true
     },
     "Gerry_the_Germ.sid": {
       "max_rows": 128,
@@ -1687,7 +1689,8 @@
       "pre_note_wave": true,
       "prev_class_firstwave": true,
       "pulse_lo_phase": true,
-      "pulse_phase": true
+      "pulse_phase": true,
+      "triangle_swing": true
     },
     "I_Ball.sid": {
       "max_rows": 128,
@@ -1889,7 +1892,8 @@
       "multiplier": 10,
       "max_hard_restart": true,
       "hard_restart_frames": 3,
-      "pre_note_wave": true
+      "pre_note_wave": true,
+      "vibrato_exact_speed": true
     },
     "Kings_of_the_Beach_ingame.sid": {
       "max_rows": 128,
@@ -4260,7 +4264,8 @@
       "multiplier": 1,
       "drum_gate_off": true,
       "pulse_lo_phase": true,
-      "pulse_phase": true
+      "pulse_phase": true,
+      "triangle_swing": true
     },
     "Zoolook.sid": {
       "max_rows": 128,

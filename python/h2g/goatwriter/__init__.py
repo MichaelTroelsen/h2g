@@ -430,6 +430,7 @@ from .wave_program import (PAIR_ENDS_FRAME, SLIDE_CUT_SHARE,
                            _wave_tail_wrapped_note_byte)  # noqa: F401
 from .wavetable import (DRUM_SWEEP_UNCAP_S1, DRUM_RISE_FIRST_FRAME, DRUM_RISE_STEP_FRAMES, _DRUM_RISE, _TICK_UNCAP_NIBBLE,
                         _DRUM_SWEEP_RISE, _calls_of, _sweep_with_rise,
+                        _DRUM_RISE_WORKING_FRAMES, _rise_inside,
                         _alt_drum_sweep, _drum_duration_steps, _drum_entries,
                         _drum_max_steps, _drum_rise_step_calls,
                         _drum_speed_index, _drum_sweep_hold, _drum_tick_noise,
@@ -526,7 +527,9 @@ from .counter_fall_laps import (alternation_note_rows, ALTERNATION_FINAL_HOLD,
                                 ALTERNATION_LATER_LAPS, fall_size,
                                 hold_program, hold_rows, STILL_ROWS,
                                 still_loop, tie_first)  # noqa: F401
-from .rise_stair import (_carry_top, _played_rows, DELAYED_FALL,
+from .rise_stair import (_written_out, RISE_TAIL, RISE_TAIL_PAST_TABLE,
+                         RiseLookup, rise_lookup, rise_tail_note,
+                         _carry_top, _played_rows, DELAYED_FALL,
                          DELAYED_FALL_KIND, delayed_fall_delays,
                          delayed_stair_steps, DelayedFall, find_delayed_fall,
                          RISE_BLOCK_INCREMENTS,
@@ -592,6 +595,8 @@ from .note_pitch_split import (ENABLED, MAJOR, MIN_PLAYS,  # noqa: F401
                               note_pitch_split_plan, note_residues)
 from .drum_unit import (clock_cells, drum_first_units,  # noqa: F401
                         fetch_frames)
+from .vibrato_speed import (_vibrato_first_row, exact_speed,  # noqa: F401
+                            exact_speed_pass)
 # Last: this module reads the finished song through `instrument_drop`, which
 # imports names from this package, so they must exist before it loads.
 from .triangle_swing import (_is_plain, _swing_hold, _swing_notes,  # noqa: F401

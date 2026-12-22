@@ -66,6 +66,10 @@ def _convert(name, **kw):
     import h2g.convert as C
     doc = json.loads((PYTHON_ROOT.parent / "presets.json").read_text())
     opts = fidelity._preset_opts(doc, name + ".sid")
+    # The two arms are compared row for row; `triangle_swing` (Hunter_
+    # Patrol's preset) appends speed entries whose numbers differ by arm.
+    if name == "Hunter_Patrol":
+        opts["triangle_swing"] = False
     lines = []
     sng = C.convert(str(CORPUS / (name + ".sid")), log=lines.append, **opts)
     return sng, lines

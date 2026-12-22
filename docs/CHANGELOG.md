@@ -4,6 +4,10 @@ Versioning: the single source of truth is `__version__` in
 `python/h2g/__init__.py`. Bump the patch on every commit with
 `python python/bump_version.py "short description"`.
 
+## 0.5.741 — 2026-12-22
+
+- Round 55: Kentilla's drum climb and vibrato step (aud .9367 -> .9386); triangle_swing on four full-wavetable songs (Geoff_Capes .9394 -> .9419, Zoids .9450 -> .9467)
+
 ## 0.5.740 — 2026-12-22
 
 - Round 54: the folded triangle vibrato as wavetable loops (Master_of_Magic aud .9543 -> .9571, Battle_of_Britain .9520 -> .9547)

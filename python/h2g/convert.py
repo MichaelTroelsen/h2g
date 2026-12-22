@@ -409,6 +409,7 @@ def convert(sid_path: str, log: Logger = print,
             vibrato_onset: bool = False,
             vibrato_early_delay: bool = False,
             vibrato_round_up: bool = False,
+            vibrato_exact_speed: bool = False,
             tie_pulse_restart: bool = False,
             tie_late_pitch: bool = False,
             triangle_swing: bool = False,
@@ -822,6 +823,13 @@ def convert(sid_path: str, log: Logger = print,
     .761 -> .932, travel .739 -> .805, bend .649 -> .706, reversals 1.009
     -> .927 (v0.5.674, -t 180, historical; docs/OPTIONS.md). Byte-inert
     unset, and on every file with no classic entry.
+
+    vibrato_exact_speed writes a classic bound/shift vibrato's step as an
+    absolute speed on every hold row of the note, one entry per pitch
+    (goatwriter.vibrato_speed). The instrument's own entry is note-relative
+    and can only halve, so a call rate that is no power of two (-S10 behind
+    an outer gate: 11) misses the depth or the period. Off by default and
+    per song (presets.EXCLUDED_FROM_ALWAYS). Needs vibrato_command and gts5.
 
     vibrato_early_delay takes the one effect call tick 0 does not run off
     a classic bound/shift vibrato's `vibdelay` floor (`multiplier + 1` ->
@@ -2347,6 +2355,7 @@ def convert(sid_path: str, log: Logger = print,
                          vibrato_onset=vibrato_onset,
                          vibrato_early_delay=vibrato_early_delay,
                          vibrato_round_up=vibrato_round_up,
+                         vibrato_exact_speed=vibrato_exact_speed,
                          lfo_wave=lfo_wave,
                          arps=pattern_arps,
                          pulse_plan=pulse_plan,

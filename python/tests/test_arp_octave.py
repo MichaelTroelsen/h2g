@@ -361,6 +361,11 @@ def _converted(name):
     import h2g.convert as C
     doc = json.loads((PYTHON_ROOT.parent / "presets.json").read_text())
     opts = fidelity._preset_opts(doc, f"{name}.sid")
+    # The arpeggio blocks are read by row number; `triangle_swing` in these
+    # three presets packs the finished table and moves them.
+    if name in ("Zoids", "Hunter_Patrol",
+                "Geoff_Capes_Strongman_Challenge"):
+        opts["triangle_swing"] = False
     got = {}
     real = C.build_sng
 

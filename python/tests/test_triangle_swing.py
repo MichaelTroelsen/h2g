@@ -199,3 +199,62 @@ def test_a_named_instrument_never_takes_a_pattern_past_gt2relocs_limit():
 def test_off_is_the_default():
     import inspect
     assert inspect.signature(convert).parameters["triangle_swing"].default is False
+
+
+def _program(wtbl, at, steps=300):
+    """The rows the program at 1-based `at` runs, jumps followed."""
+    out = []
+    while at and len(out) < steps:
+        left, right = wtbl[at - 1]
+        if left == JUMP:
+            at = right
+            continue
+        out.append((left, right))
+        at += 1
+    return out
+
+
+@needs_corpus
+@pytest.mark.parametrize("name", ["Zoids.sid",
+                                  "Geoff_Capes_Strongman_Challenge.sid",
+                                  "Hunter_Patrol.sid"])
+def test_a_full_wavetable_is_packed_and_every_other_program_is_unchanged(name):
+    """The swing did not fit these (`the wavetable is full`); dead rows and
+    programs written twice come out, and what is not swung plays as it did.
+
+    MEASURED (triangle-swing-where-the-wavetable-is-full, fidelity.py -t 180
+    --presets <copy with the key> --sound, v0.5.740, historical): aud Zoids
+    .9450 -> .9467, Geoff_Capes .9394 -> .9419, Hunter_Patrol .9527 -> .9535."""
+    off, _ = _song(name, False)
+    on, log = _song(name, True)
+    assert "dead or double taken out" in log[-1], log
+    a, b = off.tables["WTBL"], on.tables["WTBL"]
+    assert len(b) <= 255
+    same = 0
+    swings = []                             # records the swing took, copies too
+    for i, y in enumerate(on.instruments):
+        now = _program(b, y.wave_ptr)
+        was = (_program(a, off.instruments[i].wave_ptr)
+               if i < len(off.instruments) else None)
+        if was == now:
+            same += 1
+        else:
+            swings.append(y.number)
+            assert not y.vib_ptr and any(r[0] in (0xF1, 0xF2) for r in now)
+    assert swings and same
+    for p_off, p_on in zip(off.patterns, on.patterns):
+        for x, y in zip(_rows(p_off), _rows(p_on)):
+            if x[2] == 8:
+                assert y[2] == 8 and _program(a, x[3]) == _program(b, y[3])
+
+
+@needs_corpus
+def test_a_three_unit_note_keeps_its_record_and_the_rest_swing():
+    """Hunter_Patrol is one call a frame: a note fetched where the next frame
+    is three units keeps the record's vibrato. It declined the whole song."""
+    off, _ = _song("Hunter_Patrol.sid", False)
+    on, log = _song("Hunter_Patrol.sid", True)
+    assert "carry the player's own swing" in log[-1], log
+    kept = sum(1 for p in on.patterns for r in _rows(p) if r[2] == 4 and r[3])
+    had = sum(1 for p in off.patterns for r in _rows(p) if r[2] == 4 and r[3])
+    assert 0 < kept < had

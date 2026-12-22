@@ -166,6 +166,9 @@ def _convert_capturing(name, **extra):
     doc = json.loads((REPO_ROOT / "presets.json").read_text(encoding="utf-8"))
     opts = fidelity._preset_opts(doc, name)
     opts["tie_restart"] = True
+    # `triangle_swing` (Geoff_Capes' preset) packs the finished table and
+    # moves the rows the layout is read back at.
+    opts["triangle_swing"] = False
     opts.update(extra)
     seen: list = []
     real = GB._wavetable_layout

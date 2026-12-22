@@ -4702,3 +4702,16 @@ pitch in the player's phase, the bit-$02 fall carries the swing between its
 stores, and notes under the player's length gate stay still. Per song, off by
 default (`goatwriter/triangle_swing.py`). An alternative to `--triangle-loop`,
 not an addition.
+
+Where the wavetable has no room, the pass retries on a compacted table (dead
+rows dropped, duplicate programs merged); a table that already fits keeps its
+bytes. At one call a frame a note whose first move would be three units keeps
+its record's own vibrato and the others swing.
+
+## `--vibrato-exact-speed` (a classic vibrato's step at any call rate)
+
+An instrument's note-relative speed can only halve the semitone, so at a call
+rate that is no power of two it misses the player's step. This writes
+`CMD_VIBRATO` with an absolute speed per pitch on each note's free rows. Needs
+`--vibrato-command`. Per song, off by default
+(`goatwriter/vibrato_speed.py`).

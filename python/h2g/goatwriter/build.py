@@ -63,6 +63,7 @@ from . import classic_filter_stop as _gw_classic_filter_stop
 from . import filter_priority as _gw_filter_priority
 from . import fetch_restart as _gw_fetch_restart
 from . import skydive as _gw_skydive
+from . import vibrato_speed as _gw_vibrato_speed
 from . import note_rise as _gw_note_rise
 from . import wave_eor as _gw_wave_eor
 from . import note_pitch_split as _gw_note_pitch_split
@@ -628,6 +629,7 @@ def _build_sng(sid: SidFile, det: Detection, tracks: List[List[int]],
               vibrato_onset: bool = False,
               vibrato_early_delay: bool = False,
               vibrato_round_up: bool = False,
+              vibrato_exact_speed: bool = False,
               lfo_wave: bool = False,
               master_volume: bool = False,
               pre_note_wave: bool = False,
@@ -2621,6 +2623,7 @@ def _build_sng(sid: SidFile, det: Detection, tracks: List[List[int]],
     # free-running sweep holds on, and a step row (a note) reads as one,
     # closing the window their hold row is searched in.
     def _rise_stair_pass(patterns, tracks):
+        nonlocal instr_at, track_at
         stair_records = {g: g - lead - 1
                          for g in range(lead + 1, instr_used + 1)}
         for plan in (duty_split.clones if duty_split is not None else [],
@@ -2631,16 +2634,34 @@ def _build_sng(sid: SidFile, det: Detection, tracks: List[List[int]],
         for base, number in stair_aliases:
             if base in stair_records:
                 stair_records[number] = stair_records[base]
-        stair = _gw_rise_stair.rise_stair_plan(sid, det, tracks, patterns,
-                                               stair_records, fmt, table,
-                                               log=log,
-                                               top_cols=det.top_cols)
+        stair = _gw_rise_stair.rise_stair_plan(
+            sid, det, tracks, patterns, stair_records, fmt, table, log=log,
+            top_cols=det.top_cols, wave_entries=wave_entries,
+            wave_ptr_of={g: out[instr_at + 1 + (g - 1) * 25 + 2]
+                         for g in range(1, written_instr + 1)},
+            row_calls_of=tuple(subtune_row_calls) or (
+                (row_calls,) if row_calls else ()))
         if stair is not None:
             # Its copies repoint orderlist positions: same length, same
-            # place, as `rest_reseed`'s do.
-            patterns, tracks = stair
-            for at, track in zip(track_at, tracks):
-                out[at:at + len(track)] = bytes(track)
+            # place, as `rest_reseed`'s do -- unless its tail wrote a
+            # repeated position out (`_expand_repeats`), when the whole
+            # track section is rewritten and everything after it moves.
+            new_patterns, new_tracks = stair
+            if [len(t) for t in new_tracks] == [len(t) for t in tracks]:
+                _rewrite_orderlists(out, track_at, new_tracks)
+            else:
+                first = track_at[0] - 1
+                last = track_at[-1] + len(tracks[-1])
+                section = bytearray()
+                moved_at = []
+                for track in new_tracks:
+                    section.append((len(track) - 1) & 0xFF)
+                    moved_at.append(first + len(section))
+                    section += bytes(track)
+                out[first:last] = section
+                instr_at += len(section) - (last - first)
+                track_at = moved_at
+            patterns, tracks = new_patterns, new_tracks
         return patterns, tracks
 
     if effects and ((det.effect_rise and det.effect_arp)
@@ -2701,6 +2722,19 @@ def _build_sng(sid: SidFile, det: Detection, tracks: List[List[int]],
             and det.effect_fall is None
             and _gw_rise_stair.find_delayed_fall(sid, det) is not None):
         patterns, tracks = _rise_stair_pass(patterns, tracks)
+    # The classic vibrato's own depth as absolute speeds, one per pitch
+    # (`vibrato_speed`). After every pass that fills a command column, so it
+    # takes only free ones, and before the speed table it adds to.
+    if vibrato_exact_speed and vibrato_command and fmt == FORMAT_GTS5:
+        _gw_vibrato_speed.exact_speed_pass(
+            sid, det, tracks, patterns, vib_ptrs,
+            {g: out[instr_at + 1 + (g - 1) * 25 + 5]
+             for g in range(1, written_instr + 1)},
+            {g: out[instr_at + 1 + (g - 1) * 25 + 2]
+             for g in range(1, written_instr + 1)},
+            wave_entries, table, multiplier, row_calls,
+            (_gw_tempo.outer_gate_skip(sid)
+             if _gw_call_phase.entry_gate(sid, dispatch=True) else None), log)
     if fmt == FORMAT_GTS5:
         # Fourth table (STBL), stored only in GTS3+. A GTS2 file has none: its
         # loader builds one while reading, both from each instrument's vibrato

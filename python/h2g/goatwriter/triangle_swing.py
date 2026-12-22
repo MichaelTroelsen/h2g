@@ -49,9 +49,13 @@ are the player's.
 
 **What declines** (and keeps the record's own vibrato): a block that is not the
 plain `wave, wave, wave, $FF, $FF`; a note whose row does not read on ONE counter
-value every time the orderlists play it, or whose rows carry a slide; more
-calls a frame than two (the fall needs exactly two); a program the wavetable has
-no room for. Rows no record reaches any more (`_free_runs`) are reused first.
+value every time the orderlists play it, or whose rows carry a slide, or whose
+first move is three units on a song of one call a frame; more calls a frame than
+two (the fall needs exactly two); a program the wavetable has no room for. Rows no record reaches any more (`_free_runs`) are reused first.
+Where a program still does not fit, the whole pass runs again on the table
+`tri_loop.compact` packs -- dead rows out, a program written twice pointed at
+once -- which gathers the holes too short for a block into one run at the end.
+Only then: a table that fits keeps its rows where they are, byte for byte.
 """
 from __future__ import annotations
 
@@ -298,7 +302,11 @@ def _swing_notes(tracks, cells, records, sid: SidFile, det: Detection,
     out: Dict[tuple, tuple] = {}
     for note, facts in found.items():
         heads = [f for f in facts if f[0] != "fall"]
-        if note not in bad and len(heads) == 1:
+        # At one call a frame `fold` 3 on the frame after the fetch is two
+        # commands for one call: that note keeps the record, the rest swing.
+        if (note not in bad and len(heads) == 1
+                and swing_entry(heads[0][1] + 1, 0, 0, multiplier)
+                is not None):
             falls = {f[1]: f[2:] for f in facts if f[0] == "fall"}
             if len(falls) == sum(f[0] == "fall" for f in facts):
                 out[note] = heads[0] + (falls,)
@@ -319,17 +327,20 @@ def _swing_notes(tracks, cells, records, sid: SidFile, det: Detection,
 def triangle_swing_pass(blob: bytes, sid: SidFile, det: Detection,
                         multiplier: int = 1,
                         log: Optional[Callable[[str], None]] = None,
-                        barred: frozenset = frozenset()) -> bytes:
+                        barred: frozenset = frozenset(),
+                        compacting: bool = False) -> bytes:
     """`blob` with the player's own swing on every note that can carry it.
 
     `barred` names patterns whose notes keep the record: the pass calls itself
     with the ones a changed instrument column took past gt2reloc's 256 packed
-    bytes (Devils_Galop, forced: no `.sid` is written for the song)."""
+    bytes (Devils_Galop, forced: no `.sid` is written for the song).
+    `compacting` is the second run, on a packed wavetable (module docstring)."""
     # Imported here: both modules import this package at load time.
     from ..instrument_drop import _RECORD_LEN, _layout
     from ..unison_vibrato import _vibrato_byte
     from .constants import HEADER_LEN, PACKED_PATTERN_LIMIT
     from .pulse import packed_pattern_size, pattern_rows
+    from .tri_loop import compact
 
     def say(msg: str) -> None:
         if log:
@@ -412,7 +423,11 @@ def triangle_swing_pass(blob: bytes, sid: SidFile, det: Detection,
              if i not in number.values()]
     roots += [c[3] for cell, c in cells.items()
               if c[2] == CMD_SETWAVEPTR and cell not in falls]
-    table = _Table(wtbl, stbl, roots)
+    start_rows, moved = wtbl, {}
+    if compacting:
+        start_rows, moved = compact(wtbl, roots)
+        roots = [moved.get(r, r) for r in roots]
+    table = _Table(start_rows, stbl, roots)
     try:
         def units(byte: int) -> Tuple[int, int]:
             return (table.speed(SPEED_NOTE_RELATIVE, byte + 1),
@@ -459,10 +474,6 @@ def triangle_swing_pass(blob: bytes, sid: SidFile, det: Detection,
             if (wave, byte, counter) not in heads:
                 one, two = units(byte)
                 rows = swing_head(wave, counter, one, two, multiplier)
-                if rows is None:
-                    say(f"counter {counter} needs three units in one call, "
-                        "not emitted")
-                    return blob
                 rows.append((GT_WAVE_JUMP,
                              loop(byte)[(counter + 2) % TS_PERIOD]))
                 heads[wave, byte, counter] = table.place(
@@ -470,6 +481,9 @@ def triangle_swing_pass(blob: bytes, sid: SidFile, det: Detection,
             rec[TS_WAVE_AT] = heads[wave, byte, counter]
             rec[TS_STBL_AT] = rec[TS_DELAY_AT] = 0
     except OverflowError as full:
+        if str(full) == "wavetable" and not compacting:
+            return triangle_swing_pass(blob, sid, det, multiplier, log,
+                                       barred, True)
         say(f"the {full} is full, not emitted")
         return blob
 
@@ -478,6 +492,12 @@ def triangle_swing_pass(blob: bytes, sid: SidFile, det: Detection,
     def put(cell: tuple, column: int, value: int) -> None:
         out[pats[cell[0]][0] + 4 * cell[1] + column] = value
 
+    for i, rec in enumerate(recs, 1):
+        if i not in number.values():
+            rec[TS_WAVE_AT] = moved.get(rec[TS_WAVE_AT], rec[TS_WAVE_AT])
+    for cell, c in cells.items():
+        if c[2] == CMD_SETWAVEPTR and cell not in falls:
+            put(cell, 3, moved.get(c[3], c[3]))
     for instr, counter, own_falls, own in notes.values():
         for cell in own:
             if cells[cell][2] == TS_VIBRATO:
@@ -515,7 +535,7 @@ def triangle_swing_pass(blob: bytes, sid: SidFile, det: Detection,
         return blob
     if over:
         return triangle_swing_pass(blob, sid, det, multiplier, log,
-                                   barred | over)
+                                   barred | over, compacting)
     body = out[patt_at:]
     head = bytearray(out[:instr_at]) + bytes([len(recs)])
     for rec in recs:
@@ -526,5 +546,7 @@ def triangle_swing_pass(blob: bytes, sid: SidFile, det: Detection,
         head += bytes(right for _left, right in tbl)
     say(f"{len(notes)} note row(s) on {len(number)} instrument(s) carry the "
         f"player's own swing, {len(programs)} fall program(s) "
-        f"({len(table.w)} wavetable rows)")
+        f"({len(table.w)} wavetable rows"
+        + (f", {len(wtbl) - len(start_rows)} dead or double taken out"
+           if compacting else "") + ")")
     return bytes(head + body)
