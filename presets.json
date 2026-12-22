@@ -1,5 +1,5 @@
 {
-  "generator": "h2g 0.5.742 presets.py",
+  "generator": "h2g 0.5.743 presets.py",
   "corpus": "..\\..\\c64server\\SIDM2\\SID\\Hubbard_Rob",
   "always": {
     "format": "gts5",
@@ -1324,9 +1324,9 @@
       "multiplier": 9,
       "max_hard_restart": true,
       "drum_gate_off": true,
+      "pulse_lo_phase": true,
       "pulse_phase": true,
-      "rest_late_keyoff": true,
-      "pulse_lo_phase": true
+      "rest_late_keyoff": true
     },
     "Geoff_Capes_Strongman_Challenge.sid": {
       "max_rows": 128,
@@ -2739,9 +2739,9 @@
         62
       ],
       "pulse_phase": true,
-      "wobble_copy_depth": true,
+      "swing_record_depth": true,
       "triangle_swing": true,
-      "swing_record_depth": true
+      "wobble_copy_depth": true
     },
     "Mozart.sid": {
       "max_rows": 94,
