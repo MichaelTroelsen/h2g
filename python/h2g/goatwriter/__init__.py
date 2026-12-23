@@ -384,7 +384,8 @@ from .lo_fold_phase import (PulseLoFoldSim, is_lo_fold_record,  # noqa: F401
                             lo_fold_reps, lo_fold_error, _cluster_plan,
                             _FOLD_STATE, _run, fold_enabled,
                             set_fold_enabled, set_fold_weights,
-                            calls_per_tick, lo_fold_grid, _orbit_runs)
+                            calls_per_tick, lo_fold_grid, _orbit_runs,
+                            _even_chunks)
 from .pulse import _lo_fold_laid  # noqa: F401
 from .rest_ring import (CHAINS_WITH_NOTE_RISE, CMD_PORTADOWN, CMD_PORTAUP,
                         EVENT_FETCH_SKIP, event_fetch_share,

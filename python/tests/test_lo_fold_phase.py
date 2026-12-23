@@ -118,7 +118,8 @@ def test_only_the_zero_vibrato_record_is_read_as_exact_on_crazy_comets():
     assert lo_fold_params(sid, det, 2, 1) == (0x170, 8, 0x40)
     assert lo_fold_params(sid, det, 4, 1) is None       # +5 = 2
     assert lo_fold_params(sid, det, 5, 1) is None       # +5 = 2
-    assert lo_fold_params(sid, det, 2, 2) is None       # -S2: not a call a tick
+    # -S2: 4 a call, laid in ramped chunks (tests/test_lo_fold_ramp.py)
+    assert lo_fold_params(sid, det, 2, 2) == (0x170, 8, 0x40)
 
 
 def test_a_player_with_an_outer_gate_is_declined():

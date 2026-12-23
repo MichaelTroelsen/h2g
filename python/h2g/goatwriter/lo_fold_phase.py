@@ -18,14 +18,26 @@ head -- its own set row, the leg to the next jump state, a jump in.
 
 Where one original tick is one of our play calls (`-S1`, no outer gate) the
 segments are laid a call a tick, exact. Where a tick is a whole number of
-calls above one (`calls_per_tick`) and the rate is under that number, no
-modulation row can spell the sweep -- it moves less than one width unit a call
--- so it is laid as a STAIRCASE instead (`lo_fold_grid`): the orbit of the low
-byte cut into chunks of `grain` ticks, each a set row and a hold, and every
-chunk an entry point. Game_Killer (`-S9` over a gate that skips one frame in
-ten: 10 calls a tick, records 3 and 9 rate 1, `$0A31 LDY $0C7E / LDA $0C8D,Y /
-ADC $0C6F / ORA #$40 / STA $0C8D,Y`). Any other clock, and a faster record on
-such a clock, keeps the shipped program.
+calls above one (`calls_per_tick`) the orbit of the low byte is cut into
+chunks of a few ticks instead (`lo_fold_grid`), every chunk an entry point:
+a segment per phase, thinned to the rows left, would cost three or four rows
+a phase where a chunk costs two. What a chunk's second row does depends on the
+rate:
+
+* a rate that is a whole number of units a call (Last_V8 and its C128 build,
+  record 2, `$824D ORA #$40` behind `ADC $851A`: rate 8 at 2 calls a tick)
+  modulates at `rate // calls`, so the width steps the player's `rate` at
+  every tick inside the chunk. The set row is written `rate - rate // calls`
+  under the chunk's width, which the chunk's remaining first-tick calls add
+  back.
+* a rate under one unit a call has no modulation row -- it moves less than one
+  width unit a call -- so the chunk is a STAIRCASE: a set row and a hold.
+  Game_Killer (`-S9` over a gate that skips one frame in ten: 10 calls a tick,
+  records 3 and 9 rate 1, `$0A31 LDY $0C7E / LDA $0C8D,Y / ADC $0C6F /
+  ORA #$40 / STA $0C8D,Y`).
+
+A rate above the calls and not a multiple of them, and a clock whose tick is
+not a whole number of calls, keeps the shipped program.
 """
 from __future__ import annotations
 
@@ -138,9 +150,10 @@ def lo_fold_params(sid: SidFile, det: Detection, i: int,
     width = ((d[rec + 1] & 0x0F) << 8) | d[rec]
     if rate > GT_MAX_PULSE_SPEED:
         return None
-    # The staircase: only a sweep slower than one unit a call, and only from
-    # a low byte that is on its own orbit (the loop has no lead-in rows).
-    if calls > 1 and (rate >= calls or
+    # Chunks: only a sweep slower than one unit a call or a whole number of
+    # units a call, and only from a low byte that is on its own orbit (the
+    # loop has no lead-in rows).
+    if calls > 1 and ((rate > calls and rate % calls) or
                       _orbit_runs(width & 0xFF, rate, det.pulse_lo_fold) is None):
         return None
     return (width, rate, det.pulse_lo_fold)
@@ -169,14 +182,40 @@ def _orbit_runs(lo: int, rate: int, fold: int) -> Optional[List[List[int]]]:
     return runs
 
 
+def _even_chunks(runs: List[List[int]], entries: int) -> List[list]:
+    """Each run cut into chunks, `entries` in all (at least one a run): the
+    next entry goes to the run whose longest chunk is longest, and a run's
+    chunks differ by at most one state."""
+    n = [1] * len(runs)
+    for _ in range(entries - len(runs)):
+        i = max(range(len(runs)),
+                key=lambda r: (-(-len(runs[r]) // n[r]), -r))
+        n[i] = min(n[i] + 1, len(runs[i]))
+    out = []
+    for run, k in zip(runs, n):
+        q, m = divmod(len(run), k)
+        cuts = [c * q + min(c, m) for c in range(k + 1)]
+        out.append([run[a:b] for a, b in zip(cuts, cuts[1:])])
+    return out
+
+
 def lo_fold_grid(base: int, records: Dict[int, tuple], room: int,
                  calls: int) -> Optional[tuple]:
     """(rows, {record: phase_index}, grain) laying `records` ({record: (num,
-    want_set, (width, rate, fold))}) as staircases after table row `base` in
-    at most `room` rows, at the finest power-of-two grain that fits; None
-    where none does. Records on one loop (same high nibble, rate, fold and
-    states) share its rows. A chunk shows its middle width, so a phase is off
-    by at most half a grain of steps."""
+    want_set, (width, rate, fold))}) as chunks after table row `base` in at
+    most `room` rows, or None where they do not fit; `grain` is the longest
+    chunk's ticks. Records on one loop (same high nibble, rate, fold and
+    states) share its rows. A chunk opens on its middle width, so a phase is
+    off by at most half a chunk of steps: held there where the rate is under
+    a unit a call, moving on from there at `rate // calls` where it is not.
+    A moving chunk's width is `(longest - 1) // 2` steps past its first state
+    for every chunk, so the loop is the player's sweep that many ticks ahead
+    with no held or skipped step between two chunks of different lengths.
+
+    Where every rate is a whole number of units a call, the chunks are as
+    many as the room holds (`_even_chunks`): the motion inside a chunk is
+    exact, so an entry more is only phase error less. A held staircase takes
+    the finest power-of-two grain that fits."""
     from .pulse import _setrow, _split_ticks      # pulse imports this module
 
     loops: Dict[tuple, List[List[int]]] = {}
@@ -187,28 +226,46 @@ def lo_fold_grid(base: int, records: Dict[int, tuple], room: int,
                frozenset(x for run in runs for x in run))
         loops.setdefault(key, runs)
         keys[i] = key
-    for grain in (1, 2, 4, 8, 16, 32):
+
+    every_run = [run for runs in loops.values() for run in runs]
+    if all(key[1] % calls == 0 for key in loops):
+        layouts = [_even_chunks(every_run, n) for n in
+                   range(sum(map(len, every_run)), len(every_run) - 1, -1)]
+    else:
+        layouts = [[[run[k:k + grain] for k in range(0, len(run), grain)]
+                    for run in every_run] for grain in (1, 2, 4, 8, 16, 32)]
+
+    for layout in layouts:
         rows: List[tuple] = []
         at: Dict[tuple, Dict[int, int]] = {}
+        cut = iter(layout)
+        longest = max(len(c) for cs in layout for c in cs)
         for key, runs in loops.items():
-            hi = key[0]
+            hi, rate = key[0], key[1]
+            speed = 0 if rate % calls else rate // calls
             first = base + len(rows) + 1
             entry = at[key] = {}
-            for run in runs:
-                for k in range(0, len(run), grain):
-                    chunk = run[k:k + grain]
+            for _run_states in runs:
+                for chunk in next(cut):
                     for x in chunk:
                         entry[x] = base + len(rows) + 1
-                    rows.append(_setrow(hi | chunk[(len(chunk) - 1) // 2]))
-                    # The set row is the chunk's first call.
-                    rows += [(t, 0)
+                    # The set row is the chunk's first call; a ramp's is
+                    # under the chunk's width by what the first tick's other
+                    # calls add back. A ramp opens every chunk the same
+                    # number of steps in, so one chunk runs on into the next.
+                    at_width = hi + (chunk[0] + (longest - 1) // 2 * rate
+                                     if speed
+                                     else chunk[(len(chunk) - 1) // 2])
+                    rows.append(_setrow((at_width - speed * (calls - 1))
+                                        & 0xFFF))
+                    rows += [(t, speed)
                              for t in _split_ticks(len(chunk) * calls - 1)]
             rows.append((0xFF, first))
         if len(rows) <= room:
             index = {i: {(num, w, +1): at[keys[i]][w & 0xFF]
                          for (w, _d) in ws}
                      for i, (num, ws, _lf) in records.items()}
-            return rows, index, grain
+            return rows, index, longest
     return None
 
 

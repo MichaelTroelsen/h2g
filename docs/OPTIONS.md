@@ -3352,6 +3352,14 @@ Saboteur_II, Thanatos, Trans-Atlantic_Balloon_Challenge and Zoolook (the "stay
 off" verdicts below are the historical ones; later rounds re-measured and
 adopted some of them).
 
+**Players that enter through an outer gate** (v0.5.744;
+`vibrato_phase.READ_ENTRY_GATE`). A gated call returns before the speed
+counter, the fetch and the triangle, so the counter steps once per passing
+call and a tick is m*(O+1)/O of our calls. Read on Bump_Set_Spike,
+Formula_1_Simulator, International_Karate, Kentilla, Las_Vegas_Video_Poker,
+Proteus and Warhawk; shipped on Proteus and Warhawk only, the other five being
+trades. `tests/test_vibrato_phase_entry_gate.py`.
+
 **At -S1** (task `listen-sub99-trans-atlantic-balloon-challenge`, v0.5.678;
 figures historical). The pass also runs at one play call a frame, where the
 multispeed design has no free call for a zero-speed step (a three-call row, the

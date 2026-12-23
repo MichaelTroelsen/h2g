@@ -4,6 +4,10 @@ Versioning: the single source of truth is `__version__` in
 `python/h2g/__init__.py`. Bump the patch on every commit with
 `python python/bump_version.py "short description"`.
 
+## 0.5.744 — 2026-12-23
+
+- Round 58: vibrato_phase reads an entry gate (Warhawk aud .9322 -> .9336, Proteus .9393 -> .9406); Last_V8's pulse low byte as ramped chunks (aud .9440 -> .9465, C128 .9427 -> .9469)
+
 ## 0.5.743 — 2026-12-22
 
 - Round 57: Game_Killer's pulse low byte as a staircase (aud .9363 -> .9423); Monty_on_the_Run takes triangle_swing at the player's depth (aud .9458 -> .9471)

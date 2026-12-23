@@ -739,6 +739,10 @@ def _forced_pulse_phase_logs(name: str, passes: bool = False) -> list[str]:
     kwargs["pulse_phase"] = True
     # v0.5.709: held off unless asked -- the tests on the anchored layout.
     kwargs["pulse_phase_passes"] = passes
+    # v0.5.744: pulse_lo_phase (Last_V8 and its C128 version) adds the folded
+    # record to the plan; the Last_V8 pins here are the triangle engine's.
+    if name.startswith("Last_V8"):
+        kwargs["pulse_lo_phase"] = False
     # v0.5.731: pulse_phase_thin (Last_V8_C128_version) thins phases to fit;
     # these pin the reserve and the planner alone.
     kwargs["pulse_phase_thin"] = False

@@ -4077,8 +4077,11 @@ def _lay_pulse_phase_pass(sid: SidFile, det: Detection, instr_used: int,
                 starts[pos] = indexes[i][(num, built[i][2][0], +1)]
             deferred = []
             if log:
+                shape = ("ramped chunks" if all(
+                    lf[1] % calls == 0 for _n, _w, lf in built.values())
+                    else "staircases")
                 log(f"Pulse phase.............: folded engine at {calls} calls "
-                    f"a tick: {len(built)} record(s) laid as staircases of "
+                    f"a tick: {len(built)} record(s) laid as {shape} of "
                     f"{grain} tick(s) a step ({len(rows)} table rows)")
         for i, num, want, pos in deferred:
             if take is None:

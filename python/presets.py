@@ -1114,7 +1114,7 @@ EXCLUDED_FROM_ALWAYS = {
     # phase (h2g.vibrato_phase): an instrument clone per (record, zero-speed
     # steps, frame-4 move) and a pattern copy per orderlist position. Off by
     # default and per song; not in FIDELITY_TOGGLES. A song entry
-    # `"vibrato_phase": true`. Only ACE_II's clock shape is read; at -S1 the
+    # `"vibrato_phase": true`. ACE_II's clock shape is read; at -S1 the
     # pass also reads Trans-Atlantic_Balloon_Challenge, Bangkok_Knights,
     # IK_plus, Nineteen and Pandora (task listen-sub99-trans-atlantic-balloon-
     # challenge, v0.5.678, historical: Trans-Atlantic depth .72 -> .85, bend
@@ -1127,7 +1127,9 @@ EXCLUDED_FROM_ALWAYS = {
     # `$0B09` notes dipping to -400 on frame 4 where the original reads 0;
     # fixed by `OWN_ROW_CLOCK` (task nemesis-vibrato-phase-frame4-dip: `aud`
     # .9653, `cents` .9875, `tiefr` .950), so the song entry may carry
-    # `"vibrato_phase": true`.
+    # `"vibrato_phase": true`. The players that enter their outer gate are read
+    # since task vibrato-phase-behind-an-outer-gate (h2g.vibrato_phase, "A gate
+    # the play routine enters": Proteus and Warhawk gain, five others trade).
     "vibrato_phase",
     # `prev_class_firstwave`: the note-init frame shows the previous note's
     # last waveform, as the original's does (h2g.prev_class_firstwave). Per

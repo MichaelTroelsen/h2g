@@ -69,7 +69,8 @@ from .vibrato_hold import hold_classic_vibrato, keyed_records
 from .goatwriter.slide_tie_row import slide_tie_rows as _slide_tie_rows
 from .vibrato_phase import (RESERVE_VERIFIED, continue_stalls,
                             exact_speeds_after, fd_clock_patches,
-                            phase_classic_vibrato,
+                            effective_gate_skip, phase_classic_vibrato,
+                            share_programs, wave_rows,
                             record_count as _phase_record_count)
 from .prev_class_firstwave import prev_class_firstwave as _prev_class_firstwave
 from .rest_late_keyoff import rest_late_keyoff as _rest_late_keyoff
@@ -1072,8 +1073,10 @@ def convert(sid_path: str, log: Logger = print,
     `pulse_phase`. Per song and off by default (Master_of_Magic).
     The FOLDED accumulate (`lo = (lo + rate) | $40`, `detect.pulse_lo_fold`;
     Chimera, Crazy_Comets) is planned the same way by `goatwriter.
-    lo_fold_phase`: exactly at one call a tick, and as a staircase where a
-    tick is a whole number of calls above the rate (Game_Killer).
+    lo_fold_phase`: exactly at one call a tick, and in chunks where a tick is
+    a whole number of calls -- moving at `rate // calls` a call where that is
+    whole (Last_V8), held as a staircase where the rate is under the calls
+    (Game_Killer).
 
     pulse_phase_passes plans every later pass of the triangle engine's loop
     instead of anchoring the first (`patterns.collect_pulse_phases`
@@ -2490,6 +2493,15 @@ def convert(sid_path: str, log: Logger = print,
             # The records `prev_class_firstwave` will clone after it are
             # counted on the rows as they stand and left free.
             det.record_reserve = 0
+            # Its shared wavetable programs leave a drum record the program
+            # `drum_pre_onset` writes the record's release into.
+            det.drums_own = drum_pre_onset
+            det.row_reserve = 0
+            if drum_pre_onset and effective_gate_skip(sid):
+                shared = share_programs(sng, True)
+                det.row_reserve = wave_rows(_drum_pre_onset_pass(
+                    shared, sid, det, sustain_exact, cut_release, effects,
+                    None)) - wave_rows(shared)
             if prev_class_firstwave and sid.name in RESERVE_VERIFIED:
                 det.record_reserve = max(0, _phase_record_count(
                     _prev_class_firstwave(

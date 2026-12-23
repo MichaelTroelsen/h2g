@@ -2312,7 +2312,8 @@
       "pulse_phase": true,
       "pulse_phase_passes": true,
       "triangle_loop": true,
-      "triangle_swing": true
+      "triangle_swing": true,
+      "pulse_lo_phase": true
     },
     "Last_V8_C128_version.sid": {
       "max_rows": 94,
@@ -2395,7 +2396,8 @@
       "pulse_phase": true,
       "pulse_phase_passes": true,
       "pulse_phase_thin": true,
-      "triangle_swing": true
+      "triangle_swing": true,
+      "pulse_lo_phase": true
     },
     "Lightforce.sid": {
       "max_rows": 94,
@@ -3341,7 +3343,8 @@
       "drum_gate_off": true,
       "drum_held": true,
       "drum_sustain_gate_off": true,
-      "stored_wave_steps": true
+      "stored_wave_steps": true,
+      "vibrato_phase": true
     },
     "Pygmies_Revenge.sid": {
       "max_rows": 128,
@@ -4242,7 +4245,8 @@
       "max_hard_restart": true,
       "drum_gate_off": true,
       "drum_held": true,
-      "drum_sustain_gate_off": true
+      "drum_sustain_gate_off": true,
+      "vibrato_phase": true
     },
     "Wiz.sid": {
       "max_rows": 94,

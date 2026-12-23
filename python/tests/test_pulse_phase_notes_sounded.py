@@ -87,6 +87,9 @@ def _forced(name):
     kw["pulse_phase"] = True
     # v0.5.709: pulse_phase_passes (shipped on this song) unrolls the laps; this test pins the anchored plan.
     kw["pulse_phase_passes"] = False
+    # v0.5.744: pulse_lo_phase (Last_V8 and its C128 version) adds the folded
+    # record to the plan; this test pins the triangle engine's layout alone.
+    kw["pulse_lo_phase"] = False
     cap = {}
     real = C.build_pulse_phase_table
 
