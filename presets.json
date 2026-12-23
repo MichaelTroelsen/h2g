@@ -1,5 +1,5 @@
 {
-  "generator": "h2g 0.5.745 presets.py",
+  "generator": "h2g 0.5.746 presets.py",
   "corpus": "..\\..\\c64server\\SIDM2\\SID\\Hubbard_Rob",
   "always": {
     "format": "gts5",
@@ -115,7 +115,6 @@
       "prune": false,
       "dedup": true,
       "bytes": 14788,
-      "pulse_resync": true,
       "subtunes": 1,
       "rows": 18009,
       "multiplier": 3,
@@ -123,6 +122,7 @@
       "wave_program": true,
       "max_hard_restart": true,
       "prev_class_firstwave": true,
+      "pulse_resync": true,
       "row_hard_restart": true,
       "vibrato_phase": true
     },
@@ -1203,7 +1203,6 @@
       "prune": true,
       "dedup": true,
       "bytes": 48758,
-      "pulse_resync": true,
       "subtunes": 9,
       "rows": 31095,
       "multiplier": 4,
@@ -1212,7 +1211,8 @@
       "max_hard_restart": true,
       "aligned_firstwave": true,
       "drum_gate_off": true,
-      "pulse_phase": true
+      "pulse_phase": true,
+      "pulse_resync": true
     },
     "Food_Feud.sid": {
       "max_rows": 94,
@@ -1220,7 +1220,6 @@
       "prune": true,
       "dedup": false,
       "bytes": 18921,
-      "pulse_resync": true,
       "subtunes": 1,
       "rows": 14221,
       "multiplier": 3,
@@ -1232,6 +1231,7 @@
       "hard_restart_frames": 3,
       "prev_class_firstwave": true,
       "pulse_phase": true,
+      "pulse_resync": true,
       "pulse_tie_hold": true,
       "vibrato_exact_speed": true,
       "vibrato_phase": true
@@ -2076,11 +2076,11 @@
         62
       ],
       "pulse_resync": true,
-      "vibrato_resync": true,
       "regrid": true,
       "regrid_floored": true,
       "row_hard_restart": true,
-      "vibrato_phase": true
+      "vibrato_phase": true,
+      "vibrato_resync": true
     },
     "Lakers_vs_Celtics.sid": {
       "max_rows": 94,
@@ -3516,7 +3516,6 @@
       "prune": true,
       "dedup": true,
       "bytes": 15309,
-      "pulse_resync": true,
       "subtunes": 1,
       "rows": 14830,
       "multiplier": 3,
@@ -3525,6 +3524,7 @@
       "pitch_seq": true,
       "filter_strike_lag": true,
       "prev_class_firstwave": true,
+      "pulse_resync": true,
       "pulse_tie_hold": true,
       "vibrato_phase": true
     },
@@ -4002,13 +4002,13 @@
       "prune": true,
       "dedup": true,
       "bytes": 7216,
-      "pulse_resync": true,
       "subtunes": 1,
       "rows": 2321,
       "multiplier": 4,
       "two_stage": true,
       "max_hard_restart": true,
       "hard_restart_frames": 4,
+      "pulse_resync": true,
       "pulse_tie_hold": true,
       "slide_tie_row": true,
       "vibrato_hold": true,
@@ -4219,7 +4219,6 @@
       "prune": true,
       "dedup": true,
       "bytes": 60148,
-      "pulse_resync": true,
       "subtunes": 8,
       "rows": 45686,
       "multiplier": 4,
@@ -4228,6 +4227,7 @@
       "max_hard_restart": true,
       "drum_gate_off": true,
       "hard_restart_frames": 3,
+      "pulse_resync": true,
       "release_row": true,
       "rest_wave_restart": true
     },
@@ -4302,7 +4302,6 @@
       "prune": false,
       "dedup": true,
       "bytes": 11589,
-      "pulse_resync": true,
       "subtunes": 1,
       "rows": 15178,
       "multiplier": 3,
@@ -4313,6 +4312,7 @@
       "hard_restart_frames": 3,
       "master_fade": true,
       "prev_class_firstwave": true,
+      "pulse_resync": true,
       "vibrato_phase": true
     }
   }
