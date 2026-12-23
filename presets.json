@@ -1,5 +1,5 @@
 {
-  "generator": "h2g 0.5.743 presets.py",
+  "generator": "h2g 0.5.744 presets.py",
   "corpus": "..\\..\\c64server\\SIDM2\\SID\\Hubbard_Rob",
   "always": {
     "format": "gts5",
@@ -2309,11 +2309,11 @@
       ],
       "pre_note_wave": true,
       "prev_class_firstwave": true,
+      "pulse_lo_phase": true,
       "pulse_phase": true,
       "pulse_phase_passes": true,
       "triangle_loop": true,
-      "triangle_swing": true,
-      "pulse_lo_phase": true
+      "triangle_swing": true
     },
     "Last_V8_C128_version.sid": {
       "max_rows": 94,
@@ -2393,11 +2393,11 @@
       ],
       "pre_note_wave": true,
       "prev_class_firstwave": true,
+      "pulse_lo_phase": true,
       "pulse_phase": true,
       "pulse_phase_passes": true,
       "pulse_phase_thin": true,
-      "triangle_swing": true,
-      "pulse_lo_phase": true
+      "triangle_swing": true
     },
     "Lightforce.sid": {
       "max_rows": 94,
