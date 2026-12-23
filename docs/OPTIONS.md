@@ -4768,8 +4768,10 @@ For the triangle pulse engine, where the player moves the width on some frames
 and holds it on others (the entry gate's skipped call, a fetch tick) while a
 table slews at the mean rate. Each (step, direction) is a loop that never turns;
 a turn is a `CMD_SETPULSEPTR` on its row, and a width is set only where the
-voice changes record. It costs patterns: plays at different phases are copied
-and joined. Declines where the turns do not land on rows or the patterns do not
+voice changes record. It costs patterns: the first three minutes are written
+step by step, and the rest of ten minutes plays, for each block, the stored one
+whose width is nearest the original's (v0.5.747; Mozart would need 427 patterns
+to be exact). Declines where the turns do not land on rows or the patterns do not
 fit 208. Needs `--pulse-phase`. Per song, off by default
 (`goatwriter/pulse_dwell.py`). Shipped on Mozart.
 

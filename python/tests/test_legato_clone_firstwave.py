@@ -72,6 +72,11 @@ def test_trans_atlantic_clones_leave_the_waveform_to_the_wavetable():
     # legato clones (Trans-Atlantic gets 5 phase clones there); every one of
     # the 8 still leaves its waveform to the wavetable. 9 since v0.5.683,
     # when its preset took `vibrato_phase` (one more legato clone).
+    # A tenth is `goatwriter.tie_gate`'s: a legato clone whose init call
+    # writes the gate-off its predecessor's program ends on.
+    gated_off = [c for c, _b in pairs if c.firstwave == 0x10]
+    assert len(gated_off) == 1, gated_off
+    pairs = [(c, b) for c, b in pairs if c.firstwave != 0x10]
     assert len(pairs) == 9
     for clone, base in pairs:
         # The testbit, or since v0.5.588 (its preset names 1..62 in

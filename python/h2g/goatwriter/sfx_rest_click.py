@@ -462,11 +462,13 @@ def sfx_rest_click_plan(det, tracks: List[List[int]],
                         patterns: List[List[int]], out: bytearray,
                         instr_at: int, written: int,
                         wave_entries: List[Tuple[int, int]],
-                        multiplier: int, log=None):
+                        multiplier: int, log=None,
+                        clones: Optional[Dict[int, int]] = None):
     """(patterns, wave_entries, written): the qualifying rests spelt as click
     notes, the click program appended to the wavetable and one clone per drum
     instrument appended to `out` after record `written`. Unchanged where
-    nothing qualifies."""
+    nothing qualifies. `clones` receives {drum: click clone} for
+    `sfx_trail_rest`, which reuses them."""
     if not (det.effect_bit80 == "sfx" and det.sfx_pitch > 0
             and det.sfx_period > 0 and det.sfx_voice in (0, 1, 2)
             and det.rest_silence_kind in ("testbit", "envelope")
@@ -575,6 +577,8 @@ def sfx_rest_click_plan(det, tracks: List[List[int]],
         out += rec
         written += 1
     out[instr_at] = written
+    if clones is not None:
+        clones.update(clone_of)
     if row_map is not None:
         # The rows moved: every record's pointer, as the clones are cut from
         # records whose pointer is moved here too and then set to `start`,

@@ -393,6 +393,14 @@ from .sfx_tick_voice import (FALLBACK_NOTE, _ORDER_RESTART, _REPEAT_LO, _rows,
                              _TRANSPOSE_LO, click_pattern, live_spans,
                              plays, sfx_tick_voice_plan, stray_drum_record,
                              tick_entries, tick_rows)  # noqa: F401
+from .gateoff_attack import (gateoff_block, hold_gateoff_attack,
+                             hold_gateoff_attacks, _DELAY_LIMIT,
+                             _WAVE_LIMIT, _row_call_count)  # noqa: F401
+from .tie_gate import (gate_lost_on_tie, tie_gate_off, _END_PATTERN,
+                       _FIRSTWAVE_AT, _GATETIMER_AT, _LEGATO,
+                       _MAX_RECORDS)  # noqa: F401
+from .sfx_trail_rest import (TRAIL_REST_HELD, _MAX_PATT, _entries, _lap_plays, respell, sfx_trail_rest_plan,
+                             trail_rest_rows)  # noqa: F401
 from .lo_phase import (PulseLoSim, lo_params, lo_phase_block,  # noqa: F401
                        lo_sims, _STATE, _wrap, _lo_leg_rows, enabled,
                        set_enabled, spelled)
@@ -613,9 +621,11 @@ from .pulse_carry import (FALLING, MAX_RUN, _choose, _cycle,  # noqa: F401
                           _running_loop_rows, _serve, _sim_at, _Sweep,
                           _Voices, _write, lay_running_loops)
 from .pulse_dwell import (GT_MAX_PATTERN_ROWS, MODULATION_MAX,  # noqa: F401
-                          MODULATION_MIN, Clock, Entry, Loop, _apart, _enter,
-                          _join, _plan_voice, _read_voice, _rejoin_entry,
-                          _Row, _rows_of, _share_widths, _Voice,
+                          MODULATION_MIN, PULSE_DWELL_SECONDS, Clock, Entry,
+                          Loop, _apart, _Block, _blocks_of, _choose_blocks,
+                          _cut_lap, _enter, _first_lap_again, _lap_of,
+                          _plan_voice, _read_voice, _Row, _rows_of,
+                          _share_widths, _Voice, _ways_of,
                           lay_dwelling_loops, lay_loop, loop_calls, step_calls)
 from .build import (_arp_phase_distinct, _block_is_steady, _build_sng,
                     _build_sng_split, _heard_splits, _RetryDeadBlocks,
@@ -634,6 +644,10 @@ from .drum_unit import (clock_cells, drum_first_units,  # noqa: F401
                         fetch_frames)
 from .vibrato_speed import (_vibrato_first_row, exact_speed,  # noqa: F401
                             exact_speed_pass)
+from .row_gatetimer import (_RG_CHANNEL_TEMPO, _RG_FIRST_CALLS,  # noqa: F401
+                            _RG_FUNK_STATES, _rg_calls, _rg_lane,
+                            _rg_split_plays, _rg_ticks, _RgPlace, _RgSong,
+                            fit_row_gatetimers, held_calls, HeldColumn)
 # Last: this module reads the finished song through `instrument_drop`, which
 # imports names from this package, so they must exist before it loads.
 from .triangle_swing import (_fall_notes, _is_plain, _swing_hold, _swing_notes,  # noqa: F401

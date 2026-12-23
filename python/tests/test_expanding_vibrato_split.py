@@ -175,8 +175,15 @@ def _mega(log, **extra):
 
 
 @needs_corpus
-def test_mega_apocalypse_pattern_0f_is_copied_and_commanded():
+def test_mega_apocalypse_pattern_0f_is_copied_and_commanded(monkeypatch):
     from songview import parse_sng
+    # Without the hits on pattern 15's closing rests (`sfx_trail_rest`): they
+    # rewrite the pattern in place for voice 3 and are not this test's subject.
+    import h2g.goatwriter.sfx_trail_rest as trail
+    monkeypatch.setattr(trail, "sfx_trail_rest_plan",
+                        lambda det, tracks, patterns, out, instr_at, written,
+                        wave_entries, *a: (tracks, patterns, wave_entries,
+                                           written))
     logs = []
     _fid, sng = _mega(logs.append)
     lines = [m for m in logs if m.startswith("Swell pattern split.")]
@@ -368,6 +375,13 @@ def test_with_the_split_and_the_alternation_off_mega_converts_as_it_did(
     monkeypatch.setattr(_SRC, "sfx_rest_click_plan",
                         lambda det, tracks, patterns, out, instr_at, written,
                         wave_entries, *a: (patterns, wave_entries, written))
+    # ... and without the hits on the rests no note follows
+    # (`sfx_trail_rest`), which re-points Mega's orderlist.
+    import h2g.goatwriter.sfx_trail_rest as _STR
+    monkeypatch.setattr(_STR, "sfx_trail_rest_plan",
+                        lambda det, tracks, patterns, out, instr_at, written,
+                        wave_entries, *a: (tracks, patterns, wave_entries,
+                                           written))
     _fid, sng = _mega(lambda m: None, gate_off_firstwave_instruments=())
     # Re-pinned by the -S1 slide frames (wave-program-slide-frames-0797-family):
     # Mega's $09F9/$07E7 slide frames are now semitone counts; with

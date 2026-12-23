@@ -26,10 +26,26 @@ tick, and nothing drifts:
   (a set and a jump) per distinct one.
 
 That moves the cost from table rows to PATTERNS: the turns fall elsewhere in
-each play of a pattern, so nearly every play is a pattern of its own. Plays are
-joined to at most `GT_MAX_PATTERN_ROWS` rows until the table of patterns holds
-them, and past the window the orderlist goes back to the first lap's. A song
-that still does not fit is declined whole, untouched.
+each play of a pattern, so nearly every play is a pattern of its own.
+
+**What ten minutes cost.** The laps of a song do not come round in phase:
+Mozart's 4192 ticks a lap leave every record somewhere else on its band, so
+all of 600 s is 427 patterns and 205 widths of two table rows, against 208 and
+255. The first three minutes are written as they are
+(`PULSE_PHASE_WINDOW_SECONDS`). The rest is said with what patterns are left:
+
+* a lap is cut into as few patterns as it goes in (`_cut_lap`), at the same rows
+  in every lap, and a BLOCK is what lies between two cuts at which every lap
+  sets its width, so any lap's block can stand in for any other's;
+* each later block is played by the stored one whose width stands nearest the
+  original's, summed over its ticks, and the spare patterns go to the blocks
+  that take the most of that distance away per pattern (`_choose_blocks`).
+
+The distance is between the original's own register and ours; no scored column
+enters it. A cut that no longer falls inside a note also gives that note its
+whole length back, which the vibrato's duration gate reads off the pattern.
+The orderlist holds `PULSE_DWELL_SECONDS` of laps and starts over.
+A song whose first three minutes do not fit is declined whole, untouched.
 
 **The call a step sits on.** Tick `j`'s registers show from the call after its
 row's tick 0 (`call_phase.ONSET_CALL`), so its step is that call. A step over
@@ -40,13 +56,13 @@ common period of the row and the frame.
 One tick a row and a step a tick only: a turn inside a row cannot be commanded.
 """
 from collections import Counter
-from math import gcd
-from typing import Dict, List, NamedTuple, Optional, Tuple
+from math import ceil, gcd
+from typing import Callable, Dict, List, NamedTuple, Optional, Tuple
 
 from . import constants as _gw_constants
 from .call_phase import (ONSET_CALL, STARTUP_RESET_CALLS,
                          default_startup_calls)
-from .constants import CMD_TONEPORTA
+from .constants import CMD_TONEPORTA, GT_KEYOFF
 from .pulse import (PACKED_PATTERN_LIMIT, _pulse_program, _setrow, is_hold,
                     packed_pattern_size)
 from .pulse_carry import _sim_at
@@ -54,6 +70,9 @@ from .pulse_carry import _sim_at
 GT_MAX_PATTERN_ROWS = 128          # gcommon.h MAX_PATTROWS
 MODULATION_MAX = 0x7F              # a modulation row's signed speed, up
 MODULATION_MIN = -0x80
+# What the plan is walked and the orderlist written for: a song is judged past
+# its first three minutes too, and a lap that comes round is not the first one.
+PULSE_DWELL_SECONDS = 600.0
 
 
 class Loop(NamedTuple):
@@ -77,12 +96,11 @@ class _Row:
     """One tick of a voice under a sweeping record: where it is, whether its
     command column is free, and what the original's width does on it."""
 
-    __slots__ = ("play", "row", "note", "free", "tick", "loop", "moves",
-                 "width", "own", "num", "entry")
+    __slots__ = ("row", "note", "free", "tick", "loop", "moves", "width",
+                 "own", "num", "entry")
 
-    def __init__(self, play, row, note, free, tick, loop, moves, width, own,
-                 num):
-        self.play, self.row, self.note, self.free = play, row, note, free
+    def __init__(self, row, note, free, tick, loop, moves, width, own, num):
+        self.row, self.note, self.free = row, note, free
         self.tick, self.loop, self.moves = tick, loop, moves
         self.width, self.own, self.num = width, own, num
         self.entry: Optional[Entry] = None
@@ -207,15 +225,15 @@ def lay_loop(speeds: List[int], entries: List[Entry], base: int
 
 
 class _Voice:
-    """One orderlist: its plays (position, pattern, first tick), how many of
-    them are a lap, and the ticks it holds a sweeping record on."""
+    """One orderlist: the first tick of each play of a lap, a lap's ticks and
+    rows, the laps read, and the ticks it holds a sweeping record on."""
 
     def __init__(self, ti: int):
         self.ti = ti
-        self.plays: List[Tuple[int, int, int]] = []
+        self.plays: List[int] = []
         self.lap = 0
-        self.planned = 0        # plays that carry their own commands
-        self.rejoin: Optional[int] = None   # the lap-1 play the rest is
+        self.laps = 1
+        self.source: List[List[int]] = []
         self.rows: List[_Row] = []
 
 
@@ -224,62 +242,77 @@ def _rows_of(pattern: List[int]) -> int:
                  if pattern[4 * r] == 0xFF), len(pattern) // 4)
 
 
-def _read_voice(ti: int, track, patterns, planned: dict, sims: dict,
-                event_rows: dict, horizon: float
-                ) -> Optional[_Voice]:
-    """The voice's plays and its sweeping ticks up to the first play that
-    starts past `horizon`; None where a note has no plan or two voices hold
-    its record still."""
-    from ..patterns import (GT_ORDER_RESTART, MAX_PATTERNS, _phase_note_rows)
-    v = _Voice(ti)
+def _lap_of(ti: int, track, patterns, events: dict
+            ) -> Optional[Tuple[_Voice, set, bool]]:
+    """(the voice with one lap of its rows, the rows of it that fetch, whether
+    each byte is one play), or None where the loop enters the song's middle."""
+    from ..patterns import GT_ORDER_RESTART, MAX_PATTERNS
     end = next((k for k, b in enumerate(track) if b == GT_ORDER_RESTART),
                len(track))
     body = track[:end]
-    if any(b >= MAX_PATTERNS or b >= len(patterns) for b in body):
-        return None             # a repeat or a transpose: not one play a byte
-    now = 0
-    for pos, b in enumerate(body):
-        v.plays.append((pos, b, now))
-        now += _rows_of(patterns[b])
-    restart = track[end + 1] if end + 1 < len(track) else 0
-    v.lap = next((p for p in range(1, end + 1) if end % p == 0
-                  and body[p:] == body[:end - p]), end)
-    reached = next((i for i, p in enumerate(v.plays) if p[2] >= horizon), end)
-    v.planned = max(reached, v.lap)
-    if v.planned < end:
-        v.rejoin = v.planned % v.lap
-    if restart:
-        return None             # the loop enters a run the first lap set up
+    if not body or (end + 1 < len(track) and track[end + 1]):
+        return None
+    lap = next((p for p in range(1, end) if end % p == 0
+                and body[p:] == body[:end - p]), end)
+    v, fetched = _Voice(ti), set()
+    plain = True
+    for b in body[:lap]:
+        if b >= MAX_PATTERNS or b >= len(patterns):
+            plain = False
+            continue
+        pattern = patterns[b]
+        v.plays.append(v.lap)
+        marks = events.get(b)
+        for r in range(_rows_of(pattern)):
+            row = list(pattern[4 * r:4 * r + 4])
+            v.source.append(row)
+            if (r in marks if marks is not None     # `_triangle_rows`' rule
+                    else row[0] == GT_KEYOFF or row[1]):
+                fetched.add(v.lap)
+            v.lap += 1
+    return (v, fetched, plain) if v.lap else None
+
+
+def _read_voice(v: _Voice, planned: dict, sims: dict, fetched: set,
+                window: float) -> bool:
+    """Fill in the voice's sweeping ticks over its laps; False where a note has
+    no plan or, before tick `window`, two voices hold its record still. A hold
+    behind that is read as the sweep it opens on: Mozart has two such notes in
+    ten minutes."""
+    from ..patterns import _phase_note_rows
+    pattern = sum(v.source, [])
     live, num, sim, sign = 0, None, None, 1
-    for i in range(v.planned):
-        pos, b, now = v.plays[i]
-        pattern, fetched = patterns[b], event_rows.get(b)
+    for lap in range(v.laps):
+        now = lap * v.lap
         for r, kind, instr in _phase_note_rows(pattern, live, sims):
             live = instr or live
             tie = kind == "note" and pattern[4 * r + 2] == CMD_TONEPORTA
             note = kind == "note" and not tie
             own = False
-            if note or (tie and (ti, pos, r) in planned):
+            if note or (tie and (v.ti, lap, r) in planned):
                 was = sim.width if sim is not None and num == instr else None
                 num, sim = instr, None
                 if instr in sims:
-                    phase = planned.get((ti, pos, r))
-                    if phase is None or is_hold(phase[1]):
-                        return None
+                    phase = planned.get((v.ti, lap, r))
+                    if phase is None:
+                        return False
+                    if is_hold(phase[1]):
+                        if now + r < window:
+                            return False
+                        phase = (phase[0], 1)
                     sim = _sim_at(sims[instr], phase)
                     own, sign = was == sim.width, phase[1]
             if sim is None:
                 continue
-            moves = not (kind == "note"
-                         or (fetched is not None and r in fetched))
+            moves = kind != "note" and r not in fetched
             if moves:
                 before = sim.width
                 sim.advance(1)
                 sign = 1 if 0 < (sim.width - before) % 0x1000 < 0x800 else -1
-            v.rows.append(_Row(i, r, note, pattern[4 * r + 2] == 0, now + r,
-                               Loop(sim.step, sign, ti // 3), moves,
+            v.rows.append(_Row(r, note, pattern[4 * r + 2] == 0, now + r,
+                               Loop(sim.step, sign, v.ti // 3), moves,
                                sim.width, own or not (note or tie), num))
-    return v
+    return True
 
 
 def _plan_voice(v: _Voice, clock: Clock,
@@ -297,22 +330,6 @@ def _plan_voice(v: _Voice, clock: Clock,
                 x.entry, held = want, x.loop
             else:
                 held = None
-
-
-def _rejoin_entry(v: _Voice, clock: Clock,
-                  speeds: Dict[Loop, List[int]]) -> Optional[_Row]:
-    """The row of the lap's play the orderlist goes back to that sets the
-    lap's own width again, or None where that play needs none."""
-    for x in v.rows:
-        if x.play < v.rejoin or not x.free:
-            continue
-        if x.entry is not None and x.entry.width is not None:
-            return None
-        y = _Row(x.play, x.row, x.note, True, x.tick, x.loop, x.moves,
-                 x.width, True, x.num)
-        y.entry = _enter(y, y.loop, y.width, clock, speeds[y.loop])
-        return y
-    return None
 
 
 def _apart(a: int, b: int) -> int:
@@ -349,56 +366,215 @@ def _share_widths(rows: List[_Row], spans: Dict[int, int], room: int,
         moved += 1
 
 
-def _join(plays: List[List[List[int]]], cuts: List[set], room: int,
-          size_limit: int) -> Optional[List[List[int]]]:
-    """Join neighbouring plays of a voice, the shortest pairs first, until
-    their distinct patterns fit in `room`: the play each joined pattern starts
-    at, per voice, or None where they never do. `plays[v]` is a voice's
-    patterns as flat rows, joined in place; `cuts[v]` the plays a pattern must
-    start at. A pattern played twice is not joined: it is one already."""
-    starts = [list(range(len(voice))) for voice in plays]
+def _cut_lap(ticks: int, may: List[int], sets: set, fits
+             ) -> List[List[int]]:
+    """The ways to cut a lap of `ticks`, each a list of rows with 0 and the end
+    in it: the fewest pieces `fits(start, end)` allows, then every larger
+    number that puts more of the cuts on `sets`. `may` are the rows it may be
+    cut at."""
+    at = sorted({0, ticks} | {r for r in may if 0 < r < ticks})
+    # row: {pieces up to it: (cuts on `sets`, the row before)}
+    best: Dict[int, Dict[int, Tuple[int, int]]] = {0: {0: (0 in sets, 0)}}
+    for i, end in enumerate(at[1:], 1):
+        mine: Dict[int, Tuple[int, int]] = {}
+        for a in at[:i]:
+            if end - a > GT_MAX_PATTERN_ROWS or not best[a] or not fits(a, end):
+                continue
+            for n, (on, _) in best[a].items():
+                way = (on + (end in sets), a)
+                if n + 1 not in mine or way > mine[n + 1]:
+                    mine[n + 1] = way
+        best[end] = mine
+    ways, most = [], -1
+    for n in sorted(best[ticks]):
+        if best[ticks][n][0] <= most:
+            continue
+        most = best[ticks][n][0]
+        cuts, end, k = [ticks], ticks, n
+        while end:
+            end, k = best[end][k][1], k - 1
+            cuts.append(end)
+        ways.append(cuts[::-1])
+    return ways
+
+
+class _Block:
+    """One stretch of a voice that opens on a width of its own: its orderlist,
+    its number within the lap (-1: the first lap's lead-in), its first tick,
+    its patterns, and per tick the original's width and the one these patterns
+    play (None off a sweep)."""
+
+    __slots__ = ("voice", "part", "tick", "plays", "theirs", "ours",
+                 "known")
+
+    def __init__(self, voice: int, part: int, tick: int, plays: List[bytes],
+                 theirs: list, ours: list):
+        self.voice, self.part, self.tick = voice, part, tick
+        self.plays, self.theirs, self.ours = plays, theirs, ours
+        self.known: Dict[int, Optional[int]] = {}
+
+    def off(self, other: "_Block") -> Optional[int]:
+        """How far `other` played here stands from the original, summed; None
+        where it is over before this is."""
+        if id(other) not in self.known:
+            self.known[id(other)] = (
+                None if len(other.ours) < len(self.theirs) else
+                sum(_apart(a, b) for a, b in zip(self.theirs, other.ours)
+                    if a is not None and b is not None))
+        return self.known[id(other)]
+
+
+def _ways_of(v: _Voice, index: Dict[Entry, int], default: dict
+             ) -> List[Tuple[List[_Block], List[_Block]]]:
+    """The voice's laps with their commands, each way a lap can be cut: its
+    blocks and what else they can play (`_first_lap_again`). `default` is the
+    entry a record's own pointer names."""
+    from ..patterns import CMD_SETPULSEPTR, MAX_TRACK_LEN
+    lap, total = v.lap, v.lap * v.laps
+    song = [list(row) for row in v.source * v.laps]
+    theirs: list = [None] * total
+    ours: list = [None] * total
+    sets: List[set] = [set() for _ in range(v.laps)]
+    off = 0
+    for x in v.rows:
+        if x.entry is not None:
+            if x.entry.width is not None:
+                off = x.entry.width - x.width
+                sets[x.tick // lap].add(x.tick % lap)
+            if not (x.note and x.entry == default[x.num]):
+                song[x.tick][2:] = [CMD_SETPULSEPTR, index[x.entry]]
+        theirs[x.tick] = x.width
+        ours[x.tick] = x.width + off
+    # Where every lap sets its width, any lap's rows can go on from any
+    # other's; the first lap's own start is no other lap's.
+    free = (set.intersection(*sets[1:]) & (sets[0] | {0})
+            if v.laps > 1 else {0})
+    # At most what each row packs to (`packed_pattern_size`), summed: most
+    # stretches fit by that alone.
+    most = [0]
+    for r in range(lap):
+        most.append(most[-1] + max(
+            1 + bool(song[k + r][1]) + (2 if song[k + r][2]
+                                        else bool(r and song[k + r - 1][2]))
+            for k in range(0, total, lap)))
+
+    def fits(a: int, b: int) -> bool:
+        return most[b] - most[a] < PACKED_PATTERN_LIMIT or all(
+            packed_pattern_size([tuple(r) for r in song[k + a:k + b]])
+            <= PACKED_PATTERN_LIMIT for k in range(0, total, lap))
+    notes = [x.tick for x in v.rows if x.note and x.tick < lap]
+    cut = [_blocks_of(v, c, free, song, theirs, ours)
+           for c in _cut_lap(lap, v.plays + notes, free, fits)
+           if free & set(c[:-1])
+           and v.laps * (len(c) - 1) + 2 <= MAX_TRACK_LEN - 1]
+    return [(blocks, _first_lap_again(v, blocks)) for blocks in cut]
+
+
+def _blocks_of(v: _Voice, cuts: List[int], free: set, song: List[List[int]],
+               theirs: list, ours: list) -> List[_Block]:
+    """The voice's laps as blocks: from a cut on a row of `free` to the next."""
+    total = v.lap * v.laps
+    every = [k * v.lap + c for k in range(v.laps) for c in cuts[:-1]] + [total]
+    opens = [c for c in cuts[:-1] if c in free]
+    heads = [(k * v.lap + c, n) for k in range(v.laps)
+             for n, c in enumerate(opens)]
+    if heads[0][0]:
+        heads.insert(0, (0, -1))
+    out = []
+    for (a, part), b in zip(heads, [h[0] for h in heads[1:]] + [total]):
+        at = [c for c in every if a <= c <= b]
+        out.append(_Block(v.ti, part, a, [bytes(sum(song[c:d], []))
+                                          for c, d in zip(at, at[1:])],
+                          theirs[a:b], ours[a:b]))
+    return out
+
+
+def _first_lap_again(v: _Voice, blocks: List[_Block]) -> List[_Block]:
+    """What else a block over the seam of two laps can play: its own way to the
+    end of the lap and then the first lap's lead-in, which opens on a width."""
+    if blocks[0].part >= 0:
+        return []
+    lead, out = blocks[0], []
+    for b in blocks[1:]:
+        tail = -b.tick % v.lap
+        if b.part == blocks[-1].part and len(b.ours) == tail + len(lead.ours):
+            keep = len(b.plays) - len(lead.plays)
+            out.append(_Block(v.ti, b.part, b.tick,
+                              b.plays[:keep] + lead.plays, b.theirs,
+                              b.ours[:tail] + lead.ours))
+    return out
+
+
+def _choose_blocks(blocks: List[_Block], others: List[_Block], window: float,
+                   room: int) -> Optional[List[_Block]]:
+    """The block each of `blocks` is played by. Those that open before `window`
+    are themselves; each other is the nearest one stored, and patterns are
+    spent on the block (or one of `others`) that takes the most distance away
+    for each. None where that is more than `room`."""
+    held = {p for b in blocks if b.tick < window for p in b.plays}
+    if len(held) > room:
+        return None
+    groups: Dict[tuple, List[int]] = {}
+    every = blocks + others
+    for n, b in enumerate(every):
+        groups.setdefault((b.voice, b.part), []).append(n)
+    takes = [n if b.tick < window else None for n, b in enumerate(blocks)]
+    left = [0 if t is not None else 0x1000 * (1 + len(blocks[n].theirs))
+            for n, t in enumerate(takes)]       # nothing stored: worst of all
+    # {a block that could be stored: {the ones it could play: how far off}}
+    apart: Dict[int, Dict[int, int]] = {}
+    for same in groups.values():
+        late = [n for n in same if n < len(blocks) and takes[n] is None]
+        for o in same:
+            if late:
+                apart[o] = {n: d for n in late
+                            if (d := blocks[n].off(every[o])) is not None}
+
+    def store(o: int) -> None:
+        held.update(every[o].plays)
+        for n, d in apart[o].items():
+            if d < left[n]:
+                left[n], takes[n] = d, o
+    for o in apart:
+        if o < len(blocks) and blocks[o].tick < window:
+            store(o)
+    news = {o: set(every[o].plays) for o in apart}
     while True:
-        uses = Counter(bytes(p) for voice in plays for p in voice)
-        if len(uses) <= room:
-            return starts
-        pairs = []
-        for v, voice in enumerate(plays):
-            for i, (a, b) in enumerate(zip(voice, voice[1:])):
-                rows = (len(a) + len(b)) // 4
-                if (starts[v][i + 1] in cuts[v] or rows > GT_MAX_PATTERN_ROWS
-                        or uses[bytes(a)] > 1 or uses[bytes(b)] > 1):
-                    continue
-                both = a + b
-                if packed_pattern_size([tuple(both[k:k + 4]) for k in
-                                        range(0, len(both), 4)]) <= size_limit:
-                    pairs.append((rows, v, i))
-        if not pairs:
-            return None
-        _, v, i = min(pairs)
-        plays[v][i:i + 2] = [plays[v][i] + plays[v][i + 1]]
-        del starts[v][i + 1]
+        best = None
+        for o, reach in apart.items():
+            new = len(news[o] - held)
+            gain = sum(left[n] - d for n, d in reach.items() if d < left[n])
+            if gain and len(held) + new <= room and (
+                    best is None or gain * best[1] > best[0] * new):
+                best = (gain, new, o)
+        if best is None:
+            break
+        store(best[2])
+    if None in takes:
+        return None
+    return [every[t] for t in takes]
 
 
 def lay_dwelling_loops(sid, det, instr_used: int, multiplier: int, plan: tuple,
                        sims: dict, tracks, patterns, row_ticks: List[int],
                        row_calls: List[int], event_rows: Optional[dict],
-                       lead: int, limit: int, heard_seconds: float,
-                       startup: Optional[int] = None, log=None
+                       lead: int, limit: int, exact_seconds: float,
+                       walk: Callable, startup: Optional[int] = None, log=None
                        ) -> Optional[tuple]:
     """(entries, starts) with every sweeping record on a pair of loops that
     dwell as the player does, the commands written into `patterns` and
     `tracks`; or None, with neither touched, where that cannot be said.
+    `walk(tracks, patterns, event_rows)` is the walk that made `plan`, and is
+    asked for `PULSE_DWELL_SECONDS`: the first `exact_seconds` are said step by
+    step, the rest as near as the patterns left over come.
     `startup` is the packed song's startup row in calls
     (`call_phase.StartupPhase.tempo`), None for gt2reloc's default."""
     def no(why: str) -> None:
         if log:
             log(f"Pulse dwell.............: {why}; not laid")
 
-    from ..patterns import (CMD_SETPULSEPTR, GT_END_PATTERN,
-                            GT_ORDER_RESTART)
+    from ..patterns import GT_END_PATTERN, GT_ORDER_RESTART, MAX_PATTERNS
     phases, writes = plan
-    planned = {(ti, pos, r): ph for ti, pos, rows in writes
-               for r, (_, ph) in rows.items()}
     live = {n: s for n, s in sims.items() if n in phases}
     if any(getattr(s, "FIXED_DIRECTION", None) is not None
            for s in live.values()):
@@ -412,15 +588,33 @@ def lay_dwelling_loops(sid, det, instr_used: int, multiplier: int, plan: tuple,
     if any(row_ticks[ti // 3] != 1 for ti in sweeping):
         return no(f"rows of {max(row_ticks[ti // 3] for ti in sweeping)} "
                   "ticks, inside which a turn cannot be commanded")
+    if any(row_calls[ti // 3] < 3 for ti in sweeping):
+        return no("a tick under three calls has no call to stand still on")
+    if len(tracks) > MAX_PATTERNS:
+        return no(f"{len(tracks)} orderlists to walk at once")
+    # The song written out: a lap of a voice is one pattern, played as often as
+    # ten minutes take, so the walk's first pass is the whole of them.
+    read: List[Tuple[_Voice, set, bool]] = []
+    window: Dict[int, float] = {}       # the ticks said step by step
+    for ti, track in enumerate(tracks):
+        got = _lap_of(ti, track, patterns, event_rows or {})
+        if got is None:
+            return no(f"orderlist {ti} goes back into its middle")
+        v = got[0]
+        ticks = 50 * multiplier / (row_calls[ti // 3] * row_ticks[ti // 3])
+        v.laps = max(1, ceil(PULSE_DWELL_SECONDS * ticks / v.lap))
+        window[ti] = exact_seconds * ticks
+        read.append(got)
+    long = walk([[v.ti] * v.laps + [GT_ORDER_RESTART, 0] for v, _, _ in read],
+                [sum(v.source, []) + [GT_END_PATTERN, 0, 0, 0]
+                 for v, _, _ in read],
+                {v.ti: frozenset(marks) for v, marks, _ in read})
+    planned = {(ti, pos, r): ph for ti, pos, rows in (long or ((), ()))[1]
+               for r, (_, ph) in rows.items()}
     voices: List[_Voice] = []
     for ti in sorted(sweeping):
-        d = row_calls[ti // 3]
-        if d < 3:
-            return no("a tick under three calls has no call to stand still on")
-        v = _read_voice(ti, tracks[ti], patterns, planned, live,
-                        event_rows or {},
-                        heard_seconds * 50 * multiplier / d)
-        if v is None:
+        v, marks, plain = read[ti]
+        if not plain or not _read_voice(v, planned, live, marks, window[ti]):
             return no(f"orderlist {ti} holds a note or a loop it cannot place")
         voices.append(v)
     clocks = {v.ti // 3: Clock(first, row_calls[v.ti // 3], multiplier)
@@ -436,23 +630,31 @@ def lay_dwelling_loops(sid, det, instr_used: int, multiplier: int, plan: tuple,
                         return no(f"a step of ${loop.step:X} does not fit "
                                   f"{multiplier} call(s) of one frame")
                     speeds[loop] = calls
+    # Every width-less entry the ten minutes ask, and the widths of the first
+    # three: a later one takes the nearest of those at the same entry.
     commanded: List[_Row] = []
-    rejoins: Dict[int, _Row] = {}
+    later: List[_Row] = []
     spans: Dict[int, int] = {}
     for v in voices:
         _plan_voice(v, clocks[v.ti // 3], speeds)
         mine = [x for x in v.rows if x.entry is not None]
-        commanded += mine
-        sets = [x for x in mine if x.entry.width is not None]
+        heard = [x for x in mine if x.tick < window[v.ti]]
+        commanded += heard
+        later += mine[len(heard):]
+        sets = [x for x in heard if x.entry.width is not None]
         for x, y in zip(sets, sets[1:] + [None]):
             spans[id(x)] = (y.tick if y else v.rows[-1].tick + 1) - x.tick
-        if v.rejoin:
-            y = _rejoin_entry(v, clocks[v.ti // 3], speeds)
-            if y is not None:
-                rejoins[v.ti] = y
-                spans[id(y)] = v.plays[v.lap - 1][2] - y.tick
     if not commanded:
         return no("no note of a sweeping record in the window")
+
+    def shape(e: Entry) -> tuple:
+        return e[:3] + (e.width is None,)
+    shapes = {shape(x.entry) for x in commanded}
+    extra: List[_Row] = []
+    for x in later:
+        if shape(x.entry) not in shapes:
+            shapes.add(shape(x.entry))
+            extra.append(x)
 
     # The entry most of a record's notes ask is its own pulse pointer, which
     # the note init loads by itself.
@@ -492,66 +694,64 @@ def lay_dwelling_loops(sid, det, instr_used: int, multiplier: int, plan: tuple,
             index.update(at)
         return table, index
 
-    everything = commanded + list(rejoins.values())
-    got = _share_widths(everything, spans,
-                        _gw_constants.GT_MAX_TABLELEN - base, lay)
-    if got is None:
-        return no("the loops do not fit the pulse table")
-    table, index, shared = got
-
-    # Every play's rows with its commands, then the plays joined to fit.
-    laid: List[List[List[int]]] = []
-    cuts: List[set] = []
-    reset: Dict[int, List[int]] = {}
-    for v in voices:
-        by_play: Dict[int, List[_Row]] = {}
-        for x in v.rows:
-            if x.entry is not None and not (
-                    x.note and x.entry == default[x.num]):
-                by_play.setdefault(x.play, []).append(x)
-
-        def written(i: int, extra: Optional[_Row] = None) -> List[int]:
-            b = v.plays[i][1]
-            flat = list(patterns[b][:4 * _rows_of(patterns[b])])
-            for x in by_play.get(i, []) + ([extra] if extra else []):
-                flat[4 * x.row + 2] = CMD_SETPULSEPTR
-                flat[4 * x.row + 3] = index[x.entry]
-            return flat
-
-        laid.append([written(i) for i in range(v.planned)])
-        marks = set(range(0, v.planned, v.lap))
-        again = rejoins.get(v.ti)
-        if v.rejoin:
-            marks.add(v.rejoin)
-        if again is not None:
-            marks |= {again.play, again.play + 1}
-            reset[v.ti] = written(again.play, again)
-        cuts.append(marks)
     mine = {v.ti for v in voices}
     kept = {b for ti, t in enumerate(tracks) if ti not in mine
             for b in t[:next((k for k, b in enumerate(t)
                               if b == GT_ORDER_RESTART), len(t))]
             if b < len(patterns)}
-    before = len({bytes(p) for voice in laid for p in voice}) + len(reset)
-    at_play = _join(laid, cuts, limit - len(kept) - len(reset),
-                    PACKED_PATTERN_LIMIT)
-    if at_play is None:
-        return no(f"{before} patterns of its own beside {len(kept)}, more "
-                  f"than {limit} even joined to {GT_MAX_PATTERN_ROWS} rows")
-    # Behind the window, the first lap again from where it stands.
-    for v, voice, begins in zip(voices, laid, at_play):
-        if v.rejoin:
-            again = rejoins.get(v.ti)
-            voice += [reset[v.ti] if again is not None and i == again.play
-                      else p for i, p in zip(begins, list(voice))
-                      if v.rejoin <= i < v.lap]
+    room = limit - len(kept)
+    early = min(window[v.ti] for v in voices)
+    got = _share_widths(commanded + extra, spans,
+                        _gw_constants.GT_MAX_TABLELEN - base, lay)
+    if got is None:
+        return no("the loops do not fit the pulse table")
+    table, index, shared = got
+    said: Dict[tuple, List[Entry]] = {}
+    for e in index:
+        said.setdefault(shape(e), []).append(e)
+    ways: List[list] = []       # per voice, its laps cut each way they can be
+    for v in voices:
+        for x in v.rows:
+            if x.entry is not None and x.entry not in index:
+                x.entry = min(said[shape(x.entry)], key=lambda e: (
+                    _apart(e.width, x.width), e.width))
+        ways.append(_ways_of(v, index, default))
+        if not ways[-1]:
+            return no(f"orderlist {v.ti} does not go in patterns with a row "
+                      "every lap sets a width on")
+
+    def played(pick: List[int]) -> Optional[tuple]:
+        blocks = [b for w, k in zip(ways, pick) for b in w[k][0]]
+        others = [b for w, k in zip(ways, pick) for b in w[k][1]]
+        takes = _choose_blocks(blocks, others, early, room)
+        return takes and (sum(b.off(by) for b, by in zip(blocks, takes)),
+                          blocks, takes)
+    # More pieces a lap are more places to change lap at and fewer patterns to
+    # spare: each voice takes the cut that leaves the least distance in all.
+    pick = [0] * len(voices)
+    best = played(pick)
+    again = True
+    while again:
+        again = False
+        for n, w in enumerate(ways):
+            for k in range(len(w)):
+                trial = pick[:n] + [k] + pick[n + 1:]
+                now = played(trial) if trial != pick else None
+                if now and (best is None or now[0] < best[0]):
+                    best, pick, again = now, trial, True
+    if best is None:
+        return no(f"more patterns than {limit} for {exact_seconds:g} s beside "
+                  f"{len(kept)}")
+    _, blocks, takes = best
+    laid: List[List[bytes]] = [
+        [p for b, by in zip(blocks, takes) if b.voice == v.ti
+         for p in by.plays[:len(b.plays)]] for v in voices]
 
     # Each pattern in a slot nothing else plays, its source's own if it can.
     slot: Dict[bytes, int] = {}
     free = [b for b in range(len(patterns)) if b not in kept]
     for voice in laid:
-        for flat in voice:
-            key = bytes(flat)
+        for key in voice:
             if key in slot:
                 continue
             if free:
@@ -559,10 +759,10 @@ def lay_dwelling_loops(sid, det, instr_used: int, multiplier: int, plan: tuple,
             else:
                 at = len(patterns)
                 patterns.append([])
-            patterns[at][:] = flat + [GT_END_PATTERN, 0, 0, 0]
+            patterns[at][:] = list(key) + [GT_END_PATTERN, 0, 0, 0]
             slot[key] = at
     for v, voice in zip(voices, laid):
-        tracks[v.ti][:] = [slot[bytes(p)] for p in voice] + [
+        tracks[v.ti][:] = [slot[p] for p in voice] + [
             GT_ORDER_RESTART, 0]
     entries += table
     for n, e in default.items():
@@ -572,11 +772,23 @@ def lay_dwelling_loops(sid, det, instr_used: int, multiplier: int, plan: tuple,
         count = Counter("width" if x.entry.width is not None else
                         "note" if x.note else
                         "turn" if x.moves else "fetch" for x in commanded)
+        late = [(b, by) for b, by in zip(blocks, takes) if b.tick >= early]
+        far = []
+        for part in ([(b, by) for b, by in zip(blocks, takes)
+                      if b.tick < early], late):
+            for v in voices:
+                held = [(b, by) for b, by in part if b.voice == v.ti]
+                far.append(sum(b.off(by) for b, by in held) // max(1, sum(
+                    w is not None for b, _ in held for w in b.theirs)))
         log(f"Pulse dwell.............: {len(live)} sweeping record(s) on "
             f"{len({e.loop for e in index})} endless loop(s), {len(entries)} "
             f"table row(s); {count['note']} note(s) run on, {count['turn']} "
             f"turn(s) and {count['fetch']} fetch(es) named, {count['width']} "
-            f"width(s) set ({shared} shared with a neighbour); {before} "
-            f"pattern(s) for its plays, joined to {len(slot)}, "
-            f"{len(patterns)} in all")
+            f"width(s) set in {exact_seconds:g} s ({shared} shared with a "
+            f"neighbour); {len(slot)} pattern(s) for "
+            f"{max(v.laps for v in voices)} lap(s), {len(patterns)} in all, "
+            f"{sum(by is b for b, by in late)} of {len(late)} later block(s) "
+            "their own; the width off by "
+            + ", ".join(f"${d:X}" for d in far[:len(voices)]) + " a tick, "
+            + ", ".join(f"${d:X}" for d in far[len(voices):]) + " later")
     return entries, starts

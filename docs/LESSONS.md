@@ -3455,3 +3455,7 @@ carries as headlines. Every figure carries its version; none is live.
   half-written render; `tests/conftest.py` takes a lock file in `build/audio`
   around it. 3079.86 s serial -> 834.89 s (v0.5.604), the same 7148 passed and
   25 skipped, the same skip locations; the floor is one 417 s test.
+
+## What `-t 180` could not see (v0.5.747, 2026-12-23; historical)
+
+At `-t 600` on v0.5.746 Knucklebusters_1 played 2421 of 3417 attacks and read .68 aud in its last minute, while every note matched at `-t 180`. A notes-only check of all 93 scored rows took 3 minutes and found real late losses in five songs. Warhawk and Pandora also scored lower with equal note counts: the matcher had aligned on the wrong repeat. Two harness runs over the same song at once hit the render-cache race above (an empty recording, a shape error in `_scored_sounding`); the same run alone was clean.

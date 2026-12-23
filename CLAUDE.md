@@ -224,6 +224,10 @@ and numbers (v0.5.698 restage: listen + heard left it at v0.5.694).
   that gets the record is built TWICE: `convert` rebuilds it with
   `gate_off_firstwave` on every instrument and keeps that build only where
   `add_startup_tempo` then writes the record (`call_phase.GATE_OFF_FIRSTWAVE`).
+- **A gatetimer must fit the shortest row its instrument is held on**, not the
+  row its subtune opens on: the packed player fetches a voice's next row only
+  on the call where the counter equals it, so a mid-song `$FD` that shortens
+  the row stalls the voice for good (`goatwriter/row_gatetimer.py`, v0.5.747).
 - **Row 0's command column belongs to the subtune's clock.** `apply_tempos`
   skips a pattern whose command column is occupied, so a row-0 command costs
   that subtune its `CMD_SETTEMPO`. A new row-0 command must declare itself in
@@ -330,6 +334,8 @@ since v0.5.489; numbers across either change are not comparable.
   known-good build.
 - Before calling a drop in a lag-sensitive column real, score it at
   neighbouring lags and read the per-note delta: one lag is not a clock.
+- `-t 180` cannot see a voice that stops or a pass that ends after three
+  minutes: run an A/B at `-t 600` too and split `aud_timeline` at 180 s.
 - A low score is a claim about the harness until `--diagnose` says otherwise.
 - `startup_lag` is estimated, never fitted; read register agreement beside both
   sides' note counts.

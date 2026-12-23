@@ -24,6 +24,16 @@ from h2g.goatwriter import FIRSTWAVE_DRUM_INIT, FIRSTWAVE_FREERUN  # noqa: E402
 REPO_ROOT = pathlib.Path(__file__).resolve().parents[2]
 
 
+def _no_trailing_rest_clicks(monkeypatch):
+    """The IK+ clone `sfx_trail_rest` adds carries its drum record's name and
+    is no record of the player's."""
+    import h2g.goatwriter.sfx_trail_rest as trail
+    monkeypatch.setattr(trail, "sfx_trail_rest_plan",
+                        lambda det, tracks, patterns, out, instr_at, written,
+                        wave_entries, *a: (tracks, patterns, wave_entries,
+                                           written))
+
+
 def _firstwaves(sfx_drum: bool, shipped: bool = False) -> list:
     """IK_plus's firstwaves under its preset. Since v0.5.682 the preset also
     ships pitch_seq / two_stage / sfx_drum_bandpass, which re-lay the
@@ -45,7 +55,8 @@ def _firstwaves(sfx_drum: bool, shipped: bool = False) -> list:
 
 
 @needs_corpus
-def test_ik_plus_drum_alone_records_open_the_init_call_gate_clear():
+def test_ik_plus_drum_alone_records_open_the_init_call_gate_clear(monkeypatch):
+    _no_trailing_rest_clicks(monkeypatch)
     off, on = _firstwaves(False), _firstwaves(True)
     assert len(off) == len(on) > 0
     changed = [(a, b) for a, b in zip(off, on) if a != b]

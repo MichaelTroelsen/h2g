@@ -64,7 +64,7 @@ def _voice(step, lengths, first):
             was = v.rows[-1].width if v.rows else None
             up = (sim.direction if was in (None, sim.width)
                   else 1 if 0 < (sim.width - was) % 0x1000 < 0x800 else -1)
-            v.rows.append(pd._Row(0, tick, k == 0, True, tick,
+            v.rows.append(pd._Row(tick, k == 0, True, tick,
                                   pd.Loop(step, up, 0), k > 0, sim.width,
                                   tick > 0, 1))
             widths.append(sim.width)
@@ -187,11 +187,47 @@ def test_mozarts_width_moves_as_often_as_the_originals():
         assert abs(got - want) <= 0.02 * want, (v, got, want)
 
 
+def test_a_lap_is_cut_in_as_few_pieces_as_it_goes_in():
+    """Eight plays of 32 rows are two patterns of 128; a third piece is worth
+    naming only where it puts one more cut on a row that sets a width."""
+    plays = list(range(0, 256, 32))
+    every = pd._cut_lap(256, plays, {0, 96, 192}, lambda a, b: True)
+    assert every == [[0, 128, 256], [0, 96, 192, 256]]
+    # A stretch that packs too large is no piece.
+    assert pd._cut_lap(256, plays, {0}, lambda a, b: b - a <= 64) == [
+        [0, 64, 128, 192, 256]]
+    assert pd._cut_lap(256, [0], {0}, lambda a, b: True) == []
+
+
+def _block(part, tick, name, theirs, ours=None):
+    return pd._Block(0, part, tick, [name], theirs, ours or theirs)
+
+
+def test_a_later_block_is_the_nearest_stored_one_and_patterns_go_where_far():
+    """Four laps of two blocks, the first lap exact: with no pattern to spare
+    the rest are the first lap's, and each spare one goes to the block that
+    takes the most distance away -- which another lap then plays too."""
+    w = {(0, 0): 0x100, (0, 1): 0x100, (1, 0): 0x110, (1, 1): 0x480,
+         (2, 0): 0x120, (2, 1): 0x900, (3, 0): 0x130, (3, 1): 0x910}
+    blocks = [_block(p, 100 * k + 50 * p, b"%d%d" % (k, p), [w[k, p]] * 50)
+              for k in range(4) for p in (0, 1)]
+
+    def plays(room):
+        return [b.plays[0].decode() for b in
+                pd._choose_blocks(blocks, [], 100, room)]
+    assert plays(2) == ["00", "01"] * 4
+    assert plays(3) == ["00", "01", "00", "01", "00", "21", "00", "21"]
+    assert plays(4) == ["00", "01", "00", "11", "00", "21", "00", "21"]
+    assert pd._choose_blocks(blocks, [], 100, 1) is None
+
+
 @needs_corpus
-def test_joining_the_plays_moves_no_note(monkeypatch):
-    """Two laps of rows before and after, whatever pattern they are in: the
-    note and instrument columns are the same and only an empty command column
-    was written."""
+def test_mozart_is_laid_for_ten_minutes(monkeypatch):
+    """The laps before and after, whatever pattern a row is in: the note and
+    instrument columns are the same and only an empty command column was
+    written. The orderlists reach ten minutes, no lap behind the third minute
+    is simply the first one again, and the width each voice plays there stands
+    nearer the original's than the first lap's would."""
     seen = {}
     real = convert_module.lay_dwelling_loops
 
@@ -201,14 +237,25 @@ def test_joining_the_plays_moves_no_note(monkeypatch):
         seen["now"], seen["got"] = copy.deepcopy((tracks, patterns)), got
         return got
 
+    picked = []
+    choose = pd._choose_blocks
+
+    def watch(blocks, *a):
+        got = choose(blocks, *a)
+        picked.append((blocks, got))
+        return got
+
     monkeypatch.setattr(convert_module, "lay_dwelling_loops", spy)
+    monkeypatch.setattr(pd, "_choose_blocks", watch)
     convert_module.convert(str(CORPUS / "Mozart.sid"), log=lambda m: None,
                            **_opts("Mozart.sid"))
     assert seen["got"] is not None
+    lap, laps = 4192, 5
+    assert lap * laps * 3 / 2 / 50 > pd.PULSE_DWELL_SECONDS
     for was, now in zip(seen["was"][0], seen["now"][0]):
-        a = list(_rows(was, seen["was"][1]))
+        a = list(_rows(was, seen["was"][1]))[:lap] * laps
         b = list(_rows(now, seen["now"][1]))
-        assert len(b) == 2 * 4192 and len(a) == 3 * 4192
+        assert len(b) == lap * laps and len(now) < 255
         named = 0
         for x, y in zip(a, b):
             assert x[:2] == y[:2]
@@ -216,6 +263,24 @@ def test_joining_the_plays_moves_no_note(monkeypatch):
                 assert x[2] == 0 and y[2] == CMD_SETPULSEPTR
                 named += 1
         assert named > 300
+
+    def far(blocks, takes):
+        out = [0, 0, 0]
+        for b, by in zip(blocks, takes):
+            if b.tick >= 6000:
+                out[b.voice] += b.off(by)
+        return out
+    best = min((sum(b.off(by) for b, by in zip(blocks, got)), n)
+               for n, (blocks, got) in enumerate(picked) if got)[1]
+    blocks, got = picked[best]
+    first = {(b.voice, b.part): b for b in reversed(blocks) if b.part >= 0
+             and len(b.ours) >= max(len(o.ours) for o in blocks
+                                    if (o.voice, o.part) == (b.voice, b.part))}
+    late = [b for b in blocks if b.tick >= 6000]
+    once = far(late, [first[b.voice, b.part] for b in late])
+    ours = far(blocks, got)
+    assert all(x < y for x, y in zip(ours, once))
+    assert sum(ours) < 0.65 * sum(once)
 
 
 @needs_corpus

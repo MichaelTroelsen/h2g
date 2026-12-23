@@ -42,6 +42,16 @@ def test_without_a_stage_the_hit_is_one_frame_as_before():
     assert plain[0][:3] == [0x41, 0x81, 0x41]
 
 
+def _no_trailing_rest_clicks(monkeypatch):
+    """The IK+ clone `sfx_trail_rest` adds carries its drum record's name and
+    is no record of the player's."""
+    import h2g.goatwriter.sfx_trail_rest as trail
+    monkeypatch.setattr(trail, "sfx_trail_rest_plan",
+                        lambda det, tracks, patterns, out, instr_at, written,
+                        wave_entries, *a: (tracks, patterns, wave_entries,
+                                           written))
+
+
 def _a4_programs(stage):
     from h2g.convert import convert
     doc = json.loads((REPO_ROOT / "presets.json").read_text(encoding="utf-8"))
@@ -57,7 +67,9 @@ def _a4_programs(stage):
 
 
 @needs_corpus
-def test_ik_plus_pulse_and_drum_alone_records_hold_noise_two_frames():
+def test_ik_plus_pulse_and_drum_alone_records_hold_noise_two_frames(
+        monkeypatch):
+    _no_trailing_rest_clicks(monkeypatch)
     firsts = _a4_programs(True)
     # records 1 (pulse+drum) and 8 (drum alone, test-bit wave): `wave, noise, noise`
     assert len(firsts) == 2, firsts

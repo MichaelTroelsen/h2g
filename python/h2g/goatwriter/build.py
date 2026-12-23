@@ -57,6 +57,7 @@ from . import rest_two_stage as _gw_rest_two_stage
 from . import rest_park as _gw_rest_park
 from . import sfx_rest_click as _gw_sfx_rest_click
 from . import sfx_tick_voice as _gw_sfx_tick_voice
+from . import sfx_trail_rest as _gw_sfx_trail_rest
 from . import rest_ring as _gw_rest_ring
 from . import filters as _gw_filters
 from . import classic_filter_stop as _gw_classic_filter_stop
@@ -2526,16 +2527,24 @@ def _build_sng(sid: SidFile, det: Detection, tracks: List[List[int]],
     # the finished record and numbered after the last one), before the rest
     # park, whose `CMD_SETWAVE` rows it may have taken.
     if sfx_drum and fmt == FORMAT_GTS5:
+        click_clones: dict = {}
         patterns, wave_entries, written_instr = (
             _gw_sfx_rest_click.sfx_rest_click_plan(
                 det, tracks, patterns, out, instr_at, written_instr,
-                wave_entries, multiplier, log))
+                wave_entries, multiplier, log, click_clones))
         # The same drum's tick on the voice the player writes it to, for a
         # record that voice does not play (`sfx_tick_voice`).
         tracks, patterns, wave_entries, written_instr = (
             _gw_sfx_tick_voice.sfx_tick_voice_plan(
                 det, tracks, patterns, out, instr_at, written_instr,
                 wave_entries, multiplier, log))
+        # The hits on a rest no note follows in its pattern, which the click
+        # pass cannot spell (`sfx_trail_rest`).
+        if sid.name not in _gw_sfx_trail_rest.TRAIL_REST_HELD:
+            tracks, patterns, wave_entries, written_instr = (
+                _gw_sfx_trail_rest.sfx_trail_rest_plan(
+                    det, tracks, patterns, out, instr_at, written_instr,
+                    wave_entries, multiplier, click_clones, log))
         for at, track in zip(track_at, tracks):
             out[at:at + len(track)] = bytes(track)
     # `--rest-wave-silence`'s parked waveform under a LOOPING wavetable

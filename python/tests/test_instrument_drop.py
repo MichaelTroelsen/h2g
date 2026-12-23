@@ -19,6 +19,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from corpus import CORPUS, needs_corpus          # noqa: E402
 import fidelity as F                             # noqa: E402
+from h2g import convert as convert_module        # noqa: E402
 from h2g.convert import convert                  # noqa: E402
 from h2g import vibrato_hold                    # noqa: E402
 from h2g.instrument_drop import (                # noqa: E402
@@ -58,8 +59,13 @@ def _convert(name, **extra):
     # So does vibrato_resync, which renumbers the wavetable and copies patterns.
     opts["vibrato_resync"] = False
     opts.update(extra)
-    with warnings.catch_warnings():
+    with warnings.catch_warnings(), pytest.MonkeyPatch.context() as patch:
         warnings.simplefilter("ignore")
+        # The mid-song row pass (goatwriter.row_gatetimer) runs last and
+        # clones records while numbers are left, which the drop frees: off in
+        # both arms.
+        patch.setattr(convert_module, "_fit_row_gatetimers",
+                      lambda blob, *_a, **_k: blob)
         return convert(str(CORPUS / name), log=_quiet, **opts)
 
 

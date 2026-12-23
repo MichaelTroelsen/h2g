@@ -93,10 +93,12 @@ def test_thrust_instr26_alternates_at_the_players_half_not_per_call():
     exact = Fraction(sum(cyc), len(cyc))
     assert exact == Fraction(2 * 3 * 10, 9), cyc
 
-    # The jump returns past the attack: the gate is asserted once a note.
+    # The jump returns past the attack: the gate is asserted once a note, and
+    # for one whole FRAME (`goatwriter.gateoff_attack`), not one call.
     assert left[0] == 0x41 and left[-1] == 0xFF and right[-1] == ptr + 1
     calls = wave_timeline(left, right, first=ptr, calls=40 * 13)
-    assert [w for _, w, _ in calls] == [0x41] + [0x40] * (len(calls) - 1)
+    assert [w for _, w, _ in calls] == (
+        [0x41] * m + [0x40] * (len(calls) - m))
     runs = _runs([n for _, _, n in calls])[:-1]       # last run is cut off
     assert len(runs) >= 60
     assert {n for n, _ in runs} == {0x00, OCTAVE_DOWN}

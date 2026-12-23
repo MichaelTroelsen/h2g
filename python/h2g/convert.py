@@ -73,6 +73,7 @@ from .goatwriter.lo_fold_phase import lead_in_records
 from .pre_note_wave import apply_pre_note_waves, every_subtune, start_waves
 from .goatwriter.tri_loop import triangle_loop as _triangle_loop_pass
 from .vibrato_hold import hold_classic_vibrato, keyed_records
+from .goatwriter.row_gatetimer import fit_row_gatetimers as _fit_row_gatetimers
 from .goatwriter.slide_tie_row import slide_tie_rows as _slide_tie_rows
 from .goatwriter.pulse_resync import keyoff_places as _keyoff_places
 from .goatwriter.pulse_resync import resync_pulse as _pulse_resync_pass
@@ -83,6 +84,9 @@ from .vibrato_phase import (RESERVE_VERIFIED, continue_stalls,
                             share_programs, wave_rows,
                             record_count as _phase_record_count)
 from .prev_class_firstwave import prev_class_firstwave as _prev_class_firstwave
+from .goatwriter.gateoff_attack import (
+    hold_gateoff_attacks as _hold_gateoff_attacks)
+from .goatwriter.tie_gate import tie_gate_off as _tie_gate_off
 from .rest_late_keyoff import rest_late_keyoff as _rest_late_keyoff
 from .goatwriter.release_row import (
     release_calls as _release_calls,
@@ -1176,7 +1180,9 @@ def convert(sid_path: str, log: Logger = print,
     steps and waits are the original's tick by tick (`goatwriter.
     pulse_dwell`): the frames the player's gate skips and the ticks it
     fetches on stand still, and a turn is a `CMD_SETPULSEPTR` on its row. It
-    costs patterns instead of table rows; a song that does not fit is left to
+    costs patterns instead of table rows: the first three minutes are said
+    step by step and the rest of ten by the stored laps' nearest widths. A song
+    that does not fit is left to
     `pulse_carry` or the plain plan. Needs `pulse_phase`. Per song and off by
     default (Mozart).
 
@@ -2224,6 +2230,10 @@ def convert(sid_path: str, log: Logger = print,
                     plan, sims, tracks, new_patterns, walk_tempos,
                     group_tempos, event_rows, lead, MAX_PATTERNS,
                     PULSE_PHASE_WINDOW_SECONDS,
+                    lambda orders, laps, events: collect_pulse_phases(
+                        laps, orders, walk_tempos, sims,
+                        calls_per_frame=calls_per_frame, tri_start=start,
+                        event_rows=events),
                     begin.tempo if begin is not None else None, log)
             if (plan and pulse_carry and pulse_plan is None
                     and not bounds_sims):
@@ -2530,6 +2540,12 @@ def convert(sid_path: str, log: Logger = print,
                              and rest_keyoff and det.rest_silence_envelope
                              and det.rest_silence_kind == "testbit"))
 
+    def row_ticks(row_calls):
+        # The gatetimer the writer gives a record whose shortest row is this.
+        return max(1, (_hard_restart_ticks(
+            multiplier, row_calls, wide_hard_restart, max_hard_restart,
+            hard_restart_frames) & 0x3F) - (1 if aligned_firstwave else 0))
+
     def _assemble(tracks, new_patterns, gate_off, log):
         # Every pass that settles which instrument a row plays walks the
         # orderlists from the instrument the ORIGINAL starts a voice on
@@ -2589,12 +2605,7 @@ def convert(sid_path: str, log: Logger = print,
             # that subtune plays, not to every record in the file
             # (funk_gatetimers). Per-subtune rows are `group_tempos`, the
             # list `instrument_row_calls` was taken from.
-            sng = split_funk_gatetimers(
-                sng, group_tempos,
-                lambda r: max(1, (_hard_restart_ticks(
-                    multiplier, r, wide_hard_restart, max_hard_restart,
-                    hard_restart_frames) & 0x3F)
-                    - (1 if aligned_firstwave else 0)), log)
+            sng = split_funk_gatetimers(sng, group_tempos, row_ticks, log)
         if pitch_lead_tie:
             # On the finished rows and records: which records open on a gated
             # waveform is settled only once every clone pass and the drop
@@ -2660,6 +2671,9 @@ def convert(sid_path: str, log: Logger = print,
                 sng, group_tempos, multiplier, log,
                 raw_gate_legato=(_wave_program_has_jump(sid, det)
                                  and _wave_program_set_stores(sid, det)))
+            # The same init frame for the tie clones that pass leaves alone:
+            # the predecessor program's own gate-off (goatwriter.tie_gate).
+            sng = _tie_gate_off(sng, group_tempos, multiplier, log)
         if rest_late_keyoff:
             # On the finished rows and records: the gatetimer each rest's
             # held instrument carries is final here.
@@ -2705,6 +2719,15 @@ def convert(sid_path: str, log: Logger = print,
             # After the pulse pass, whose pointers keep the rows they took;
             # it renumbers the wavetable.
             sng = _vibrato_resync_pass(sng, sid, det, multiplier, log)
+        # After every pass that writes or renumbers the wavetable: the
+        # gate-off arpeggio's one-call attack held a frame (gateoff_attack).
+        if effects and fmt != FORMAT_GTS2:
+            sng = _hold_gateoff_attacks(sng, multiplier, log)
+        if fmt != FORMAT_GTS2 and group_tempos:
+            # Last, on the finished rows and records: a track that shortens
+            # its rows mid-song stalls every voice whose gatetimer the new
+            # row does not reach (goatwriter.row_gatetimer).
+            sng = _fit_row_gatetimers(sng, multiplier, row_ticks, log)
         return sng
 
     sng = _assemble(tracks, new_patterns,

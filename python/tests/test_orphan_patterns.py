@@ -26,6 +26,7 @@ from corpus import CORPUS, needs_corpus
 PYTHON_ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(PYTHON_ROOT))
 
+from h2g import convert as convert_module  # noqa: E402
 from h2g.convert import convert  # noqa: E402
 from h2g.patterns import (GT_COMMAND_FLOOR, GT_ORDER_RESTART,  # noqa: E402
                           PatternList, drop_unplayed_patterns,
@@ -146,8 +147,13 @@ def _preset_convert(name, log=None, **over):
     opts["pulse_resync"] = False
     opts["vibrato_resync"] = False
     opts.update(over)
-    return convert(str(CORPUS / name), log=log or (lambda *a, **k: None),
-                   **opts)
+    with pytest.MonkeyPatch.context() as patch:
+        # The mid-song row pass (goatwriter.row_gatetimer) is last of all and
+        # copies patterns in what room is left: off in both arms as well.
+        patch.setattr(convert_module, "_fit_row_gatetimers",
+                      lambda blob, *_a, **_k: blob)
+        return convert(str(CORPUS / name), log=log or (lambda *a, **k: None),
+                       **opts)
 
 
 def _declined_filter_stops(lines):

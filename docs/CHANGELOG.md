@@ -4,6 +4,10 @@ Versioning: the single source of truth is `__version__` in
 `python/h2g/__init__.py`. Bump the patch on every commit with
 `python python/bump_version.py "short description"`.
 
+## 0.5.747 — 2026-12-23
+
+- Round 61: past the third minute. Knucklebusters_1's voices no longer stop (600 s aud .9121 -> .9436); late notes restored in four songs; Mozart's pulse holds for ten minutes (.9397 -> .9453)
+
 ## 0.5.746 — 2026-12-23
 
 - Round 60: pulse_dwell (Mozart aud .9341 -> .9590); vibrato_resync (Knucklebusters_1 .9334 -> .9493); Thrust's vibrato clock (.9227 -> .9284); pulse_resync on nine more songs

@@ -333,6 +333,13 @@ def test_the_plumbing_alone_moves_no_byte(monkeypatch):
     monkeypatch.setattr(_SRC, "sfx_rest_click_plan",
                         lambda det, tracks, patterns, out, instr_at, written,
                         wave_entries, *a: (patterns, wave_entries, written))
+    # ... and without the hits on the rests no note follows
+    # (`sfx_trail_rest`), which re-points Mega's orderlist.
+    import h2g.goatwriter.sfx_trail_rest as _STR
+    monkeypatch.setattr(_STR, "sfx_trail_rest_plan",
+                        lambda det, tracks, patterns, out, instr_at, written,
+                        wave_entries, *a: (tracks, patterns, wave_entries,
+                                           written))
     sng, _ = _converted(gate_off_firstwave_instruments=())
     # Re-pinned by the -S1 slide frames (wave-program-slide-frames-0797-family):
     # Mega's $09F9/$07E7 slide frames are now semitone counts; with
