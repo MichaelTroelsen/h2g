@@ -353,6 +353,14 @@ def main(argv=None) -> int:
              "kept one, where the full plan would drop a record to a static "
              "width. Needs --pulse-phase. Per song. Off by default")
     parser.add_argument(
+        "--pulse-carry", action="store_true",
+        help="--pulse-phase laid as sweeps that run on across a record's "
+             "notes: one loop of the pulse table a sweep, pulse pointer 0 on "
+             "its records, and a command only on a note the running loop "
+             "does not serve, where an entry a phase does not fit the table. "
+             "Triangle engine only. Needs --pulse-phase. Per song. Off by "
+             "default")
+    parser.add_argument(
         "--pulse-lo-phase", action="store_true",
         help="--pulse-phase for the plain accumulate pulse engine "
              "(`lo = (lo + rate) & $FF` kept in the instrument record, never "
@@ -677,6 +685,12 @@ def main(argv=None) -> int:
              "tying on row 0 and sliding from the next row (a multispeed "
              "row is several frames long). Off leaves every conversion "
              "byte-identical.")
+    parser.add_argument(
+        "--pulse-resync", action="store_true",
+        help="re-align the per-record-bounds player's pulse sweep after "
+             "each tie and rest with CMD_SETPULSEPTR on the finished song, "
+             "in the pulse-table rows no play of it reaches. Needs --format "
+             "gts5. Off leaves every conversion byte-identical.")
     parser.add_argument(
         "--vibrato-phase", action="store_true",
         help="start each vibrating note of the first lap in the "
@@ -1163,6 +1177,7 @@ def main(argv=None) -> int:
                           ("--drum-alt-sweep", "drum_alt_sweep"),
                           ("--pulse-phase-passes", "pulse_phase_passes"),
                           ("--pulse-phase-thin", "pulse_phase_thin"),
+                          ("--pulse-carry", "pulse_carry"),
                           ("--pulse-lo-phase", "pulse_lo_phase"),
                           ("--filter-strike-lag", "filter_strike_lag"),
                           ("--filter-priority", "filter_priority"),
@@ -1212,6 +1227,7 @@ def main(argv=None) -> int:
                           ("--vibrato-hold", "vibrato_hold"),
                           ("--triangle-loop", "triangle_loop"),
                           ("--slide-tie-row", "slide_tie_row"),
+                          ("--pulse-resync", "pulse_resync"),
                           ("--vibrato-phase", "vibrato_phase"),
                           ("--prev-class-firstwave", "prev_class_firstwave"),
                           ("--rest-late-keyoff", "rest_late_keyoff"),
@@ -1328,6 +1344,7 @@ def main(argv=None) -> int:
                       drum_alt_sweep=args.drum_alt_sweep,
                       pulse_phase_passes=args.pulse_phase_passes,
                       pulse_phase_thin=args.pulse_phase_thin,
+                      pulse_carry=args.pulse_carry,
                       pulse_lo_phase=args.pulse_lo_phase,
                       filter_strike_lag=args.filter_strike_lag,
                       filter_priority=args.filter_priority,
@@ -1391,6 +1408,7 @@ def main(argv=None) -> int:
                       vibrato_hold=args.vibrato_hold,
                       triangle_loop=args.triangle_loop,
                       slide_tie_row=args.slide_tie_row,
+                      pulse_resync=args.pulse_resync,
                       vibrato_phase=args.vibrato_phase,
                       prev_class_firstwave=args.prev_class_firstwave,
                       rest_late_keyoff=args.rest_late_keyoff,

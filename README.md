@@ -129,6 +129,8 @@ Each option's behaviour, and the measurement behind it, is in
 - [`--triangle-swing` (the global triangle above its note, through the fall)](docs/OPTIONS.md#--triangle-swing-the-global-triangle-above-its-note-through-the-fall)
 - [`--swing-record-depth` (the swing's depth where the note tables differ)](docs/OPTIONS.md#--swing-record-depth-the-swings-depth-where-the-note-tables-differ)
 - [`--vibrato-exact-speed` (a classic vibrato's step at any call rate)](docs/OPTIONS.md#--vibrato-exact-speed-a-classic-vibratos-step-at-any-call-rate)
+- [`--pulse-resync` (the bounds sweep put back in step after a tie)](docs/OPTIONS.md#--pulse-resync-the-bounds-sweep-put-back-in-step-after-a-tie)
+- [`--pulse-carry` (one running pulse loop shared by the notes)](docs/OPTIONS.md#--pulse-carry-one-running-pulse-loop-shared-by-the-notes)
 - [`--vibrato-phase` (each note in the original's free-running vibrato phase)](docs/OPTIONS.md#--vibrato-phase-each-note-in-the-originals-free-running-vibrato-phase)
 - [`--regrid` (a row that is not a whole number of play calls)](docs/OPTIONS.md#--regrid-a-row-that-is-not-a-whole-number-of-play-calls)
 - [Per-song presets — `presets.json`](docs/OPTIONS.md#per-song-presets--presetsjson)

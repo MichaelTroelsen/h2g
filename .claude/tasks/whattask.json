@@ -1,14 +1,14 @@
 {
  "generated_from": {
-  "head": "1878ed2",
-  "focus": "round 58: reachable-floor re-rank, phase and staircase at multispeed and outer gates",
+  "head": "ad6d2d5",
+  "focus": "round 59: two largest gaps, swing step, Phantoms pulse lead-in",
   "date": "2026-12-23",
   "sources": [
    "runs.jsonl",
    "cycle.jsonl",
    "closed.jsonl",
    "policy.json",
-   "replay-floor ranking"
+   "our-write-order floor ranking"
   ]
  },
  "hazards": [
@@ -44,11 +44,11 @@
    "offload": null,
    "why_offload": "not offloadable: diagnosis against player bytes and a corpus A/B",
    "lane": "serial",
-   "id": "replay-floor-our-write-order-rerank",
-   "title": "Re-rank every song by the gap to the floor our packed player can reach",
-   "source": "runs.jsonl: replay-floor-write-order-rerank, aud-gap-bump-set-spike, aud-gap-game-killer",
+   "id": "phantoms-pulse-lead-in-row",
+   "title": "Phantoms_of_the_Asteroid: the pulse lead-in row that costs the wave column",
+   "source": "runs.jsonl: last-v8-pulse-staircase-exact-rate",
    "model": "sonnet",
-   "why_model": "a measurement extending an existing harness",
+   "why_model": "bounded extension of an existing emitter with a trace to check against",
    "effort": "high",
    "why_effort": "a plausible wrong cause is the failure mode",
    "mode": "subtask",
@@ -63,12 +63,10 @@
     "rw:python/h2g/vibrato_phase.py",
     "r:build/fidelity.json",
     "r:presets.json",
-    "rw:C:/t/replay-floor-our-write-order-rerank",
-    "r:C:/t/replay-floor-write-order-rerank",
-    "r:C:/t/aud-gap-bump-set-spike",
-    "r:C:/t/aud-gap-game-killer"
+    "rw:C:/t/phantoms-pulse-lead-in-row",
+    "r:C:/t/last-v8-pulse-staircase-exact-rate"
    ],
-   "verify": "Base = the HEAD the runner launches from (1878ed2, v0.5.743). Copy python/tools/siddump-rt/siddump.exe and build/fidelity.json into the worktree first; for A/B runs writing only under C:/t/<id>/ set H2G_ALLOW_DIRTY_ARTEFACT=1. The ranking in C:/t/replay-floor-write-order-rerank/ranking.md replays the original's registers in the ORIGINAL's write order, which gt2reloc's player cannot produce. On Bump_Set_Spike the original's registers score .9639 in its own order and .9275 in ours; on Game_Killer .9624 and .9155. Build the ranking with the floor replayed in OUR packed player's order (read from an emulated trace of each song's own packed conversion, never assumed), beside the old floor. Tools: C:/t/replay-floor-write-order-rerank/floorlib.py, orders.py, batch.py; C:/t/aud-gap-bump-set-spike/floor1x.py; C:/t/aud-gap-game-killer/step1.py. Per the previous agent floorlib.calibrate() drifts at high multispeed: derive samples per tick from the 19656-cycle calibration divided by the multiplier, and check that yourself. Validate first: reproduce the four figures above, and show that replaying our own per-call registers in our order lands near our actual render for at least four songs of different multipliers; report that residual as the floor's error bar. A song where ours already beats the floor is evidence the floor is not a ceiling there: say how many do and whether the measure can rank anything. Output C:/t/replay-floor-our-write-order-rerank/ranking.md and rows.json: song, ours (build/fidelity.json at this base), both floors, both gaps, multiplier. DIGI hold files (python/hold.py) and ILV files are listed apart. This task changes no converter code and returns no patch: done means the ranking, its error bar and the count of songs above their floor. End (a) C:/t/<id>/final.patch derived from player bytes, no tuned constant: corpus byte-hash naming exactly the moved files, A/B fidelity.py -t 180 --presets --sound with the target's aud rising and no printed column falling beyond its noise floor on any moved file, and a new test that fails with the change short-circuited and passes restored; or (b) C:/t/<id>/finding.md with the measured cause and why it cannot be encoded. The orchestrator writes presets.json: hand any preset key over as C:/t/<id>/presets_key.patch. Write only under the declared touches and C:/t/<id>/. Before returning, run every test file that names a moved song (grep -l over python/tests) with the shipped presets plus your key, and report the counts: preset-keyed pins are where past landings failed. MEMORY: the machine has about 9 GB free and siblings run beside you; use fidelity.py --jobs 2 at most, measure the target and the moved files only, and run no full-corpus fidelity pass (the byte-hash over the corpus is fine). Also run tests/test_tracks_import.py: a goatwriter module that imports ..patterns, ..instrument_drop or ..prev_class_firstwave at module level closes an import cycle, and that failed the last landing."
+   "verify": "Base = the HEAD the runner launches from (ad6d2d5, v0.5.744). Copy python/tools/siddump-rt/siddump.exe and build/fidelity.json into the worktree first; for A/B runs writing only under C:/t/<id>/ set H2G_ALLOW_DIRTY_ARTEFACT=1. Under pulse_lo_phase, record 2 of Phantoms_of_the_Asteroid starts at width $100, off the orbit the player's ORA #$40 folds onto, so it needs one lead-in row before the staircase. The previous agent's experiment laid the record from one step on and measured aud .9366 -> .9405 but wave .9998 -> .9715 (C:/t/last-v8-pulse-staircase-exact-rate). Re-take both figures at this base. Find which notes and frames lose the wave column and why (candidates to test, not assume: a shifted pulse or wave table index, a table that overflowed, a changed instrument count or first-frame row), then lay the lead-in row without that loss. Hand over a key only where aud rises and no printed column falls (counts judged by distance from the original); report the rest as trades with their figures. No constant may be tuned or picked by score: each comes from the player's bytes. Songs already keyed must keep their bytes. An aud delta can be SID oscillator phase alone: where the per-call register traces are identical at the frames that lose, say so and score it at several phases (C:/t/monty-on-the-run-triangle-loop-aud-loss/shift.py).  End (a) C:/t/<id>/final.patch derived from player bytes, no tuned constant: corpus byte-hash naming exactly the moved files, A/B fidelity.py -t 180 --presets --sound with the target's aud rising and no printed column falling beyond its noise floor on any moved file, and a new test that fails with the change short-circuited and passes restored; or (b) C:/t/<id>/finding.md with the measured cause and why it cannot be encoded. The orchestrator writes presets.json: hand any preset key over as C:/t/<id>/presets_key.patch. Write only under the declared touches and C:/t/<id>/. Before returning, run every test file that names a moved song (grep -l over python/tests) with the shipped presets plus your key, and report the counts: preset-keyed pins are where past landings failed. MEMORY: the machine has about 9 GB free and siblings run beside you; use fidelity.py --jobs 2 at most, measure the target and the moved files only, and run no full-corpus fidelity pass (the byte-hash over the corpus is fine). Also run tests/test_tracks_import.py: a goatwriter module that imports ..patterns, ..instrument_drop or ..prev_class_firstwave at module level closes an import cycle, and that failed the last landing."
   },
   {
    "mcp": [],
@@ -82,47 +80,11 @@
    "offload": null,
    "why_offload": "not offloadable: diagnosis against player bytes and a corpus A/B",
    "lane": "serial",
-   "id": "last-v8-pulse-staircase-exact-rate",
-   "title": "Last_V8 and Last_V8_C128_version: the pulse staircase at two calls a tick",
-   "source": "runs.jsonl: aud-gap-game-killer",
-   "model": "sonnet",
-   "why_model": "diagnosis against traces with the mechanism already written",
-   "effort": "high",
-   "why_effort": "a plausible wrong cause is the failure mode",
-   "mode": "subtask",
-   "why_mode": "confined to the converter and its tests, verified by a corpus byte-hash and an A/B",
-   "touches": [
-    "rw:python/h2g/goatwriter",
-    "rw:python/h2g/convert.py",
-    "rw:python/h2g/cli.py",
-    "rw:python/presets.py",
-    "rw:python/tests",
-    "r:host:C:/Users/mit/claude/c64server/SIDM2/SID/Hubbard_Rob",
-    "rw:python/h2g/vibrato_phase.py",
-    "r:build/fidelity.json",
-    "r:presets.json",
-    "rw:C:/t/last-v8-pulse-staircase-exact-rate",
-    "r:C:/t/aud-gap-game-killer"
-   ],
-   "verify": "Base = the HEAD the runner launches from (1878ed2, v0.5.743). Copy python/tools/siddump-rt/siddump.exe and build/fidelity.json into the worktree first; for A/B runs writing only under C:/t/<id>/ set H2G_ALLOW_DIRTY_ARTEFACT=1. goatwriter/lo_fold_phase.py's staircase (pulse_lo_phase, extended for Game_Killer in v0.5.743) forced on at 2 calls a tick, rate 8, gives Last_V8_C128_version aud .9427 -> .9458 but Last_V8 .9440 -> .9430. Re-take both at this base, find the notes and voice where Last_V8 loses, and read from the player's bytes what the width does there. Try laying those records exactly, as modulation segments at rate divided by calls, in place of the approximation. Hand over a key per song only where aud rises and no printed column falls (counts judged by distance from the original); one song may be keyed without the other only for a reason stated from the player code, not from the score. Songs already keyed must keep their bytes. An aud delta can be SID oscillator phase alone: where the per-call register traces are identical at the frames that lose, say so and score it at several phases (C:/t/monty-on-the-run-triangle-loop-aud-loss/shift.py).  End (a) C:/t/<id>/final.patch derived from player bytes, no tuned constant: corpus byte-hash naming exactly the moved files, A/B fidelity.py -t 180 --presets --sound with the target's aud rising and no printed column falling beyond its noise floor on any moved file, and a new test that fails with the change short-circuited and passes restored; or (b) C:/t/<id>/finding.md with the measured cause and why it cannot be encoded. The orchestrator writes presets.json: hand any preset key over as C:/t/<id>/presets_key.patch. Write only under the declared touches and C:/t/<id>/. Before returning, run every test file that names a moved song (grep -l over python/tests) with the shipped presets plus your key, and report the counts: preset-keyed pins are where past landings failed. MEMORY: the machine has about 9 GB free and siblings run beside you; use fidelity.py --jobs 2 at most, measure the target and the moved files only, and run no full-corpus fidelity pass (the byte-hash over the corpus is fine). Also run tests/test_tracks_import.py: a goatwriter module that imports ..patterns, ..instrument_drop or ..prev_class_firstwave at module level closes an import cycle, and that failed the last landing."
-  },
-  {
-   "mcp": [],
-   "needs_main": false,
-   "needs_main_reason": null,
-   "depends_on": [],
-   "fork": null,
-   "branch": null,
-   "blocked_on": null,
-   "decision": null,
-   "offload": null,
-   "why_offload": "not offloadable: diagnosis against player bytes and a corpus A/B",
-   "lane": "serial",
-   "id": "vibrato-phase-behind-an-outer-gate",
-   "title": "vibrato_phase on songs whose player ticks behind an outer gate",
-   "source": "runs.jsonl: aud-gap-bump-set-spike",
+   "id": "vibrato-phase-swing-step-below-the-note",
+   "title": "vibrato_phase swings about 6% too deep: the semitone above the note against the one below",
+   "source": "runs.jsonl: vibrato-phase-behind-an-outer-gate",
    "model": "opus",
-   "why_model": "clock reading across several players, where a confident wrong phase looks right",
+   "why_model": "shared emitter used by many keyed songs; a confident wrong cause is expensive",
    "effort": "high",
    "why_effort": "a plausible wrong cause is the failure mode",
    "mode": "subtask",
@@ -137,10 +99,10 @@
     "rw:python/h2g/vibrato_phase.py",
     "r:build/fidelity.json",
     "r:presets.json",
-    "rw:C:/t/vibrato-phase-behind-an-outer-gate",
-    "r:C:/t/aud-gap-bump-set-spike"
+    "rw:C:/t/vibrato-phase-swing-step-below-the-note",
+    "r:C:/t/vibrato-phase-behind-an-outer-gate"
    ],
-   "verify": "Base = the HEAD the runner launches from (1878ed2, v0.5.743). Copy python/tools/siddump-rt/siddump.exe and build/fidelity.json into the worktree first; for A/B runs writing only under C:/t/<id>/ set H2G_ALLOW_DIRTY_ARTEFACT=1. The vibrato_phase pass returns a song unchanged when its player's free-running vibrato counter sits behind an outer gate. The files whose signature matches are Bump_Set_Spike, Formula_1_Simulator, International_Karate, Kentilla, Las_Vegas_Video_Poker, Mozart, Proteus, Thrust and Warhawk; confirm that list yourself. Read from two of the players' bytes where the counter steps relative to the gate, then teach the pass that clock. Start with Formula_1_Simulator, which has wavetable room (213 entries); Kentilla (242) and Las_Vegas_Video_Poker (244) are nearly full and Bump_Set_Spike is full, so report what cannot fit rather than forcing it. Measure every song that moves. Hand over keys only where aud rises and no printed column falls (counts judged by distance from the original); report the rest as trades. Songs already keyed must keep their bytes. An aud delta can be SID oscillator phase alone: where the per-call register traces are identical at the frames that lose, say so and score it at several phases (C:/t/monty-on-the-run-triangle-loop-aud-loss/shift.py).  End (a) C:/t/<id>/final.patch derived from player bytes, no tuned constant: corpus byte-hash naming exactly the moved files, A/B fidelity.py -t 180 --presets --sound with the target's aud rising and no printed column falling beyond its noise floor on any moved file, and a new test that fails with the change short-circuited and passes restored; or (b) C:/t/<id>/finding.md with the measured cause and why it cannot be encoded. The orchestrator writes presets.json: hand any preset key over as C:/t/<id>/presets_key.patch. Write only under the declared touches and C:/t/<id>/. Before returning, run every test file that names a moved song (grep -l over python/tests) with the shipped presets plus your key, and report the counts: preset-keyed pins are where past landings failed. MEMORY: the machine has about 9 GB free and siblings run beside you; use fidelity.py --jobs 2 at most, measure the target and the moved files only, and run no full-corpus fidelity pass (the byte-hash over the corpus is fine). Also run tests/test_tracks_import.py: a goatwriter module that imports ..patterns, ..instrument_drop or ..prev_class_firstwave at module level closes an import cycle, and that failed the last landing."
+   "verify": "Base = the HEAD the runner launches from (ad6d2d5, v0.5.744). Copy python/tools/siddump-rt/siddump.exe and build/fidelity.json into the worktree first; for A/B runs writing only under C:/t/<id>/ set H2G_ALLOW_DIRTY_ARTEFACT=1. Suspected and untested: Goattracker's note-relative vibrato/portamento step is derived from the semitone ABOVE the note (check gplay.c and player.s in C:/Users/mit/Downloads/GoatTracker_2.77/src), while the Hubbard players behind an entry gate take the difference to the semitone BELOW, so our swing would be about 1.06x too deep. Proteus's depth column reads 1.06 since v0.5.744, which fits but does not prove it. First confirm or refute it from the player bytes of two songs and from per-note swing widths in traces of both sides. If confirmed, encode the right step where the tables have room and measure Proteus and Warhawk (keyed), and Kentilla and Las_Vegas_Video_Poker (held trades: aud +.0026 and +.0016, with depth, slides, travel and loud worse; C:/t/vibrato-phase-behind-an-outer-gate). Their wavetables are nearly full: report what cannot fit. Census which other vibrato_phase songs share the step and predict which files move before hashing. For this task a keyed song's bytes may change where its aud rises and no printed column falls. Hand over a key only where aud rises and no printed column falls (counts judged by distance from the original); report the rest as trades with their figures. No constant may be tuned or picked by score: each comes from the player's bytes. An aud delta can be SID oscillator phase alone: where the per-call register traces are identical at the frames that lose, say so and score it at several phases (C:/t/monty-on-the-run-triangle-loop-aud-loss/shift.py).  End (a) C:/t/<id>/final.patch derived from player bytes, no tuned constant: corpus byte-hash naming exactly the moved files, A/B fidelity.py -t 180 --presets --sound with the target's aud rising and no printed column falling beyond its noise floor on any moved file, and a new test that fails with the change short-circuited and passes restored; or (b) C:/t/<id>/finding.md with the measured cause and why it cannot be encoded. The orchestrator writes presets.json: hand any preset key over as C:/t/<id>/presets_key.patch. Write only under the declared touches and C:/t/<id>/. Before returning, run every test file that names a moved song (grep -l over python/tests) with the shipped presets plus your key, and report the counts: preset-keyed pins are where past landings failed. MEMORY: the machine has about 9 GB free and siblings run beside you; use fidelity.py --jobs 2 at most, measure the target and the moved files only, and run no full-corpus fidelity pass (the byte-hash over the corpus is fine). Also run tests/test_tracks_import.py: a goatwriter module that imports ..patterns, ..instrument_drop or ..prev_class_firstwave at module level closes an import cycle, and that failed the last landing."
   },
   {
    "mcp": [],
@@ -154,11 +116,11 @@
    "offload": null,
    "why_offload": "not offloadable: diagnosis against player bytes and a corpus A/B",
    "lane": "serial",
-   "id": "vibrato-phase-rikky-shockway-counter-cells",
-   "title": "vibrato_phase on Rikky and Shockway_Rider: the counter cells the pass cannot read",
-   "source": "runs.jsonl: aud-gap-bump-set-spike",
-   "model": "sonnet",
-   "why_model": "bounded detection work with a trace to check against",
+   "id": "mozart-dwelling-vibrato-and-held-pulse-phases",
+   "title": "Mozart: read the dwelling vibrato counter, and settle the held pulse patch",
+   "source": "runs.jsonl: aud-gap-mozart, vibrato-phase-behind-an-outer-gate, replay-floor-our-write-order-rerank",
+   "model": "opus",
+   "why_model": "second attempt after a partial result on the second largest gap",
    "effort": "high",
    "why_effort": "a plausible wrong cause is the failure mode",
    "mode": "subtask",
@@ -173,13 +135,52 @@
     "rw:python/h2g/vibrato_phase.py",
     "r:build/fidelity.json",
     "r:presets.json",
-    "rw:C:/t/vibrato-phase-rikky-shockway-counter-cells",
-    "r:C:/t/aud-gap-bump-set-spike"
+    "rw:C:/t/mozart-dwelling-vibrato-and-held-pulse-phases",
+    "r:C:/t/aud-gap-mozart",
+    "r:C:/t/vibrato-phase-behind-an-outer-gate",
+    "r:C:/t/replay-floor-our-write-order-rerank"
    ],
-   "verify": "Base = the HEAD the runner launches from (1878ed2, v0.5.743). Copy python/tools/siddump-rt/siddump.exe and build/fidelity.json into the worktree first; for A/B runs writing only under C:/t/<id>/ set H2G_ALLOW_DIRTY_ARTEFACT=1. The vibrato_phase pass declines Rikky and Shockway_Rider because it cannot read their counter and row-clock cells. Confirm the refusal and its reason on both, read the cells from the players' bytes, and add the reading as a fallback consulted only where the present one finds nothing. Verify the phase it predicts against a trace of the original on at least twenty notes a song before emitting anything. Measure both. Hand over keys only where aud rises and no printed column falls (counts judged by distance from the original); otherwise report the cause priced, with no key. Songs already keyed must keep their bytes. An aud delta can be SID oscillator phase alone: where the per-call register traces are identical at the frames that lose, say so and score it at several phases (C:/t/monty-on-the-run-triangle-loop-aud-loss/shift.py).  End (a) C:/t/<id>/final.patch derived from player bytes, no tuned constant: corpus byte-hash naming exactly the moved files, A/B fidelity.py -t 180 --presets --sound with the target's aud rising and no printed column falling beyond its noise floor on any moved file, and a new test that fails with the change short-circuited and passes restored; or (b) C:/t/<id>/finding.md with the measured cause and why it cannot be encoded. The orchestrator writes presets.json: hand any preset key over as C:/t/<id>/presets_key.patch. Write only under the declared touches and C:/t/<id>/. Before returning, run every test file that names a moved song (grep -l over python/tests) with the shipped presets plus your key, and report the counts: preset-keyed pins are where past landings failed. MEMORY: the machine has about 9 GB free and siblings run beside you; use fidelity.py --jobs 2 at most, measure the target and the moved files only, and run no full-corpus fidelity pass (the byte-hash over the corpus is fine). Also run tests/test_tracks_import.py: a goatwriter module that imports ..patterns, ..instrument_drop or ..prev_class_firstwave at module level closes an import cycle, and that failed the last landing."
+   "verify": "Base = the HEAD the runner launches from (ad6d2d5, v0.5.744). Copy python/tools/siddump-rt/siddump.exe and build/fidelity.json into the worktree first; for A/B runs writing only under C:/t/<id>/ set H2G_ALLOW_DIRTY_ARTEFACT=1. Mozart is .0442 aud below its replay floor in both write orders (C:/t/replay-floor-our-write-order-rerank/ranking.md), the second largest gap. Two leads. (1) vibrato_phase declines it because its vibrato update dwells and the pass's counter-cell reading cannot follow that; read the update from the player's bytes and verify the predicted phase on at least twenty notes against a trace before emitting. (2) C:/t/aud-gap-mozart/final.patch (opt-in pulse_phase_thin) replayed at .9329 -> .9372 but was never put through fidelity.py, worsened the voice-0 record, and predates many landings: re-attribute the gap by register family and voice at this base first, then say whether that patch still applies and what it measures for real. Its thinning picks representative phases by k-median: state whether that counts as score-picked. Work the larger family first. Hand over a key only where aud rises and no printed column falls (counts judged by distance from the original); report the rest as trades with their figures. No constant may be tuned or picked by score: each comes from the player's bytes. Songs already keyed must keep their bytes. An aud delta can be SID oscillator phase alone: where the per-call register traces are identical at the frames that lose, say so and score it at several phases (C:/t/monty-on-the-run-triangle-loop-aud-loss/shift.py).  End (a) C:/t/<id>/final.patch derived from player bytes, no tuned constant: corpus byte-hash naming exactly the moved files, A/B fidelity.py -t 180 --presets --sound with the target's aud rising and no printed column falling beyond its noise floor on any moved file, and a new test that fails with the change short-circuited and passes restored; or (b) C:/t/<id>/finding.md with the measured cause and why it cannot be encoded. The orchestrator writes presets.json: hand any preset key over as C:/t/<id>/presets_key.patch. Write only under the declared touches and C:/t/<id>/. Before returning, run every test file that names a moved song (grep -l over python/tests) with the shipped presets plus your key, and report the counts: preset-keyed pins are where past landings failed. MEMORY: the machine has about 9 GB free and siblings run beside you; use fidelity.py --jobs 2 at most, measure the target and the moved files only, and run no full-corpus fidelity pass (the byte-hash over the corpus is fine). Also run tests/test_tracks_import.py: a goatwriter module that imports ..patterns, ..instrument_drop or ..prev_class_firstwave at module level closes an import cycle, and that failed the last landing."
+  },
+  {
+   "mcp": [],
+   "needs_main": false,
+   "needs_main_reason": null,
+   "depends_on": [],
+   "fork": null,
+   "branch": null,
+   "blocked_on": null,
+   "decision": null,
+   "offload": null,
+   "why_offload": "not offloadable: diagnosis against player bytes and a corpus A/B",
+   "lane": "serial",
+   "id": "knucklebusters-1-vibrato-phase-and-table-room",
+   "title": "Knucklebusters_1: the largest gap, vibrato phase and room in the pulse table",
+   "source": "runs.jsonl: aud-gap-knucklebusters-1, replay-floor-our-write-order-rerank",
+   "model": "opus",
+   "why_model": "second attempt on the largest gap; the earlier one ended without a patch",
+   "effort": "high",
+   "why_effort": "a plausible wrong cause is the failure mode",
+   "mode": "subtask",
+   "why_mode": "confined to the converter and its tests, verified by a corpus byte-hash and an A/B",
+   "touches": [
+    "rw:python/h2g/goatwriter",
+    "rw:python/h2g/convert.py",
+    "rw:python/h2g/cli.py",
+    "rw:python/presets.py",
+    "rw:python/tests",
+    "r:host:C:/Users/mit/claude/c64server/SIDM2/SID/Hubbard_Rob",
+    "rw:python/h2g/vibrato_phase.py",
+    "r:build/fidelity.json",
+    "r:presets.json",
+    "rw:C:/t/knucklebusters-1-vibrato-phase-and-table-room",
+    "r:C:/t/aud-gap-knucklebusters-1",
+    "r:C:/t/replay-floor-our-write-order-rerank"
+   ],
+   "verify": "Base = the HEAD the runner launches from (ad6d2d5, v0.5.744). Copy python/tools/siddump-rt/siddump.exe and build/fidelity.json into the worktree first; for A/B runs writing only under C:/t/<id>/ set H2G_ALLOW_DIRTY_ARTEFACT=1. Knucklebusters_1 is .0557 aud below its replay floor (C:/t/replay-floor-our-write-order-rerank/ranking.md), the largest gap and well clear of the error bar. The earlier attribution (C:/t/aud-gap-knucklebusters-1; runs.jsonl) priced pulse width at +.021 on voices 0 and 1 from 20 to 100 s, and frequency at +.020, part of it a stale-RAM sync cell in the opening that is out of reach and part the vibrato phase of subtune 0 from 100 s on. A perfect tie hold was worth +.0115 by oracle, but orderlists would pass 255 entries and the 255-row pulse table is full. Re-take the attribution at this base, since vibrato_phase, triangle_swing and the pulse passes have all changed since. Then take the two reachable parts in order of size: whether the vibrato phase of subtune 0 can now be laid, and what the pulse table's rows are spent on (duplicate or unplayed programs, rows shareable between records) so that the ties' phases fit. Freeing rows without changing a played frame is itself a deliverable if the traces are identical. The held patches on Knucklebusters_3 and Lightforce are not part of this task. Hand over a key only where aud rises and no printed column falls (counts judged by distance from the original); report the rest as trades with their figures. No constant may be tuned or picked by score: each comes from the player's bytes. Songs already keyed must keep their bytes. An aud delta can be SID oscillator phase alone: where the per-call register traces are identical at the frames that lose, say so and score it at several phases (C:/t/monty-on-the-run-triangle-loop-aud-loss/shift.py).  End (a) C:/t/<id>/final.patch derived from player bytes, no tuned constant: corpus byte-hash naming exactly the moved files, A/B fidelity.py -t 180 --presets --sound with the target's aud rising and no printed column falling beyond its noise floor on any moved file, and a new test that fails with the change short-circuited and passes restored; or (b) C:/t/<id>/finding.md with the measured cause and why it cannot be encoded. The orchestrator writes presets.json: hand any preset key over as C:/t/<id>/presets_key.patch. Write only under the declared touches and C:/t/<id>/. Before returning, run every test file that names a moved song (grep -l over python/tests) with the shipped presets plus your key, and report the counts: preset-keyed pins are where past landings failed. MEMORY: the machine has about 9 GB free and siblings run beside you; use fidelity.py --jobs 2 at most, measure the target and the moved files only, and run no full-corpus fidelity pass (the byte-hash over the corpus is fine). Also run tests/test_tracks_import.py: a goatwriter module that imports ..patterns, ..instrument_drop or ..prev_class_firstwave at module level closes an import cycle, and that failed the last landing."
   }
  ],
  "closed_archive": "closed.jsonl",
- "closed_count": 2226,
+ "closed_count": 2230,
  "closed": []
 }

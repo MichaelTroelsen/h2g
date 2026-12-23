@@ -112,6 +112,8 @@ def _mozart(**override):
     doc = json.loads((pathlib.Path(__file__).resolve().parents[2]
                       / "presets.json").read_text(encoding="utf-8"))
     opts = F._preset_opts(doc, "Mozart.sid")
+    # Shipped since: the thinning is not consulted where running loops apply.
+    opts.update(pulse_carry=False, pulse_phase_passes=False)
     opts.update(override)
     logs = []
     sng = convert(str(CORPUS / "Mozart.sid"), log=logs.append, **opts)

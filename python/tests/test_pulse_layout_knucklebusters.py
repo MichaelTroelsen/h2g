@@ -38,7 +38,9 @@ def _convert_capturing(monkeypatch):
     if not presets.exists() or not (CORPUS / NAME).exists():
         pytest.skip(f"presets.json or {NAME} not available here")
     doc = json.loads(presets.read_text(encoding="utf-8"))
-    opts = fidelity._preset_opts(doc, NAME)
+    # `pulse_resync` lays entries in the finished table and cuts the rows no
+    # play reaches (tests/test_pulse_resync.py): off, the layout is the subject.
+    opts = dict(fidelity._preset_opts(doc, NAME), pulse_resync=False)
     usages: list = []
     layouts: list = []
     real_usage, real_lay = gw.pulse_usage, gw._lay_out_pulse

@@ -140,6 +140,9 @@ def _preset_convert(name, log=None, **over):
     from fidelity import _preset_opts
     doc = json.load(open(PYTHON_ROOT.parent / "presets.json"))
     opts = _preset_opts(doc, name)
+    # pulse_resync runs last, and copies patterns while the song has room: the
+    # drops' two arms leave it different room. Off in both.
+    opts["pulse_resync"] = False
     opts.update(over)
     return convert(str(CORPUS / name), log=log or (lambda *a, **k: None),
                    **opts)

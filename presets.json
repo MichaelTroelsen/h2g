@@ -1520,7 +1520,9 @@
       "initial_instrument": true,
       "pre_note_wave": true,
       "prev_class_firstwave": true,
+      "pulse_carry": true,
       "pulse_phase": true,
+      "pulse_phase_passes": true,
       "tie_late_pitch": true
     },
     "Hollywood_or_Bust.sid": {
@@ -2072,6 +2074,7 @@
       "regrid": true,
       "regrid_floored": true,
       "row_hard_restart": true,
+      "pulse_resync": true,
       "vibrato_phase": true
     },
     "Lakers_vs_Celtics.sid": {
@@ -3314,7 +3317,8 @@
       ],
       "pre_note_wave": true,
       "prev_class_firstwave": true,
-      "pulse_phase": true
+      "pulse_phase": true,
+      "pulse_lo_phase": true
     },
     "Powerplay_Hockey_USA_vs_USSR.sid": {
       "max_rows": 94,

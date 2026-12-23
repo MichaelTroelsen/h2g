@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import copy
+import sys
 from typing import Callable, List, Optional
 
 from .detect import (Detection, PlayerView, detect, player_view,
@@ -49,8 +50,10 @@ from .patterns import (DEFAULT_TRACK, GT_COMMAND_FLOOR, GT_DEFAULT_ROWS,
                        referenced_patterns, reindex_tracks,
                        collect_pulse_phases, apply_pulse_phase,
                        inherit_free_rows, inherit_event_rows, IlvArps,
-                       PULSE_TIE_HOLD_ROWS, PULSE_TIE_HOLD_RESERVE)
+                       PULSE_TIE_HOLD_ROWS, PULSE_TIE_HOLD_RESERVE,
+                       PULSE_PHASE_WINDOW_SECONDS, MAX_PATTERNS)
 from .goatwriter.phase_thin import note_span, thin_plan
+from .goatwriter.pulse_carry import lay_running_loops
 from .ilv_arp_default import ilv_default_arps
 from .master_fade import (park_end_wave as _mf_park_wave,
                           park_end_volume as _mf_park_end,
@@ -60,13 +63,17 @@ from .goatwriter.triangle_swing import triangle_swing_pass
 from .instrument_drop import (
     add_startup_tempo,
     drop_unnamed_instruments as drop_unnamed_instruments_from, onset_rows)
-from .funk_gatetimers import split_funk_gatetimers
+from .funk_gatetimers import (LONGER_ROW_PATTERN_RESERVE,
+                              split_funk_gatetimers)
 from .pitch_lead import lead_ties
 from .unison_vibrato import chorus_doubled_notes
 from .goatwriter.tri_loop import loop_reserve
+from .goatwriter.lo_fold_phase import lead_in_records
+from .pre_note_wave import apply_pre_note_waves, every_subtune, start_waves
 from .goatwriter.tri_loop import triangle_loop as _triangle_loop_pass
 from .vibrato_hold import hold_classic_vibrato, keyed_records
 from .goatwriter.slide_tie_row import slide_tie_rows as _slide_tie_rows
+from .goatwriter.pulse_resync import resync_pulse as _pulse_resync_pass
 from .vibrato_phase import (RESERVE_VERIFIED, continue_stalls,
                             exact_speeds_after, fd_clock_patches,
                             effective_gate_skip, phase_classic_vibrato,
@@ -289,9 +296,64 @@ def _aligned_play_groups(irc, tracks, subtunes_before: int):
     return irc
 
 
+def _slots_after_pulse(sid: SidFile, det: Detection, tracks, patterns,
+                       pre_note_wave: bool, tempos) -> int:
+    """Pattern slots the passes after `apply_pulse_phase` will ask for: the
+    pre-note wave's copies (its own pass run with no ceiling, and counted),
+    and, where the subtunes' rows differ in length, what
+    `split_funk_gatetimers` needs for a longer-row split -- the reserve it
+    keeps under the ceiling, and a copy of each pattern that subtunes of
+    two row lengths play."""
+    slots = 0
+    if pre_note_wave:
+        waves = start_waves(sid, det)
+        if any(w is not None for w in waves):
+            copied, _tracks, _written = apply_pre_note_waves(
+                patterns, tracks, waves, sys.maxsize, every=every_subtune(det))
+            slots += len(copied) - len(patterns)
+    if tempos and len(set(tempos)) > 1:
+        played: dict = {}
+        for ti, track in enumerate(tracks):
+            operand = False
+            for b in track:
+                if operand:
+                    operand = False
+                elif b == GT_ORDER_RESTART:
+                    operand = True
+                elif b < len(patterns) and ti // 3 < len(tempos):
+                    played.setdefault(b, set()).add(tempos[ti // 3])
+        slots += LONGER_ROW_PATTERN_RESERVE + sum(
+            len(rows) > 1 for rows in played.values())
+    return slots
+
+
+def _apply_pulse_phase_late_last(patterns, tracks, writes, index, log,
+                                 late: frozenset, late_reserve,
+                                 reserve: int = 0, **kw) -> None:
+    """`apply_pulse_phase`, the instruments in `late` (those whose table needs
+    a lead-in row) taking only the pattern slots the others leave: their
+    commands go in a second pass, on top of the copies the first made for
+    every other instrument, and that pass also leaves `late_reserve()` slots
+    to the passes after it (`_slots_after_pulse`). Laid with the others,
+    Phantoms_of_the_Asteroid's record 2 filled the table to its limit -- the
+    pre-note wave found no slot for its copies and subtune 1 lost pulse
+    commands it had."""
+    if not late:
+        apply_pulse_phase(patterns, tracks, writes, index, log,
+                          reserve=reserve, **kw)
+        return
+    for is_late in (False, True):
+        part = [(ti, pos, {r: v for r, v in rows.items()
+                           if (v[0] in late) is is_late})
+                for ti, pos, rows in writes]
+        apply_pulse_phase(patterns, tracks, [w for w in part if w[2]], index,
+                          log, reserve=(max(reserve, late_reserve())
+                                        if is_late else reserve), **kw)
+
+
 # `Detection.master_fade` level meaning "D00 on the previous position's last
 # event row" (the tune-end zero of the row-fetch spelling).
-from .patterns import MASTER_FADE_TUNE_END  # noqa: E402
+from .patterns import GT_ORDER_RESTART, MASTER_FADE_TUNE_END  # noqa: E402
 
 
 def _master_fade_positions(tracks: List[List[int]], fade: tuple,
@@ -422,6 +484,7 @@ def convert(sid_path: str, log: Logger = print,
             vibrato_hold: bool = False,
             triangle_loop: bool = False,
             slide_tie_row: bool = False,
+            pulse_resync: bool = False,
             vibrato_phase: bool = False,
             prev_class_firstwave: bool = False,
             rest_late_keyoff: bool = False,
@@ -451,6 +514,7 @@ def convert(sid_path: str, log: Logger = print,
             drum_alt_sweep: bool = False,
             pulse_phase_passes: bool = False,
             pulse_phase_thin: bool = False,
+            pulse_carry: bool = False,
             pulse_lo_phase: bool = False,
             filter_strike_lag: bool = False,
             filter_priority: bool = False) -> bytes:
@@ -744,6 +808,12 @@ def convert(sid_path: str, log: Logger = print,
     the tied note is the note the voice already sounds (`slide_tie_row`):
     the tie's `CMD_TONEPORTA 00` has nothing to land, so row 0 carries the
     slide and a multispeed row's worth of slide is no longer lost.
+
+    pulse_resync re-aligns the bounds engine's pulse sweep after a tie or
+    a rest on the finished song (`goatwriter.pulse_resync`): the original's
+    sweep holds the frame it fetches a row on, takes a tied instrument's
+    rate and bounds, and starts again on a rest. The pulse rows no play of
+    the song reaches pay for the entries.
 
     vibrato_phase starts each vibrating note of the first
     lap, where the wavetable has room, in the original's free-running
@@ -1084,6 +1154,13 @@ def convert(sid_path: str, log: Logger = print,
     record's phases take to come round, each lap's notes carrying the
     phase the original reaches there. Needs `pulse_phase`. Per song and off
     by default (5_Title_Tunes).
+
+    pulse_carry lays the triangle engine's sweeps as loops that run on
+    across the notes of a record (`goatwriter.pulse_carry`): the record's
+    pulse pointer is 0 and only a note the running loop does not serve carries
+    a `CMD_SETPULSEPTR`, so a table that cannot hold an entry a phase holds
+    every record. Needs `pulse_phase`; `pulse_phase_thin` is not consulted
+    where it applies. Per song and off by default (Mozart, Gremlins).
 
     phase_split_over_passes lets bit $10's per-note phase clones
     (`arpeggio.pitch_seq_phase_split_plan`) run on a file where the
@@ -2121,6 +2198,18 @@ def convert(sid_path: str, log: Logger = print,
                     if ti not in written:
                         tracks[ti] = list(kept)
             table = None
+            if plan and pulse_carry and not bounds_sims:
+                pulse_plan = lay_running_loops(
+                    sid, det, _instruments_used(det, None, lead), multiplier,
+                    plan, sims, tracks, new_patterns, walk_tempos, event_rows,
+                    lead, MAX_PATTERNS, PULSE_PHASE_WINDOW_SECONDS,
+                    (max(0, getattr(sid, "start_song", 1) - 1)
+                     if len(tracks) // 3 == subtunes_before else 0), log)
+                if pulse_plan is None:
+                    log("Pulse carry.............: not a plan it can say; "
+                        "the notes keep an entry each")
+            if pulse_plan is not None:
+                plan = None          # laid and written: nothing left to place
             if plan and pulse_phase_thin:
                 def _rows(ph: dict) -> Optional[int]:
                     """The table rows the builder ships for `ph`, None
@@ -2232,8 +2321,16 @@ def convert(sid_path: str, log: Logger = print,
                 # ran on (`tempo` calls of `calls_per_frame` per frame, 50
                 # frames a second): what ranks the pattern copies by when
                 # their notes sound if the table cannot hold them all.
-                apply_pulse_phase(
+                # A record laid with a lead-in row (`lead_in_records`) takes
+                # the pattern slots the other records and the later passes
+                # leave.
+                _apply_pulse_phase_late_last(
                     new_patterns, tracks, writes, index, log,
+                    late=(lead_in_records(sid, det, lead, multiplier)
+                          if pulse_lo_phase else frozenset()),
+                    late_reserve=lambda: _slots_after_pulse(
+                        sid, det, tracks, new_patterns, pre_note_wave,
+                        group_tempos),
                     row_seconds=[max(1, t) / (50.0 * calls_per_frame)
                                  for t in walk_tempos],
                     calls_per_frame=multiplier,
@@ -2242,7 +2339,7 @@ def convert(sid_path: str, log: Logger = print,
                                  else 0),
                     reserve=PULSE_TIE_HOLD_RESERVE if tie_rows else 0)
                 pulse_plan = (entries, starts)
-            else:
+            elif pulse_plan is None:
                 # Nothing shipped: the expansion collect may have made is
                 # playback-neutral but not byte-neutral, and a declined plan
                 # must leave the output exactly as it was.
@@ -2565,6 +2662,10 @@ def convert(sid_path: str, log: Logger = print,
             # After every pass that reads a row's vibrato command or clones a
             # record: it takes both away (goatwriter.tri_loop).
             sng = _triangle_loop_pass(sng, sid, det, multiplier, log)
+        if pulse_resync and pulse:
+            # Last: it takes command columns nobody else wanted, pattern
+            # slots nobody else filled, and renumbers the pulse table.
+            sng = _pulse_resync_pass(sng, sid, det, multiplier, log)
         return sng
 
     sng = _assemble(tracks, new_patterns,

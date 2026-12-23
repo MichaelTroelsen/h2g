@@ -341,6 +341,13 @@ from .slide_tie_row import (SLIDE_TIE_MIN_MULTIPLIER, _ST_DELAY_MAX,  # noqa: F4
                             _ST_KEYON, _ST_RECORD_LEN, _ST_SLIDES, _ST_WAVE_PTR,
                             _st_delay_rows, loop_target, plan_pattern,
                             slide_tie_program, slide_tie_rows)
+from .pulse_resync import (RESYNC_ROWS, _RS_FULL, _RS_JUMP, _RS_NAME,  # noqa: F401
+                           _RS_PULSE, _RS_RECORD, _RsPlanner, _RsPlay,
+                           _RsPrograms, _RsRow, _RsSong, _RsState, _rs_apply,
+                           _rs_bounds, _rs_clock, _rs_copy, _rs_cut_unplayed,
+                           _rs_entry_rows, _rs_lanes, _rs_loop_unturned,
+                           _rs_off, _rs_place, _rs_pointed, _rs_read,
+                           _rs_weight, resync_pulse)
 from .pre_note_hr import (HR_LEAD_FRAMES, HR_MIN_NOTE_FRAMES,  # noqa: F401
                           delay_rows, find_hr_pair, hr_block, min_note_rows,
                           onset_calls, program_calls, write_pre_note_hr,
@@ -385,7 +392,8 @@ from .lo_fold_phase import (PulseLoFoldSim, is_lo_fold_record,  # noqa: F401
                             _FOLD_STATE, _run, fold_enabled,
                             set_fold_enabled, set_fold_weights,
                             calls_per_tick, lo_fold_grid, _orbit_runs,
-                            _even_chunks)
+                            _even_chunks,
+                            _lead_in, lead_in_records)
 from .pulse import _lo_fold_laid  # noqa: F401
 from .rest_ring import (CHAINS_WITH_NOTE_RISE, CMD_PORTADOWN, CMD_PORTAUP,
                         EVENT_FETCH_SKIP, event_fetch_share,
@@ -582,6 +590,10 @@ from .zero_wave_tail import (EFFECT_TWO_STAGE_MASK, _played_patterns,  # noqa: F
                              silent_zero_tails, song_keeps_wave_delay)
 from .phase_thin import (FAR, _allocate, _curve,  # noqa: F401
                          _dist, _plain, note_span, thin_plan)
+from .pulse_carry import (FALLING, MAX_RUN, _choose, _cycle,  # noqa: F401
+                          _decide, _fit, _Note, _Play, _read_plays,
+                          _running_loop_rows, _serve, _sim_at, _Sweep,
+                          _Voices, _write, lay_running_loops)
 from .build import (_arp_phase_distinct, _block_is_steady, _build_sng,
                     _build_sng_split, _heard_splits, _RetryDeadBlocks,
                     _note_split_displaces, _RetrySplit, build_sng,

@@ -4734,3 +4734,25 @@ rate that is no power of two it misses the player's step. This writes
 `--vibrato-command`. Per song, off by default
 (`goatwriter/vibrato_speed.py`). With `--vibrato-phase` the exact speeds are
 written after the phased notes, into the command columns those left free.
+
+## `--pulse-resync` (the bounds sweep put back in step after a tie)
+
+The per-record-bounds player holds the pulse width for one frame at every
+fetch and carries it through a tie; a Goattracker pulse program steps on, so a
+long chain of ties drifts a step a tie. This runs on the finished song: it cuts
+pulse rows no play reaches, then writes `CMD_SETPULSEPTR` on free hold rows
+after ties and rests, into two- or three-row entries that jump back into the
+record's own program. It takes every `GT_KEYOFF` for the player's rest, which
+is false on W_A_R (aud falls), so it is per song, off by default
+(`goatwriter/pulse_resync.py`). Shipped on Knucklebusters.
+
+## `--pulse-carry` (one running pulse loop shared by the notes)
+
+For the triangle pulse engine, whose width lives in the record and is never
+reseeded at a note, where the entry-per-phase table of `--pulse-phase` does not
+fit 255 rows. Each sweep is laid as one running loop, its instruments get pulse
+pointer 0 (which leaves the running program alone), and `CMD_SETPULSEPTR` is
+written only on a note where the loop stands more than half a step off. Needs
+`--pulse-phase`; replaces `--pulse-phase-thin` where it applies. Where the
+phases do fit, they are the better layout. Per song, off by default
+(`goatwriter/pulse_carry.py`). Shipped on Gremlins.

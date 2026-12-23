@@ -4,6 +4,10 @@ Versioning: the single source of truth is `__version__` in
 `python/h2g/__init__.py`. Bump the patch on every commit with
 `python python/bump_version.py "short description"`.
 
+## 0.5.745 — 2026-12-23
+
+- Round 59: pulse_resync after ties (Knucklebusters_1 aud .9147 -> .9334); pulse_carry running loop (Gremlins .9406 -> .9506); Phantoms_of_the_Asteroid's pulse lead-in (.9366 -> .9402)
+
 ## 0.5.744 — 2026-12-23
 
 - Round 58: vibrato_phase reads an entry gate (Warhawk aud .9322 -> .9336, Proteus .9393 -> .9406); Last_V8's pulse low byte as ramped chunks (aud .9440 -> .9465, C128 .9427 -> .9469)

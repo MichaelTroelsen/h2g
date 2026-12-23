@@ -52,6 +52,9 @@ def _convert(name, **extra):
     # vibrato_phase (Knucklebusters since v0.5.692) also runs after the drop
     # and appends class copies of instruments and patterns: off in both arms.
     opts["vibrato_phase"] = False
+    # pulse_resync runs last on the finished song and re-lays the pulse table
+    # the drop shrinks: off in both arms.
+    opts["pulse_resync"] = False
     opts.update(extra)
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")

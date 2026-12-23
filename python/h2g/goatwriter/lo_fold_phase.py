@@ -36,6 +36,12 @@ rate:
   records 3 and 9 rate 1, `$0A31 LDY $0C7E / LDA $0C8D,Y / ADC $0C6F /
   ORA #$40 / STA $0C8D,Y`).
 
+A record whose own low byte is not on that orbit (Phantoms_of_the_Asteroid's
+record 2 seeds at width $100 under `$C6E6 ORA #$40`, so its first tick lands
+on $148 and $100 never comes back) opens on a LEAD-IN outside the loop: its
+set row held for the tick and a jump to the next width's chunk
+(`lead_in_records`).
+
 A rate above the calls and not a multiple of them, and a clock whose tick is
 not a whole number of calls, keeps the shipped program.
 """
@@ -151,10 +157,8 @@ def lo_fold_params(sid: SidFile, det: Detection, i: int,
     if rate > GT_MAX_PULSE_SPEED:
         return None
     # Chunks: only a sweep slower than one unit a call or a whole number of
-    # units a call, and only from a low byte that is on its own orbit (the
-    # loop has no lead-in rows).
-    if calls > 1 and ((rate > calls and rate % calls) or
-                      _orbit_runs(width & 0xFF, rate, det.pulse_lo_fold) is None):
+    # units a call.
+    if calls > 1 and rate > calls and rate % calls:
         return None
     return (width, rate, det.pulse_lo_fold)
 
@@ -180,6 +184,33 @@ def _orbit_runs(lo: int, rate: int, fold: int) -> Optional[List[List[int]]]:
         else:
             runs.append([b])
     return runs
+
+
+def _lead_in(lo: int, rate: int, fold: int) -> Tuple[List[int], int]:
+    """(the low bytes passed once, the first one of the loop) from `lo`: both
+    the list and the loop are the player's `((lo + rate) & $FF) | fold`."""
+    states: List[int] = []
+    while lo not in states:
+        states.append(lo)
+        lo = ((lo + rate) & 0xFF) | fold
+    return states[:states.index(lo)], lo
+
+
+def lead_in_records(sid: SidFile, det: Detection, lead: int,
+                    multiplier: int) -> frozenset:
+    """Instrument bytes of the records whose chunk layout needs a lead-in:
+    the record's own low byte is not on the orbit its sweep folds onto. Only
+    a tick of more than one call; one call a tick lays such a phase as a
+    head (`lo_fold_phase_block`)."""
+    calls = calls_per_tick(sid, multiplier)
+    out = set()
+    if calls is None or calls < 2:
+        return frozenset()
+    for i in range(det.instr_used):
+        p = lo_fold_params(sid, det, i, multiplier)
+        if p is not None and _lead_in(p[0] & 0xFF, p[1], p[2])[0]:
+            out.add(i + 1 + lead)
+    return frozenset(out)
 
 
 def _even_chunks(runs: List[List[int]], entries: int) -> List[list]:
@@ -220,11 +251,14 @@ def lo_fold_grid(base: int, records: Dict[int, tuple], room: int,
 
     loops: Dict[tuple, List[List[int]]] = {}
     keys: Dict[int, tuple] = {}
+    leads: Dict[tuple, set] = {}
     for i, (_num, _ws, (width, rate, fold)) in records.items():
-        runs = _orbit_runs(width & 0xFF, rate, fold)
+        once, start = _lead_in(width & 0xFF, rate, fold)
+        runs = _orbit_runs(start, rate, fold)
         key = (width & 0xF00, rate, fold,
                frozenset(x for run in runs for x in run))
         loops.setdefault(key, runs)
+        leads.setdefault(key, set()).update(once)
         keys[i] = key
 
     every_run = [run for runs in loops.values() for run in runs]
@@ -261,6 +295,16 @@ def lo_fold_grid(base: int, records: Dict[int, tuple], room: int,
                     rows += [(t, speed)
                              for t in _split_ticks(len(chunk) * calls - 1)]
             rows.append((0xFF, first))
+            # A width the loop never returns to: one tick on it, then the
+            # player's next, a lead-in row of its own or a chunk.
+            hold = _split_ticks(calls - 1)
+            once = sorted(leads[key])
+            for k, x in enumerate(once):
+                entry[x] = base + len(rows) + 1 + k * (len(hold) + 2)
+            for x in once:
+                rows.append(_setrow(hi | x))
+                rows += [(t, 0) for t in hold]
+                rows.append((0xFF, entry[((x + rate) & 0xFF) | key[2]]))
         if len(rows) <= room:
             index = {i: {(num, w, +1): at[keys[i]][w & 0xFF]
                          for (w, _d) in ws}

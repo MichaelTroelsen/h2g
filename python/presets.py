@@ -541,6 +541,10 @@ EXCLUDED_FROM_ALWAYS = {
     # planned phase, each record keeps the best few and every note enters at
     # the nearest (`phase_thin.thin_plan`). Needs `pulse_phase`. Mozart.
     "pulse_phase_thin",
+    # Per song and never a default: the triangle engine's sweeps laid as loops
+    # that run on across a record's notes (`goatwriter.pulse_carry`), a command
+    # only where the running loop is off. Needs `pulse_phase`. Mozart.
+    "pulse_carry",
     # Per song and never a default: the plain accumulate pulse engine's phase
     # planned like the triangle's (`goatwriter.lo_phase`), each note opening
     # on the width the record's never-reseeded low byte has reached. Needs
@@ -1109,6 +1113,11 @@ EXCLUDED_FROM_ALWAYS = {
     # (h2g.goatwriter.slide_tie_row). Off by default and per song; not in
     # FIDELITY_TOGGLES. A song entry `"slide_tie_row": true`.
     "slide_tie_row",
+    # `pulse_resync`: the bounds engine's pulse sweep re-aligned after ties and
+    # rests on the finished song (h2g.goatwriter.pulse_resync). Off by
+    # default and per song; not in FIDELITY_TOGGLES. A song entry
+    # `"pulse_resync": true`.
+    "pulse_resync",
     # `vibrato_phase`: each vibrating note of a classic-vibrato file the
     # wavetable has room for starts in the original's free-running triangle
     # phase (h2g.vibrato_phase): an instrument clone per (record, zero-speed
