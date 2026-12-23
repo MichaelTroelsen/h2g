@@ -131,6 +131,8 @@ Each option's behaviour, and the measurement behind it, is in
 - [`--vibrato-exact-speed` (a classic vibrato's step at any call rate)](docs/OPTIONS.md#--vibrato-exact-speed-a-classic-vibratos-step-at-any-call-rate)
 - [`--pulse-resync` (the bounds sweep put back in step after a tie)](docs/OPTIONS.md#--pulse-resync-the-bounds-sweep-put-back-in-step-after-a-tie)
 - [`--pulse-carry` (one running pulse loop shared by the notes)](docs/OPTIONS.md#--pulse-carry-one-running-pulse-loop-shared-by-the-notes)
+- [`--pulse-dwell` (a pulse loop that stands still where the player does)](docs/OPTIONS.md#--pulse-dwell-a-pulse-loop-that-stands-still-where-the-player-does)
+- [`--vibrato-resync` (a held vibrato in the original's phase through ties)](docs/OPTIONS.md#--vibrato-resync-a-held-vibrato-in-the-originals-phase-through-ties)
 - [`--vibrato-phase` (each note in the original's free-running vibrato phase)](docs/OPTIONS.md#--vibrato-phase-each-note-in-the-originals-free-running-vibrato-phase)
 - [`--regrid` (a row that is not a whole number of play calls)](docs/OPTIONS.md#--regrid-a-row-that-is-not-a-whole-number-of-play-calls)
 - [Per-song presets — `presets.json`](docs/OPTIONS.md#per-song-presets--presetsjson)

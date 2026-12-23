@@ -115,6 +115,7 @@
       "prune": false,
       "dedup": true,
       "bytes": 14788,
+      "pulse_resync": true,
       "subtunes": 1,
       "rows": 18009,
       "multiplier": 3,
@@ -1193,6 +1194,7 @@
         62
       ],
       "initial_instrument": false,
+      "pulse_resync": true,
       "vibrato_phase": true
     },
     "Flash_Gordon.sid": {
@@ -1201,6 +1203,7 @@
       "prune": true,
       "dedup": true,
       "bytes": 48758,
+      "pulse_resync": true,
       "subtunes": 9,
       "rows": 31095,
       "multiplier": 4,
@@ -1217,6 +1220,7 @@
       "prune": true,
       "dedup": false,
       "bytes": 18921,
+      "pulse_resync": true,
       "subtunes": 1,
       "rows": 14221,
       "multiplier": 3,
@@ -2072,6 +2076,7 @@
         62
       ],
       "pulse_resync": true,
+      "vibrato_resync": true,
       "regrid": true,
       "regrid_floored": true,
       "row_hard_restart": true,
@@ -2822,7 +2827,9 @@
         62
       ],
       "prev_class_firstwave": true,
-      "pulse_phase": true
+      "pulse_dwell": true,
+      "pulse_phase": true,
+      "pulse_phase_passes": true
     },
     "Mr_Meaner.sid": {
       "max_rows": 94,
@@ -3509,6 +3516,7 @@
       "prune": true,
       "dedup": true,
       "bytes": 15309,
+      "pulse_resync": true,
       "subtunes": 1,
       "rows": 14830,
       "multiplier": 3,
@@ -3696,6 +3704,7 @@
       ],
       "phase_split_over_passes": true,
       "prev_class_firstwave": true,
+      "pulse_resync": true,
       "rest_envelope_silence": true
     },
     "Sigma_Seven.sid": {
@@ -3993,6 +4002,7 @@
       "prune": true,
       "dedup": true,
       "bytes": 7216,
+      "pulse_resync": true,
       "subtunes": 1,
       "rows": 2321,
       "multiplier": 4,
@@ -4096,7 +4106,8 @@
       "max_hard_restart": true,
       "drum_long": true,
       "hard_restart_frames": 3,
-      "rest_late_keyoff": true
+      "rest_late_keyoff": true,
+      "vibrato_phase": true
     },
     "Thundercats.sid": {
       "max_rows": 128,
@@ -4208,6 +4219,7 @@
       "prune": true,
       "dedup": true,
       "bytes": 60148,
+      "pulse_resync": true,
       "subtunes": 8,
       "rows": 45686,
       "multiplier": 4,
@@ -4290,6 +4302,7 @@
       "prune": false,
       "dedup": true,
       "bytes": 11589,
+      "pulse_resync": true,
       "subtunes": 1,
       "rows": 15178,
       "multiplier": 3,

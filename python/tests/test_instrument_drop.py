@@ -55,6 +55,8 @@ def _convert(name, **extra):
     # pulse_resync runs last on the finished song and re-lays the pulse table
     # the drop shrinks: off in both arms.
     opts["pulse_resync"] = False
+    # So does vibrato_resync, which renumbers the wavetable and copies patterns.
+    opts["vibrato_resync"] = False
     opts.update(extra)
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")

@@ -317,13 +317,16 @@ def test_the_option_off_appends_nothing_and_writes_no_pointer():
 def test_the_cost_is_two_wavetable_rows_and_four_bytes(monkeypatch):
     """Shockway_Rider, option on, with and without the pass: the pass adds the
     park program's two rows (4 bytes) and rewrites 36 rest rows in place
-    (37 before the rest ahead of a voice's first note kept its SETWAVE)."""
+    (37 before the rest ahead of a voice's first note kept its SETWAVE).
+    `pulse_resync` off: it runs last and copies patterns, rows and all."""
     _need_corpus()
     with monkeypatch.context() as m:
         m.setattr(RP, "rest_park_plan", lambda pats, tracks, entries, starts,
                   log=None: (pats, entries))
-        without = _convert("Shockway_Rider.sid", rest_wave_silence=True)
-    with_pass = _convert("Shockway_Rider.sid", rest_wave_silence=True)
+        without = _convert("Shockway_Rider.sid", rest_wave_silence=True,
+                           pulse_resync=False)
+    with_pass = _convert("Shockway_Rider.sid", rest_wave_silence=True,
+                         pulse_resync=False)
     s_without, at_without = _park_rows(without)
     s_with, at_with = _park_rows(with_pass)
     assert at_without == [] and len(at_with) == 1

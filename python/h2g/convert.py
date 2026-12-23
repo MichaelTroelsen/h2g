@@ -54,6 +54,7 @@ from .patterns import (DEFAULT_TRACK, GT_COMMAND_FLOOR, GT_DEFAULT_ROWS,
                        PULSE_PHASE_WINDOW_SECONDS, MAX_PATTERNS)
 from .goatwriter.phase_thin import note_span, thin_plan
 from .goatwriter.pulse_carry import lay_running_loops
+from .goatwriter.pulse_dwell import lay_dwelling_loops
 from .ilv_arp_default import ilv_default_arps
 from .master_fade import (park_end_wave as _mf_park_wave,
                           park_end_volume as _mf_park_end,
@@ -73,7 +74,9 @@ from .pre_note_wave import apply_pre_note_waves, every_subtune, start_waves
 from .goatwriter.tri_loop import triangle_loop as _triangle_loop_pass
 from .vibrato_hold import hold_classic_vibrato, keyed_records
 from .goatwriter.slide_tie_row import slide_tie_rows as _slide_tie_rows
+from .goatwriter.pulse_resync import keyoff_places as _keyoff_places
 from .goatwriter.pulse_resync import resync_pulse as _pulse_resync_pass
+from .goatwriter.vibrato_resync import resync_vibrato as _vibrato_resync_pass
 from .vibrato_phase import (RESERVE_VERIFIED, continue_stalls,
                             exact_speeds_after, fd_clock_patches,
                             effective_gate_skip, phase_classic_vibrato,
@@ -485,6 +488,7 @@ def convert(sid_path: str, log: Logger = print,
             triangle_loop: bool = False,
             slide_tie_row: bool = False,
             pulse_resync: bool = False,
+            vibrato_resync: bool = False,
             vibrato_phase: bool = False,
             prev_class_firstwave: bool = False,
             rest_late_keyoff: bool = False,
@@ -515,6 +519,7 @@ def convert(sid_path: str, log: Logger = print,
             pulse_phase_passes: bool = False,
             pulse_phase_thin: bool = False,
             pulse_carry: bool = False,
+            pulse_dwell: bool = False,
             pulse_lo_phase: bool = False,
             filter_strike_lag: bool = False,
             filter_priority: bool = False) -> bytes:
@@ -812,8 +817,13 @@ def convert(sid_path: str, log: Logger = print,
     pulse_resync re-aligns the bounds engine's pulse sweep after a tie or
     a rest on the finished song (`goatwriter.pulse_resync`): the original's
     sweep holds the frame it fetches a row on, takes a tied instrument's
-    rate and bounds, and starts again on a rest. The pulse rows no play of
-    the song reaches pay for the entries.
+    rate and bounds, and starts again on a rest (or only holds there). The
+    pulse rows no play of the song reaches pay for the entries.
+
+    vibrato_resync holds the duration-gated classic vibrato through ties and
+    rests in the original's phase, period and depth on the finished song
+    (`goatwriter.vibrato_resync`): one looping wavetable program a vibrato
+    byte, entered by `CMD_SETWAVEPTR` on a free hold row after each fetch.
 
     vibrato_phase starts each vibrating note of the first
     lap, where the wavetable has room, in the original's free-running
@@ -1161,6 +1171,14 @@ def convert(sid_path: str, log: Logger = print,
     a `CMD_SETPULSEPTR`, so a table that cannot hold an entry a phase holds
     every record. Needs `pulse_phase`; `pulse_phase_thin` is not consulted
     where it applies. Per song and off by default (Mozart, Gremlins).
+
+    pulse_dwell lays them as loops that never turn, one a direction, whose
+    steps and waits are the original's tick by tick (`goatwriter.
+    pulse_dwell`): the frames the player's gate skips and the ticks it
+    fetches on stand still, and a turn is a `CMD_SETPULSEPTR` on its row. It
+    costs patterns instead of table rows; a song that does not fit is left to
+    `pulse_carry` or the plain plan. Needs `pulse_phase`. Per song and off by
+    default (Mozart).
 
     phase_split_over_passes lets bit $10's per-note phase clones
     (`arpeggio.pitch_seq_phase_split_plan`) run on a file where the
@@ -2198,7 +2216,17 @@ def convert(sid_path: str, log: Logger = print,
                     if ti not in written:
                         tracks[ti] = list(kept)
             table = None
-            if plan and pulse_carry and not bounds_sims:
+            if plan and pulse_dwell and pulse_phase and not bounds_sims:
+                begin = (startup_phase(sid, det, multiplier, group_tempos)
+                         if skip_gate else None)
+                pulse_plan = lay_dwelling_loops(
+                    sid, det, _instruments_used(det, None, lead), multiplier,
+                    plan, sims, tracks, new_patterns, walk_tempos,
+                    group_tempos, event_rows, lead, MAX_PATTERNS,
+                    PULSE_PHASE_WINDOW_SECONDS,
+                    begin.tempo if begin is not None else None, log)
+            if (plan and pulse_carry and pulse_plan is None
+                    and not bounds_sims):
                 pulse_plan = lay_running_loops(
                     sid, det, _instruments_used(det, None, lead), multiplier,
                     plan, sims, tracks, new_patterns, walk_tempos, event_rows,
@@ -2636,6 +2664,11 @@ def convert(sid_path: str, log: Logger = print,
             # On the finished rows and records: the gatetimer each rest's
             # held instrument carries is final here.
             sng = _rest_late_keyoff(sng, group_tempos, multiplier, log)
+        # Before the writer's own gate-offs: the KEYOFFs standing here are
+        # the player's rests (goatwriter.pulse_resync).
+        rests = (_keyoff_places(sng) if pulse_resync and (release_row
+                                                          or pre_note_hr)
+                 else None)
         if release_row:
             # Last: later passes key rows by pattern number, and the records'
             # written gatetimers say which instruments the KEYOFF releases
@@ -2665,7 +2698,13 @@ def convert(sid_path: str, log: Logger = print,
         if pulse_resync and pulse:
             # Last: it takes command columns nobody else wanted, pattern
             # slots nobody else filled, and renumbers the pulse table.
-            sng = _pulse_resync_pass(sng, sid, det, multiplier, log)
+            sng = _pulse_resync_pass(
+                sng, sid, det, multiplier, log,
+                **({} if rests is None else {"rests": rests}))
+        if vibrato_resync and vibrato:
+            # After the pulse pass, whose pointers keep the rows they took;
+            # it renumbers the wavetable.
+            sng = _vibrato_resync_pass(sng, sid, det, multiplier, log)
         return sng
 
     sng = _assemble(tracks, new_patterns,

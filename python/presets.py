@@ -545,6 +545,10 @@ EXCLUDED_FROM_ALWAYS = {
     # that run on across a record's notes (`goatwriter.pulse_carry`), a command
     # only where the running loop is off. Needs `pulse_phase`. Mozart.
     "pulse_carry",
+    # Per song and never a default: those sweeps as loops that never turn and
+    # stand still where the player does, a command at each turn
+    # (`goatwriter.pulse_dwell`). Needs `pulse_phase`. Mozart.
+    "pulse_dwell",
     # Per song and never a default: the plain accumulate pulse engine's phase
     # planned like the triangle's (`goatwriter.lo_phase`), each note opening
     # on the width the record's never-reseeded low byte has reached. Needs
@@ -1118,6 +1122,11 @@ EXCLUDED_FROM_ALWAYS = {
     # default and per song; not in FIDELITY_TOGGLES. A song entry
     # `"pulse_resync": true`.
     "pulse_resync",
+    # `vibrato_resync`: the duration-gated classic vibrato on looping wavetable
+    # programs entered in the original's phase after ties and rests, on the
+    # finished song (h2g.goatwriter.vibrato_resync). Off by default and per
+    # song; not in FIDELITY_TOGGLES. A song entry `"vibrato_resync": true`.
+    "vibrato_resync",
     # `vibrato_phase`: each vibrating note of a classic-vibrato file the
     # wavetable has room for starts in the original's free-running triangle
     # phase (h2g.vibrato_phase): an instrument clone per (record, zero-speed

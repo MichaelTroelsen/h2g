@@ -91,7 +91,7 @@ def _forced(name):
     # record to the plan; this test pins the triangle engine's layout alone.
     kw["pulse_lo_phase"] = False
     # Mozart and Gremlins: running loops, not an entry a phase.
-    kw["pulse_carry"] = False
+    kw["pulse_carry"] = kw["pulse_dwell"] = False
     cap = {}
     real = C.build_pulse_phase_table
 

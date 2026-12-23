@@ -129,7 +129,8 @@ def _corpus_and_presets():
     # entry-a-phase table, over `pulse_phase_passes`' laps. The tests that read
     # their presets here pin the entry-a-phase layout of the first pass.
     for song in doc["songs"].values():
-        if song.pop("pulse_carry", False):
+        # `pulse_dwell` (Mozart) likewise, on loops that stand still.
+        if song.pop("pulse_carry", False) | song.pop("pulse_dwell", False):
             song.pop("pulse_phase_passes", None)
     return corpus, doc
 
@@ -751,7 +752,7 @@ def _forced_pulse_phase_logs(name: str, passes: bool = False) -> list[str]:
     if name.startswith("Last_V8"):
         kwargs["pulse_lo_phase"] = False
     # Mozart and Gremlins: running loops, not an entry a phase.
-    kwargs["pulse_carry"] = False
+    kwargs["pulse_carry"] = kwargs["pulse_dwell"] = False
     # v0.5.731: pulse_phase_thin (Last_V8_C128_version) thins phases to fit;
     # these pin the reserve and the planner alone.
     kwargs["pulse_phase_thin"] = False

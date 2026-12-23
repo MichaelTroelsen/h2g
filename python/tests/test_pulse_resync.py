@@ -22,6 +22,8 @@ import presets  # noqa: E402
 from h2g import convert as convert_module  # noqa: E402
 from h2g.convert import convert  # noqa: E402
 from h2g.goatwriter import pulse_resync as pr  # noqa: E402
+from h2g.goatwriter.rest_reseed import (  # noqa: E402
+    rest_reaches_bounds_reseed as pr_rest_reseeds)
 
 CORPUS = pathlib.Path(
     "C:/Users/mit/claude/c64server/SIDM2/SID/Hubbard_Rob")
@@ -231,3 +233,97 @@ def test_a_player_without_the_engine_keeps_its_bytes():
     sid = ROOT / "Commando.sid"
     ref = (ROOT / "Commando.sng").read_bytes()
     assert convert(sid, log=lambda *_: None, pulse_resync=True) == ref
+
+
+# --- the other songs on the engine -------------------------------------------
+
+def _lanes(name):
+    """(sid, det, the lanes) as the pass reads them on the song `name` under
+    its presets, the writer's own gate-offs included."""
+    doc = json.loads((ROOT / "presets.json").read_text(encoding="utf-8"))
+    opts = dict(fidelity._preset_opts(doc, name), pulse_resync=True)
+    seen = {}
+    real = convert_module._pulse_resync_pass
+
+    def spy(blob, sid, det, multiplier, say=None, **kw):
+        seen.update(blob=blob, sid=sid, det=det, kw=kw)
+        return blob
+
+    convert_module._pulse_resync_pass = spy
+    try:
+        convert(CORPUS / name, log=lambda *_: None, **opts)
+    finally:
+        convert_module._pulse_resync_pass = real
+    sid, det = seen["sid"], seen["det"]
+    read = pr._rs_lanes(pr._rs_read(seen["blob"]), sid, det,
+                        pr_rest_reseeds(sid, det), **seen["kw"])
+    assert read is not None, name
+    return sid, det, read[0]
+
+
+@needs_corpus
+@needs_siddump
+@pytest.mark.parametrize("name, sub, init", [
+    # A clock only the wider init run reads (`ROR A`), and a rest after a tie
+    # that only holds (the gate's one shared cell).
+    ("Flash_Gordon.sid", 0, 0),
+    # `release_row`'s KEYOFFs are not fetches; the shared cell again.
+    ("W_A_R.sid", 0, 0),
+    # A rest that reaches no reseed still holds its frame.
+    ("ACE_II.sid", 0, 0),
+    # The init starts another song than the number it is given, and subtunes
+    # 2-8 of the header load other pattern data: our subtune 9 is PSID 0.
+    ("Dragons_Lair_Part_II.sid", 9, 0),
+    ("Dragons_Lair_Part_II.sid", 2, 5),
+    # `SEI`/`CLI` in the init.
+    ("Tarzan.sid", 0, 0),
+    # An init that waits on its NMI: the cells are the image's.
+    ("I_Ball.sid", 0, 0),
+])
+def test_the_model_holds_on_the_other_songs(name, sub, init):
+    _sid, _det, lanes = _lanes(name)
+    voices = fidelity.run_siddump(CORPUS / name, 60, init)
+    total = 0
+    for v in range(3):
+        line = fidelity.register_timeline(voices[v].pulse_events, 3000)
+        rows = [r for r in lanes[3 * sub + v] if r.rec and r.rec[1]
+                and 10 < r.frame < 2990]
+        if not rows:
+            continue
+        off = min(sum(line[r.frame + d] != r.width for r in rows)
+                  for d in (-1, 0, 1))
+        assert off <= len(rows) // 50, (v, off, len(rows))
+        total += len(rows)
+    assert total > 200
+
+
+def test_a_subtune_loading_other_pattern_data_is_left_alone():
+    _sid, _det, lanes = _lanes("Dragons_Lair_Part_II.sid")
+    swept = {sub for sub in range(10) for v in range(3)
+             for r in lanes[3 * sub + v] if r.rec}
+    assert swept == {2, 7, 8, 9}
+
+
+def test_a_rest_reseeds_only_where_the_shared_note_cell_is_clear():
+    def row(note, cmd, frame, kind):
+        got = pr._RsRow(note, cmd, 0, (0, 0, 0, 0), 0, frame)
+        got.kind = kind
+        return got
+
+    # Voice 2 ties at frame 6; voice 0's rests at 0 and 6 and 12 follow it in
+    # that order, and voice 1's note at 9 clears the cell again. Inside a
+    # frame the voices run 2, 1, 0.
+    low = [row(pr.GT_KEYOFF, 0, f, "rest") for f in (0, 6, 12)]
+    mid = [row(0x90, 0, 9, "note")]
+    high = [row(0x90, pr.CMD_TONEPORTA, 6, "tie")]
+    pr._rs_tied_cell([low, mid, high])
+    assert [r.kind for r in low] == ["rest", "hold", "rest"]
+
+
+def test_the_keyoffs_of_a_song_are_named_by_place():
+    end = [0xFF, 0, 0, 0]
+    song = _song([[0xD1, 0, 0xFF, 0], [0, 0xFF, 0], [0, 0xFF, 0]],
+                 [[pr.GT_KEYOFF, 0, 0, 0] + [0xBD, 0, 0, 0] + end])
+    song.head = b"GTS5" + bytes(96) + b"\x01"
+    places = pr.keyoff_places(song.blob())
+    assert places == {(0, 1, 0, 0), (0, 1, 1, 0), (1, 0, 0, 0), (2, 0, 0, 0)}

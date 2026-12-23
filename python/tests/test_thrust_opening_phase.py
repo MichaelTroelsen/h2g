@@ -38,8 +38,11 @@ GT_KEYOFF, CMD_TONEPORTA = 190, 3
 
 
 def _opts(on):
+    """`vibrato_phase` off: it runs after the pass tested here and names each
+    voice's opening note a class of its own (test_vibrato_phase_play_flags.py)."""
     doc = json.loads(PRESETS.read_text())
-    return dict(fidelity._preset_opts(doc, THRUST), unison_vibrato_phase=on)
+    return dict(fidelity._preset_opts(doc, THRUST), unison_vibrato_phase=on,
+                vibrato_phase=False)
 
 
 def _sid():

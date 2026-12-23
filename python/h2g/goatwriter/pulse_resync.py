@@ -45,14 +45,23 @@ first 180 s in full (`vibrato_phase.WEIGHT_WINDOW`).
 
 The width model is the player's own (`PulseBoundsSim`'s step, equality turn and
 12-bit mask; the row clock of `vibrato_phase`) and is compared with a trace of
-the original in tests/test_pulse_resync.py. It reads the finished song, so a
-`GT_KEYOFF` is taken for the player's rest: true of Knucklebusters, not of
-W_A_R, where 270 of 2594 rows of one voice disagree with the trace and the pass
-loses (aud .9559 -> .9495 forced, v0.5.744). Hence an option per song.
+the original in tests/test_pulse_resync.py. What the finished song does not say
+is taken from the player:
+
+* a rest is a fetch, so it holds the frame also where it reaches no reseed;
+* a `GT_KEYOFF` that `release_row` or `pre_note_hr` wrote is no fetch
+  (`keyoff_places`, taken before them: W_A_R, 270 of 2594 rows of one voice
+  wrong read as rests, and aud .9559 -> .9495, v0.5.744);
+* on the songs `SHARED_CELL_VERIFIED` names a rest after a tie only holds
+  (`_rs_tied_cell`);
+* a clock `vibrato_phase` does not read is read by `_rs_cells`' fallbacks.
+
+It remains an option per song.
 """
 from __future__ import annotations
 
 import dataclasses
+import re
 from typing import Dict, List, Optional, Tuple
 
 from ..detect import Detection, pulse_fetch_skips_sweep
@@ -263,18 +272,150 @@ class _RsRow:
     ours: int = 0                       # pulse pointer the row loads by itself
 
 
-def _rs_clock(sid: SidFile, det: Detection, song: _RsSong, sub: int, init: int,
+# The stores that would change a clock cell, `STA/STX/STY abs[,X/Y]` and the
+# read-modify-writes.
+_RS_WRITES = (0x8D, 0x8E, 0x8C, 0x9D, 0x99, 0xEE, 0xCE, 0x0E, 0x2E, 0x4E, 0x6E)
+
+
+def _rs_untouched(sid: SidFile) -> Optional[tuple]:
+    """(writes, read) of an init that leaves the clock alone: the file image's,
+    where nothing in the file stores to the speed cell or the outer gate's
+    reload operand, and the two counters are stored by their own gates only.
+    None otherwise. I_Ball's init plays a sample and waits on its NMI, so no
+    run of it ends; its `$E546`-`$E548` hold the image's 0, 2, 0."""
+    from .constants import OUTER_GATE, SPEED_GATE
+    data = sid.data
+    m = OUTER_GATE.search(data)
+    g = m and SPEED_GATE.match(data, m.end())
+    if not g:
+        return None
+
+    def read(addr: int) -> int:
+        off = sid.to_offset(addr & 0xFFFF)
+        if 0 <= off < len(data):
+            return data[off]
+        raise LookupError(addr)
+
+    imm = sid.to_address(m.start(2))
+    cells = [(m.group(1), (m.start(), m.start(3) - 1)),
+             (g.group(1), (g.start(), g.start(3) - 1)),
+             (g.group(2), ()), (bytes([imm & 0xFF, imm >> 8]), ())]
+    for cell, own in cells:
+        at = data.find(cell)
+        while at >= 0:
+            if at and data[at - 1] in _RS_WRITES and at - 1 not in own:
+                return None
+            at = data.find(cell, at + 1)
+    return {}, read
+
+
+def _rs_init_run(sid: SidFile, subtune: int) -> Optional[tuple]:
+    """`vibrato_phase`'s init run, for a file where that one declines: the
+    same interpreter with `SEI`, `CLI` and `ROR A` (`_init_cells`' `extra_ops`),
+    and else the cells no init can have changed (`_rs_untouched`)."""
+    from .. import vibrato_phase as vp
+    from .arpeggio import _init_cells
+    return (vp._init_run(sid, subtune)
+            or _init_cells(sid, subtune, extra_ops=True)
+            or _rs_untouched(sid))
+
+
+def _rs_cells(sid: SidFile, speeds, sub: int, init: int) -> Optional[tuple]:
+    """(outer, inner, frames, skip) at the first play call, or None.
+
+    `vibrato_phase`'s reading where it reads and agrees with the speed table's
+    entry for `sub`; only where that finds nothing, the fallbacks: the wider
+    init run (`_rs_init_run`), and, for a player whose init starts another
+    song than the subtune's own number (`SongSpeeds.song_of`,
+    Dragons_Lair_Part_II), the run's (frames, skip) where some entry of the
+    tables carries that pair."""
+    from .. import vibrato_phase as vp
+    for run in (None, _rs_init_run):
+        try:
+            cells = vp._clock_cells(sid, init, run=run)
+        except Exception:                   # noqa: BLE001 -- unreadable init
+            return None
+        if cells is None:
+            continue
+        if speeds.frames_for(sub) == cells[2]:
+            return cells
+        if speeds.song_of and any(
+                (speeds.frames_for(j), speeds.skip_for(j)) == cells[2:]
+                for j in range(len(speeds.frames))):
+            return cells
+        return None
+    return None
+
+
+# `LDA blocks,X / STA cells,Y / INX / INY / CPY #6 / BNE`: the init's copy of a
+# song's six orderlist pointer bytes.
+_RS_SONG_COPY = re.compile(rb"\xbd(..)\x99(..)\xe8\xc8\xc0\x06\xd0\xf4",
+                           re.DOTALL)
+
+
+def _rs_init(sid: SidFile, speeds, sub: int) -> Optional[int]:
+    """The number to run the original's init with for our subtune `sub`.
+
+    `sub` itself, except `vibrato_phase.START_SONG`'s pin and, only for a
+    player whose init starts another song than the number it is given
+    (`SongSpeeds.song_of`, Dragons_Lair_Part_II), the first number whose init
+    run copies song `sub`'s pointer block (`_RS_SONG_COPY`); None where no
+    run does."""
+    from .. import vibrato_phase as vp
+    from .arpeggio import _init_cells
+    mapped = vp.START_SONG.get(sid.name)
+    if mapped and mapped[1] == sub:
+        return mapped[0]
+    if not speeds.song_of:
+        return sub
+    m = _RS_SONG_COPY.search(sid.data)
+    if m is None:
+        return None
+    src, dst = (int.from_bytes(g, "little") for g in m.groups())
+    block = sid.to_offset(src) + 6 * sub
+    want = list(sid.data[block:block + 6])
+    for number in range(max(1, sid.subtunes)):
+        ran = _init_cells(sid, number)
+        if ran is not None and [ran[0].get(dst + i) for i in range(6)] == want:
+            return number
+    return None
+
+
+def _rs_other_data(sid: SidFile, det: Detection, speeds, sub: int) -> bool:
+    """Whether subtune `sub`'s init leaves other pattern data than the file
+    image's, which is what was converted. Asked only of a player whose init
+    starts another song than the number it is given (`SongSpeeds.song_of`)."""
+    from .arpeggio import _init_cells
+    if speeds is None or not speeds.song_of:
+        return False
+    init = _rs_init(sid, speeds, sub)
+    ran = None if init is None else _init_cells(sid, init, extra_ops=True)
+    if ran is None or det.pattern_lo < 0 or det.pattern_hi < 0:
+        return True
+    for i in range(det.pattern_used):
+        address = (sid.data[det.pattern_lo + i]
+                   | sid.data[det.pattern_hi + i] << 8)
+        # The pattern's bytes, to its `$FF`.
+        at = sid.to_offset(address)
+        while 0 <= at < len(sid.data):
+            if ran[0].get(address, sid.data[at]) != sid.data[at]:
+                return True
+            if sid.data[at] == 0xFF:
+                break
+            at, address = at + 1, address + 1
+    return False
+
+
+def _rs_clock(sid: SidFile, det: Detection, song: _RsSong, sub: int,
            rows: int) -> Optional[List[int]]:
     """The frame each of a subtune's rows starts on (`vibrato_phase`'s row
     clock), or None where it is not read."""
     from .. import vibrato_phase as vp
     from . import tempo as _tempo
-    try:
-        cells = vp._clock_cells(sid, init)
-    except Exception:                       # noqa: BLE001 -- unreadable init
-        return None
     speeds = _tempo.find_song_speeds(sid, det)
-    if cells is None or speeds is None or speeds.frames_for(sub) != cells[2]:
+    init = None if speeds is None else _rs_init(sid, speeds, sub)
+    cells = None if init is None else _rs_cells(sid, speeds, sub, init)
+    if cells is None:
         return None
     patched: dict = {}
     cp = getattr(det, "clock_patches", None)
@@ -303,21 +444,61 @@ def _rs_bounds(sid: SidFile, det: Detection, record: bytes) -> Optional[tuple]:
     return (sid.data[at + 1] & 0x0F) << 8 | sid.data[at], 0, 0, 0
 
 
-def _rs_lanes(song: _RsSong, sid: SidFile, det: Detection, rest_reseeds: bool
+def keyoff_places(blob: bytes) -> Optional[set]:
+    """(track, orderlist index, play, row) of every KEYOFF `blob` plays.
+    Taken before `release_row` and `pre_note_hr`, these are the player's
+    rests: a later one is the writer's gate-off, which the original's voice
+    never fetches."""
+    song = _rs_read(blob)
+    if song is None:
+        return None
+    return {(t, i, play, r)
+            for t in range(len(song.tracks))
+            for i, _p, play, rows in song.plays(t)
+            for r, row in enumerate(rows) if row[0] == GT_KEYOFF}
+
+
+# The songs (PSID titles) the shared-cell reading below was checked on against
+# a trace of the original. It reads Knucklebusters too (274 rows of 8922 wrong
+# without it, 3 with, v0.5.745), which was keyed before it and is not listed:
+# its bytes stay.
+SHARED_CELL_VERIFIED = frozenset({"Dragon's Lair Part II", "Flash Gordon",
+                                  "W.A.R."})
+
+
+def _rs_tied_cell(lanes: List[List[_RsRow]]) -> None:
+    """A rest reseeds only where bit 7 of the note byte last read is clear,
+    and the gate reads it from ONE cell (`LDA cell / BMI`, unindexed) that
+    every voice's note fetch writes and a rest does not (W_A_R `$E539 STA
+    $E934`, `$E568 LDA $E934`). The voices run 2, 1, 0 inside a frame. A rest
+    met with the cell tied only holds ("hold")."""
+    events = sorted(((row.frame, -v, x, row) for v, lane in enumerate(lanes)
+                     for x, row in enumerate(lane) if row.kind),
+                    key=lambda e: e[:3])
+    tied = False
+    for _frame, _v, _x, row in events:
+        if row.kind == "rest":
+            if tied:
+                row.kind = "hold"
+        else:
+            tied = row.cmd == CMD_TONEPORTA and not row.data
+
+
+def _rs_lanes(song: _RsSong, sid: SidFile, det: Detection, rest_reseeds: bool,
+           rests: Optional[set] = None
            ) -> Optional[Tuple[Dict[int, List[_RsRow]], set]]:
     """(every voice's rows of one lap with the original's width on each, the
     records whose sweep turns somewhere in it), or None where a subtune's
     clock is not read."""
     from .. import vibrato_phase as vp
+    from . import tempo as _tempo
     recs = [None] + [_rs_bounds(sid, det, r) for r in song.records]
     subs = len(song.tracks) // 3
     if subs > max(1, sid.subtunes):
         return None
-    mapped = vp.START_SONG.get(sid.name)
     out: Dict[int, List[_RsRow]] = {}
     turned: set = set()
     for sub in range(subs):
-        init = mapped[0] if mapped and mapped[1] == sub else sub
         lanes = []
         for v in range(3):
             t = 3 * sub + v
@@ -326,13 +507,12 @@ def _rs_lanes(song: _RsSong, sid: SidFile, det: Detection, rest_reseeds: bool
                 for r, (n, k, c, d) in enumerate(rows):
                     lane.append((_RsRow(n, c, d, (t, i, play, r), p, 0), k))
             lanes.append(lane)
-        frames = _rs_clock(sid, det, song, sub, init, max(map(len, lanes)))
+        frames = _rs_clock(sid, det, song, sub, max(map(len, lanes)))
+        speeds = _tempo.find_song_speeds(sid, det)
         if frames is None:
             return None
-        for v, lane in enumerate(lanes):
-            named = instr = 0
-            rec: Optional[tuple] = None
-            width, direction, running = 0, 1, 0
+        for lane in lanes:
+            named = 0
             for x, (row, k) in enumerate(lane):
                 row.frame = frames[x]
                 row.length = max(1, frames[x + 1] - frames[x])
@@ -343,14 +523,34 @@ def _rs_lanes(song: _RsSong, sid: SidFile, det: Detection, rest_reseeds: bool
                     row.kind = "tie" if tied or free else "note"
                     if named and row.cmd != CMD_TONEPORTA:
                         row.ours = song.records[named - 1][_RS_PULSE]
-                elif row.note == GT_KEYOFF and rest_reseeds:
-                    row.kind = "rest"
-                if row.kind and named <= len(song.records):
+                elif row.note == GT_KEYOFF and (
+                        rests is None or row.place in rests):
+                    # A rest is a fetch, so it holds the frame whether or not
+                    # it reseeds.
+                    row.kind = "rest" if rest_reseeds else "hold"
+                row.instr = named
+        if sid.name in SHARED_CELL_VERIFIED:
+            _rs_tied_cell([[row for row, _k in lane] for lane in lanes])
+        # A subtune whose init loads other pattern data than the image's
+        # (Dragons_Lair_Part_II copies two pages over `$BE00` for PSID 2-8)
+        # plays rows the converted song does not have: nothing is laid in it,
+        # and none of its sweeps is taken for one that never turns.
+        other = _rs_other_data(sid, det, speeds, sub)
+        for v, lane in enumerate(lanes):
+            instr = 0
+            rec: Optional[tuple] = None
+            width, direction, running = 0, 1, 0
+            for x, (row, k) in enumerate(lane):
+                named = row.instr
+                if row.kind not in ("", "hold") and named <= len(song.records):
                     # An instrument named on a rest row (the envelope a tie
                     # brings, set a row ahead) is the original's from the
                     # next fetch on.
                     instr, rec = named, recs[named]
                 row.instr, row.rec = instr, rec
+                if other and rec is not None:
+                    turned.add(rec)
+                    row.rec = rec = None
                 if rec is None:
                     running = row.cmd
                     continue
@@ -837,22 +1037,18 @@ def _rs_pointed(song: _RsSong) -> set:
 def _rs_cut_unplayed(song: _RsSong, sid: SidFile, det: Detection, m: int
                      ) -> int:
     """Drop every pulse row no play of the song reaches; returns how many."""
-    from .. import vibrato_phase as vp
     rows = song.tables[1]
     prog = _RsPrograms(rows)
     lasts: Dict[int, int] = {}
     played: set = set()
     sounded: set = set()
     subs = len(song.tracks) // 3
-    mapped = vp.START_SONG.get(sid.name)
     for t in range(len(song.tracks)):
         lane = []
         for _i, p, _play, body in song.plays(t):
             played.add(p)
             lane += body
-        sub = t // 3
-        init = mapped[0] if mapped and mapped[1] == sub else sub
-        frames = _rs_clock(sid, det, song, sub, init, len(lane))
+        frames = _rs_clock(sid, det, song, t // 3, len(lane))
         if frames is None or subs < 1:
             return 0
         ptr = at = instr = 0
@@ -937,7 +1133,7 @@ def _rs_copy(song: _RsSong) -> _RsSong:
 
 
 def resync_pulse(blob: bytes, sid: SidFile, det: Detection, multiplier: int,
-                 log=None) -> bytes:
+                 log=None, rests: Optional[set] = None) -> bytes:
     """`blob` with its tied and rested pulse sweeps re-aligned (module
     docstring). Returned unchanged where the player is not the bounds engine
     whose fetch skips its sweep, or its row clock is not read."""
@@ -950,7 +1146,8 @@ def resync_pulse(blob: bytes, sid: SidFile, det: Detection, multiplier: int,
     song = _rs_read(blob)
     if song is None:
         return bytes(blob)
-    read = _rs_lanes(song, sid, det, rest_reaches_bounds_reseed(sid, det))
+    read = _rs_lanes(song, sid, det, rest_reaches_bounds_reseed(sid, det),
+                     rests)
     if read is None:
         return bytes(blob)
     lanes, turned = read

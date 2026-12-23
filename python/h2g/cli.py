@@ -361,6 +361,13 @@ def main(argv=None) -> int:
              "Triangle engine only. Needs --pulse-phase. Per song. Off by "
              "default")
     parser.add_argument(
+        "--pulse-dwell", action="store_true",
+        help="--pulse-phase laid as sweeps that stand still where the "
+             "player does: a loop a direction that steps once a tick, and a "
+             "command where the sweep turns. Costs patterns, not table rows; "
+             "a song that does not fit is laid as without it. Triangle "
+             "engine only. Needs --pulse-phase. Per song. Off by default")
+    parser.add_argument(
         "--pulse-lo-phase", action="store_true",
         help="--pulse-phase for the plain accumulate pulse engine "
              "(`lo = (lo + rate) & $FF` kept in the instrument record, never "
@@ -691,6 +698,13 @@ def main(argv=None) -> int:
              "each tie and rest with CMD_SETPULSEPTR on the finished song, "
              "in the pulse-table rows no play of it reaches. Needs --format "
              "gts5. Off leaves every conversion byte-identical.")
+    parser.add_argument(
+        "--vibrato-resync", action="store_true",
+        help="hold the duration-gated classic vibrato through ties and rests "
+             "in the original's period, depth and phase on the finished song: "
+             "one looping wavetable program a vibrato byte, entered with "
+             "CMD_SETWAVEPTR. Needs --format gts5 and three play calls a "
+             "frame. Off leaves every conversion byte-identical.")
     parser.add_argument(
         "--vibrato-phase", action="store_true",
         help="start each vibrating note of the first lap in the "
@@ -1178,6 +1192,7 @@ def main(argv=None) -> int:
                           ("--pulse-phase-passes", "pulse_phase_passes"),
                           ("--pulse-phase-thin", "pulse_phase_thin"),
                           ("--pulse-carry", "pulse_carry"),
+                          ("--pulse-dwell", "pulse_dwell"),
                           ("--pulse-lo-phase", "pulse_lo_phase"),
                           ("--filter-strike-lag", "filter_strike_lag"),
                           ("--filter-priority", "filter_priority"),
@@ -1228,6 +1243,7 @@ def main(argv=None) -> int:
                           ("--triangle-loop", "triangle_loop"),
                           ("--slide-tie-row", "slide_tie_row"),
                           ("--pulse-resync", "pulse_resync"),
+                          ("--vibrato-resync", "vibrato_resync"),
                           ("--vibrato-phase", "vibrato_phase"),
                           ("--prev-class-firstwave", "prev_class_firstwave"),
                           ("--rest-late-keyoff", "rest_late_keyoff"),
@@ -1345,6 +1361,7 @@ def main(argv=None) -> int:
                       pulse_phase_passes=args.pulse_phase_passes,
                       pulse_phase_thin=args.pulse_phase_thin,
                       pulse_carry=args.pulse_carry,
+                      pulse_dwell=args.pulse_dwell,
                       pulse_lo_phase=args.pulse_lo_phase,
                       filter_strike_lag=args.filter_strike_lag,
                       filter_priority=args.filter_priority,
@@ -1409,6 +1426,7 @@ def main(argv=None) -> int:
                       triangle_loop=args.triangle_loop,
                       slide_tie_row=args.slide_tie_row,
                       pulse_resync=args.pulse_resync,
+                      vibrato_resync=args.vibrato_resync,
                       vibrato_phase=args.vibrato_phase,
                       prev_class_firstwave=args.prev_class_firstwave,
                       rest_late_keyoff=args.rest_late_keyoff,

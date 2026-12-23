@@ -4,6 +4,10 @@ Versioning: the single source of truth is `__version__` in
 `python/h2g/__init__.py`. Bump the patch on every commit with
 `python python/bump_version.py "short description"`.
 
+## 0.5.746 — 2026-12-23
+
+- Round 60: pulse_dwell (Mozart aud .9341 -> .9590); vibrato_resync (Knucklebusters_1 .9334 -> .9493); Thrust's vibrato clock (.9227 -> .9284); pulse_resync on nine more songs
+
 ## 0.5.745 — 2026-12-23
 
 - Round 59: pulse_resync after ties (Knucklebusters_1 aud .9147 -> .9334); pulse_carry running loop (Gremlins .9406 -> .9506); Phantoms_of_the_Asteroid's pulse lead-in (.9366 -> .9402)

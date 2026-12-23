@@ -127,12 +127,15 @@ def test_first_active_names_the_dialect():
     sid, det = _detected(CORPUS / "Formula_1_Simulator.sid")
     assert vp._duration_gate(sid, det)
     assert vp.first_active(sid, det) == vp.EARLY_FIRST_ACTIVE
-    # A carrier of the dialect nobody has traced stays shut: Flash_Gordon, and
-    # Thrust, whose gate runs into a dispatch `_entry_clock` does not read.
-    for name in ("Flash_Gordon.sid", "Thrust.sid"):
-        sid, det = _detected(CORPUS / name)
-        assert vp._duration_gate(sid, det)
-        assert vp.first_active(sid, det) is None
+    # And Thrust, since the two play flags behind its gate were: 24294 of 24294
+    # (`test_vibrato_phase_play_flags.py`).
+    sid, det = _detected(CORPUS / "Thrust.sid")
+    assert vp._duration_gate(sid, det)
+    assert vp.first_active(sid, det) == vp.EARLY_FIRST_ACTIVE
+    # A carrier of the dialect nobody has traced stays shut: Flash_Gordon.
+    sid, det = _detected(CORPUS / "Flash_Gordon.sid")
+    assert vp._duration_gate(sid, det)
+    assert vp.first_active(sid, det) is None
 
 
 @needs_corpus

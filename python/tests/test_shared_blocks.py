@@ -74,7 +74,9 @@ def test_no_copies_is_none():
 def _opts(**kw):
     doc = json.loads((REPO_ROOT / "presets.json").read_text(encoding="utf-8"))
     opts = fidelity._preset_opts(doc, THRUST.name)
-    return {**opts, **kw}
+    # `vibrato_phase` says Thrust's programs in fewer rows after this pass
+    # (`fit_programs`), and its table is not the one read here.
+    return {**opts, "vibrato_phase": False, **kw}
 
 
 def _sweep_heads(blob):

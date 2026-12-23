@@ -141,6 +141,11 @@ def test_bump_set_spike_090a_writes_noise_gated_then_gate_off():
 @needs_corpus
 def test_thrust_0f0a_writes_noise_gated_then_gate_off():
     """Thrust has no preset key for the split and still gets it: instrument
-    `$0F0A` (the voice-0 drum) reads `129 129 128` in the original."""
+    `$0F0A` (the voice-0 drum) reads `129 129 128` in the original: two frames
+    of three calls gated, then the gate off, however the rows spell it
+    (`81 00 | 04 80` for `81 00 | 01 80 | 81 00 | 01 80` under vibrato_phase)."""
     lefts = _lefts(_song("Thrust"), 0x0F, 0x0A)
-    assert lefts[:6] == [0x81, 0x01, 0x81, 0x01, WAVE_NOISE_GATEOFF, 0x01], lefts
+    calls = []
+    for left in lefts:              # a delay row `d` holds `d + 1` calls
+        calls += [left] if left > 0x0F else [calls[-1]] * (left + 1)
+    assert calls[:9] == [0x81] * 6 + [WAVE_NOISE_GATEOFF] * 3, lefts

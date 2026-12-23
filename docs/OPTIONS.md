@@ -3358,7 +3358,9 @@ counter, the fetch and the triangle, so the counter steps once per passing
 call and a tick is m*(O+1)/O of our calls. Read on Bump_Set_Spike,
 Formula_1_Simulator, International_Karate, Kentilla, Las_Vegas_Video_Poker,
 Proteus and Warhawk; shipped on Proteus and Warhawk only, the other five being
-trades. `tests/test_vibrato_phase_entry_gate.py`.
+trades. `tests/test_vibrato_phase_entry_gate.py`. Thrust's gate runs into two
+play-flag tests instead of a new-song `BIT`; it is read and shipped since
+v0.5.746 (`READ_PLAY_FLAGS`, `goatwriter/held_stair.py`).
 
 **At -S1** (task `listen-sub99-trans-atlantic-balloon-challenge`, v0.5.678;
 figures historical). The pass also runs at one play call a frame, where the
@@ -4743,8 +4745,11 @@ long chain of ties drifts a step a tie. This runs on the finished song: it cuts
 pulse rows no play reaches, then writes `CMD_SETPULSEPTR` on free hold rows
 after ties and rests, into two- or three-row entries that jump back into the
 record's own program. It takes every `GT_KEYOFF` for the player's rest, which
-is false on W_A_R (aud falls), so it is per song, off by default
-(`goatwriter/pulse_resync.py`). Shipped on Knucklebusters.
+is not true of the ones `--release-row` writes, so those are told apart by a
+snapshot taken before that pass (v0.5.746). Per song, off by default
+(`goatwriter/pulse_resync.py`). Shipped on Knucklebusters, ACE_II,
+Dragons_Lair_Part_II, Flash_Gordon, Food_Feud, Saboteur_II, Shockway_Rider,
+Thanatos, W_A_R and Zoolook.
 
 ## `--pulse-carry` (one running pulse loop shared by the notes)
 
@@ -4756,3 +4761,29 @@ written only on a note where the loop stands more than half a step off. Needs
 `--pulse-phase`; replaces `--pulse-phase-thin` where it applies. Where the
 phases do fit, they are the better layout. Per song, off by default
 (`goatwriter/pulse_carry.py`). Shipped on Gremlins.
+
+## `--pulse-dwell` (a pulse loop that stands still where the player does)
+
+For the triangle pulse engine, where the player moves the width on some frames
+and holds it on others (the entry gate's skipped call, a fetch tick) while a
+table slews at the mean rate. Each (step, direction) is a loop that never turns;
+a turn is a `CMD_SETPULSEPTR` on its row, and a width is set only where the
+voice changes record. It costs patterns: plays at different phases are copied
+and joined. Declines where the turns do not land on rows or the patterns do not
+fit 208. Needs `--pulse-phase`. Per song, off by default
+(`goatwriter/pulse_dwell.py`). Shipped on Mozart.
+
+## `--vibrato-resync` (a held vibrato in the original's phase through ties)
+
+The duration-gated classic vibrato steps one free-running counter a frame;
+ties and rests hold it a frame and never reset it, so one cycle is `2 * bound`
+frames. Goattracker's own vibrato steps every play call but a row's tick 0, at
+a power-of-two depth, about .60 to .67 of the player's at -S3, and loses the
+phase. This runs last on the finished song: one looping wavetable program a
+vibrato byte (`$F1`/`$F2` steps of the player's own size, a note row at the
+centre), entered by `CMD_SETWAVEPTR` on a hold row at the step the counter is
+on. Patterns that play at two phases are copied, and the slots come from joining
+patterns that always follow each other. A slide tied to the standing note moves
+to the tie's own row. Needs gts5, three play calls a frame and rows of a whole
+number of frames. Per song, off by default (`goatwriter/vibrato_resync.py`).
+Shipped on Knucklebusters.

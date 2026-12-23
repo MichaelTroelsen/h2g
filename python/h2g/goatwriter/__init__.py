@@ -347,7 +347,19 @@ from .pulse_resync import (RESYNC_ROWS, _RS_FULL, _RS_JUMP, _RS_NAME,  # noqa: F
                            _rs_bounds, _rs_clock, _rs_copy, _rs_cut_unplayed,
                            _rs_entry_rows, _rs_lanes, _rs_loop_unturned,
                            _rs_off, _rs_place, _rs_pointed, _rs_read,
-                           _rs_weight, resync_pulse)
+                           _rs_weight, resync_pulse,
+    _RS_WRITES, _rs_untouched, _rs_init_run, _rs_cells, _RS_SONG_COPY,
+    _rs_init, _rs_other_data, keyoff_places, SHARED_CELL_VERIFIED,
+    _rs_tied_cell,
+)
+from .vibrato_resync import (_VR_DOWN, _VR_NAME, _VR_PITCH, _VR_STBL, _VR_UP,  # noqa: F401
+                             _VR_WAIT, _VR_WAVE, _VrPlace, _VrPlanner,
+                             _VrPlay, _VrState, _VrSwing, _vr_bound,
+                             _vr_busy, _vr_cycle, _vr_join,
+                             _vr_lanes, _vr_loop, _vr_note, _vr_off,
+                             _vr_on_grid, _vr_order, _vr_slide_rows,
+                             _vr_slides, _vr_speed, _vr_split, _vr_still_ties,
+                             _vr_swings, resync_vibrato)
 from .pre_note_hr import (HR_LEAD_FRAMES, HR_MIN_NOTE_FRAMES,  # noqa: F401
                           delay_rows, find_hr_pair, hr_block, min_note_rows,
                           onset_calls, program_calls, write_pre_note_hr,
@@ -520,6 +532,12 @@ from .drum_long import (DRUM_LONG_EXCLUDED, GT_END_PATTERN, HOLD_EXTRA,  # noqa:
                         LONG_FALL_QUARTERS, MIN_UNITS, OWN_SWEEP_WINDOW,
                         DrumLongPlan, _long_fall, drum_long_plan,
                         drum_long_records, own_sweep)
+from .held_stair import (MAX_NULLS, NoRoom, Row, SYM_DOWN, SYM_NULL,  # noqa: F401
+                         SYM_STEP, SYM_TURN, SYM_UP, _NO_LOOP_CALLS,
+                         _NOTE_BELOW, _calls, _said, _spread, _turns, _wave_at,
+                         directions, fit_program, held_loop, held_program,
+                         lay_out, loop_fits, merge_tails, notes_said,
+                         null_state, split_run, swing_call, unwind)
 from .drum_held import (HELD_GATES, LOOP_VARIANT_ROWS, OVERLAY,  # noqa: F401
                         PATTERN_RESERVE, VARIANT_ROWS, ZERO_FILL,
                         DrumHeldPlan, _INDEXED_REACH, _ZP_INDEXED,
@@ -594,6 +612,11 @@ from .pulse_carry import (FALLING, MAX_RUN, _choose, _cycle,  # noqa: F401
                           _decide, _fit, _Note, _Play, _read_plays,
                           _running_loop_rows, _serve, _sim_at, _Sweep,
                           _Voices, _write, lay_running_loops)
+from .pulse_dwell import (GT_MAX_PATTERN_ROWS, MODULATION_MAX,  # noqa: F401
+                          MODULATION_MIN, Clock, Entry, Loop, _apart, _enter,
+                          _join, _plan_voice, _read_voice, _rejoin_entry,
+                          _Row, _rows_of, _share_widths, _Voice,
+                          lay_dwelling_loops, lay_loop, loop_calls, step_calls)
 from .build import (_arp_phase_distinct, _block_is_steady, _build_sng,
                     _build_sng_split, _heard_splits, _RetryDeadBlocks,
                     _note_split_displaces, _RetrySplit, build_sng,

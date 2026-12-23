@@ -83,7 +83,7 @@ def test_the_gate_is_read_and_a_tick_is_the_passing_call(name):
 
 @needs_corpus
 def test_a_player_without_the_routine_is_not_read():
-    for name in ("Thrust", "Commando", "ACE_II", "Zoolook"):
+    for name in ("Commando", "ACE_II", "Zoolook"):
         sid = load_sid(str(CORPUS / (name + ".sid")))
         assert vp._entry_clock(sid, 0) is None, name
 

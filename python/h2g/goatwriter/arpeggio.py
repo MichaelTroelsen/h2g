@@ -723,7 +723,8 @@ _INIT_BRANCH_ON = {0x10: ("N", False), 0x30: ("N", True), 0x90: ("C", False),
 
 
 def _init_cells(sid: SidFile, subtune: int,
-                stack_ops: bool = False) -> Optional[tuple]:
+                stack_ops: bool = False,
+                extra_ops: bool = False) -> Optional[tuple]:
     """(writes, read) of the PSID init run on `subtune`, or None.
 
     A 6502 interpreter for the instructions an init uses to set a player's
@@ -744,6 +745,10 @@ def _init_cells(sid: SidFile, subtune: int,
     `stack_ops` adds `PHA` and `PLA` (an init that saves the subtune number
     across a sub-call: Delta_Mix-E-Load_loader `$CCDD`). Off, they return None
     as they always did, so no caller that does not ask can move.
+
+    `extra_ops` likewise adds `SEI` and `CLI` (no cell, no register: Tarzan's
+    `$4018`) and `ROR A` (Flash_Gordon's `$1EA8`), for `pulse_resync`'s
+    fallback reading alone.
     """
     data = sid.data
     mem: dict = {}
@@ -854,6 +859,12 @@ def _init_cells(sid: SidFile, subtune: int,
             elif op == 0x4A:
                 flag["C"] = bool(reg["A"] & 1)
                 reg["A"] = setnz(reg["A"] >> 1)
+            elif extra_ops and op == 0x6A:
+                carry = flag["C"]
+                flag["C"] = bool(reg["A"] & 1)
+                reg["A"] = setnz(reg["A"] >> 1 | carry << 7)
+            elif extra_ops and op in (0x78, 0x58):
+                pass
             elif op != 0xEA:
                 return None
             pc = nxt

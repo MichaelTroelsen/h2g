@@ -120,7 +120,7 @@ def test_a_loop_is_one_set_two_legs_and_a_jump():
 def _opts(name):
     import json
     opts = _preset_opts(json.loads(PRESETS.read_text(encoding="utf-8")), name)
-    opts.update(pulse_carry=True, pulse_phase_passes=True)
+    opts.update(pulse_carry=True, pulse_dwell=False, pulse_phase_passes=True)
     return opts
 
 
