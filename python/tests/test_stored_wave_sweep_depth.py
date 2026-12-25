@@ -55,8 +55,11 @@ def test_devils_galop_sweep_mean_is_read_off_the_note_array():
 @needs_corpus
 def test_devils_galop_pattern_carries_the_wide_entry():
     doc = json.loads(PRESETS.read_text(encoding="utf-8"))
+    # pulse_dwell off: a row that only repeats the vibrato in force carries a
+    # pulse pointer instead, the second pattern's first row among them.
     blob = convert(str(CORPUS / "Devils_Galop.sid"), log=lambda m: None,
-                   **_preset_opts(doc, "Devils_Galop.sid"))
+                   **dict(_preset_opts(doc, "Devils_Galop.sid"),
+                          pulse_dwell=False))
     song = parse_sng(blob)
     stbl = song.tables["STBL"]
     # B-5 at 8 calls' half period, the instrument entry, and the wide one:

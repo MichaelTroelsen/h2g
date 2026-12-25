@@ -91,6 +91,8 @@ def test_thing_on_a_spring_heard_copies_stay():
                         pulse_phase=False)
     assert [ln for ln in lines if "Entry instrument split" in ln
             and "of 05, 08" in ln]
-    shipped, _ = _convert("Thing_on_a_Spring.sid", tie_restart=True)
+    # pulse_dwell plans no phase copies here (it lays the widths last).
+    shipped, _ = _convert("Thing_on_a_Spring.sid", tie_restart=True,
+                          pulse_dwell=False)
     assert not [ln for ln in shipped if "Entry instrument split" in ln
                 and "of 05, 08" in ln]

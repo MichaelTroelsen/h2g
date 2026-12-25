@@ -363,7 +363,8 @@ def main(argv=None) -> int:
     parser.add_argument(
         "--pulse-dwell", action="store_true",
         help="--pulse-phase laid as sweeps that stand still where the "
-             "player does: a loop a direction that steps once a tick, and a "
+             "player does: a loop a direction that steps when the player "
+             "steps (every tick, or every few), and a "
              "command where the sweep turns. Costs patterns, not table rows: "
              "three minutes are said step by step, the rest of ten as near as "
              "the patterns left over come; "

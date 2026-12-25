@@ -18142,3 +18142,19 @@ Pinned by `tests/test_pulse_dwell.py`, `test_vibrato_resync.py`, `test_vibrato_p
 **pulse_dwell planned three minutes and then repeated lap 1**, whose widths do not come round (mean distance on voice 2: 21 in minute 3, 598 in minute 4). Later blocks now play the stored block nearest the original's width. Mozart over 180-600 s: aud .9302 -> .9384; whole ten minutes .9397 -> .9453; 0-180 s level.
 
 At `-t 180` aud moves by -.0025 on Knucklebusters_3 (register trace identical), -.0006 on Mega_Apocalypse, -.0004 on I_Ball and by .0002 or less elsewhere. Pinned by `tests/test_row_gatetimer.py`, `test_notes_after_third_minute.py`, `test_pulse_dwell.py`. (v0.5.747, historical.)
+
+### 7.NEW A pulse width stepped every few ticks (pulse_dwell_ticks)
+
+Mozart's player steps the width on every tick of a one-tick row. Seven more songs run the same triangle engine on rows of several ticks, or step it every Dth tick from the record's rate byte, and our table slewed it on every call instead: Monty_on_the_Run moved the width 9060 times in 180 s against the original's 3472. `read_dwell` reads step, delay and ticks from the record and the song's tempo where the pulse plan is made; `dwell_song` lays the loops last, on the finished song. The delay count is part of the phase, a turn inside a row is a lead into the other loop, and a pulse pointer may take a row that only repeats the effect in force. A song that does not fit is converted again without the option.
+
+| Song | aud, 180 s | aud, 180-600 s | width changes in 180 s (original) |
+|---|---|---|---|
+| Monty_on_the_Run | .9471 -> .9529 | .9424 -> .9475 | 9060 -> 4410 (3472) |
+| Geoff_Capes_Strongman_Challenge | .9419 -> .9457 | ends earlier | 1985 -> 2016 (2074) |
+| Thing_on_a_Spring | .9560 -> .9588 | .9262 -> .9270 | 10876 -> 5074 (5056) |
+| Battle_of_Britain | .9547 -> .9568 | .9515 -> .9524 | 18622 -> 15392 (14356) |
+| Confuzion | .9653 -> .9668 | .9618 -> .9626 | 3999 -> 2323 (2319) |
+| Last_V8 | .9464 -> .9479 | .9376 -> .9392 | 18389 -> 10190 (9798) |
+| Devils_Galop | .9519 -> .9529 | .9417 -> .9436 | 6330 -> 2783 (2624) |
+
+Printed moves away from the original: Confuzion pspan 1.00 -> 1.01, Thing_on_a_Spring vib 1.11 -> 1.12 at 180 s (level at 600 s). Held: Commodore_64_Music_Examples and Master_of_Magic gain aud in every window, but pspan at 600 s goes 1.00 -> 1.06 and .96 -> 1.06; Chimera and Last_V8_C128_version gain at 180 s and lose over 180-600 s. Gremlins, Gerry_the_Germ and Phantoms_of_the_Asteroid are out of patterns; Ninja and Rasputin space their ticks by no whole number of calls. Pinned by `tests/test_pulse_dwell_ticks.py`. (v0.5.748, historical.)

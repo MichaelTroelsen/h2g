@@ -1419,6 +1419,7 @@
 {"id":"prune-dead-wavetable-blocks","summary":"Merged at the cycle-54 join after the W_A_R_Preview finding showed its aud drop is render-timing noise: dead wavetable blocks of dropped records are pruned (2821 -> 641 dead rows over the corpus), freeing rows that let pinned past-table copies fit (W_A_R_Preview pitch .957 -> 1.0)."}
 {"id":"prune-off-unplayed-patterns-census","summary":"Census only, no code change: Setup: worktree C:\\Users\\mit\\claude\\h2g\\.claude\\worktrees\\wf_892d0b74-696-6 was clean at 39b5de2; `git checkout --detach 6f346b6` then `git rev-parse HEAD` = 6f346b60b497c770eeeb5f423348bc90152f2f4c. Base export via `git"}
 {"id":"pspan-far-from-one-staleness-check","summary":"Answered, not stale: every non-held pspan outlier re-measured at 803b69b equals the committed FIDELITY.md; only Flash_Gordon is fixed (1.02x); the other 16 stay open."}
+{"id":"pulse-dwell-on-slower-steppers","summary":"Adopted in tree, uncommitted: pulse_dwell_ticks; seven songs keyed, Monty_on_the_Run aud .9471 -> .9529, all rise at 180 s and past the third minute."}
 {"id":"pulse-free-run-population-census","summary":null}
 {"id":"pulse-free-run-via-zero-pulse-pointer","summary":null}
 {"id":"pulse-full-log-miscount","summary":"The PULSE TABLE FULL log now counts records that keep a static width as dropped minus silent, so silent records are no longer counted twice; log text only, no emitted byte moves."}

@@ -181,16 +181,17 @@ def test_battle_of_britain_needs_no_copy_of_its_own(monkeypatch):
     (pattern $50 row 3, which held the third `08 E0` store in a row), so
     that row is occupied. With the seam off the plan is 478 / 4."""
     from h2g.goatwriter import rest_ring
-    _sng, lines, _ = _converted("Battle_of_Britain")
+    # pulse_dwell off: the plan is counted on pulse_phase's pattern copies.
+    _sng, lines, _ = _converted("Battle_of_Britain", pulse_dwell=False)
     (with_copies,) = [m for m in lines if "Note rise (bit $02)" in m]
     monkeypatch.setattr(R, "_isolate", lambda t, p, *a: (t, p, 0))
-    _sng, lines, _ = _converted("Battle_of_Britain")
+    _sng, lines, _ = _converted("Battle_of_Britain", pulse_dwell=False)
     (rise,) = [m for m in lines if "Note rise (bit $02)" in m]
     assert rise == with_copies, (rise, with_copies)
     assert "; 6 row(s) mixed" in rise and "1 note(s) carried on" in rise
     assert _store_rows_planned(rise) == 476, rise
     monkeypatch.setattr(rest_ring, "SHARED_SR", False)
-    _sng, lines, _ = _converted("Battle_of_Britain")
+    _sng, lines, _ = _converted("Battle_of_Britain", pulse_dwell=False)
     (uncut,) = [m for m in lines if "Note rise (bit $02)" in m]
     assert "; 4 row(s) mixed" in uncut and _store_rows_planned(uncut) == 478, uncut
 

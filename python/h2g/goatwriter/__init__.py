@@ -627,6 +627,17 @@ from .pulse_dwell import (GT_MAX_PATTERN_ROWS, MODULATION_MAX,  # noqa: F401
                           _plan_voice, _read_voice, _Row, _rows_of,
                           _share_widths, _Voice, _ways_of,
                           lay_dwelling_loops, lay_loop, loop_calls, step_calls)
+from .pulse_dwell_ticks import (_join, ANCHORS, DwellReading,  # noqa: F401
+                                Lead,
+                                STILL, StepLoop, TickRow, Track, Use,
+                                _CMD_SETTEMPO, _RECORD_PULSE, _RECORD_VIBRATO,
+                                _dwell_song, _entry_key, _free_rows,
+                                _keep_low_nibble, _miss, _Order, _packs,
+                                _Program, _reach, _reset_rows, _runs, _signed,
+                                _silent_twins, _slope, choose, dwell_song,
+                                entry_uses, fit_table, lay_leads, loop_shape,
+                                plan_rows, read_dwell, read_track, replan,
+                                spread, walk_group)
 from .build import (_arp_phase_distinct, _block_is_steady, _build_sng,
                     _build_sng_split, _heard_splits, _RetryDeadBlocks,
                     _note_split_displaces, _RetrySplit, build_sng,

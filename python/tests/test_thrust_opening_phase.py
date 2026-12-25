@@ -95,11 +95,12 @@ def test_the_triangle_engine_keeps_its_keyoff_tie():
     the vibrato running through the rest, aud .9569 -> .9538 and loud .9628 ->
     .9589 (confuzion-keyoff-untie-scope). Pattern $0D row 60 is that KEYOFF.
     rest_late_keyoff (adopted on Confuzion at v0.5.669) leaves none of these
-    KEYOFF+SETSR+TONEPORTA rows (kept 0), so the tie is read with it off."""
+    KEYOFF+SETSR+TONEPORTA rows (kept 0), so the tie is read with it off;
+    pulse_dwell numbers the patterns over again, so it is off too."""
     doc = json.loads(PRESETS.read_text())
     blob = convert(str(CORPUS / CONFUZION), log=lambda m: None,
                    **dict(fidelity._preset_opts(doc, CONFUZION),
-                          rest_late_keyoff=False))
+                          rest_late_keyoff=False, pulse_dwell=False))
     s = songview.parse_sng(blob)
     kept = 0
     for p in s.patterns:

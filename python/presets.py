@@ -547,7 +547,8 @@ EXCLUDED_FROM_ALWAYS = {
     "pulse_carry",
     # Per song and never a default: those sweeps as loops that never turn and
     # stand still where the player does, a command at each turn
-    # (`goatwriter.pulse_dwell`). Needs `pulse_phase`. Mozart.
+    # (`goatwriter.pulse_dwell`; `goatwriter.pulse_dwell_ticks` for a player
+    # of several ticks a row or a step every few). Needs `pulse_phase`. Mozart.
     "pulse_dwell",
     # Per song and never a default: the plain accumulate pulse engine's phase
     # planned like the triangle's (`goatwriter.lo_phase`), each note opening

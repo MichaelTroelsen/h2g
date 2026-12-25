@@ -147,7 +147,9 @@ def test_the_corpus_chains_that_ring_over_a_restated_slide(name, rung):
     from test_note_rise import _converted
     if not (CORPUS / f"{name}.sid").exists():
         pytest.skip("no corpus on this machine")
-    _sng, lines, _ = _converted(name)
+    # pulse_dwell off: with no phase copies the runs are counted on fewer
+    # patterns, the frequencies played being the same.
+    _sng, lines, _ = _converted(name, pulse_dwell=False)
     line = next(m for m in lines if m.startswith("Rest ring-out"))
     got = int(re.search(r"(\d+) tied rest chain\(s\) ring uncut", line).group(1))
     assert got == rung, line

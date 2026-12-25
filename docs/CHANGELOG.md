@@ -4,6 +4,10 @@ Versioning: the single source of truth is `__version__` in
 `python/h2g/__init__.py`. Bump the patch on every commit with
 `python python/bump_version.py "short description"`.
 
+## 0.5.748 — 2026-12-25
+
+- Round 61, second part: pulse_dwell on seven more songs (Monty_on_the_Run aud .9471 -> .9529, Geoff_Capes .9419 -> .9457, Thing_on_a_Spring .9560 -> .9588)
+
 ## 0.5.747 — 2026-12-23
 
 - Round 61: past the third minute. Knucklebusters_1's voices no longer stop (600 s aud .9121 -> .9436); late notes restored in four songs; Mozart's pulse holds for ten minutes (.9397 -> .9453)

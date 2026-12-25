@@ -271,6 +271,7 @@ def _forced_phase_table(name):
     # v0.5.744: pulse_lo_phase (Last_V8 and its C128 version) adds the folded
     # record to the plan; this test pins the triangle engine's layout alone.
     kw["pulse_lo_phase"] = False
+    kw["pulse_dwell"] = False           # it lays no such table
     cap = {}
     real = C.build_pulse_phase_table
 

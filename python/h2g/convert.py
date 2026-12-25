@@ -54,7 +54,10 @@ from .patterns import (DEFAULT_TRACK, GT_COMMAND_FLOOR, GT_DEFAULT_ROWS,
                        PULSE_PHASE_WINDOW_SECONDS, MAX_PATTERNS)
 from .goatwriter.phase_thin import note_span, thin_plan
 from .goatwriter.pulse_carry import lay_running_loops
+from .goatwriter.call_phase import (ONSET_CALL, STARTUP_RESET_CALLS,
+                                    default_startup_calls)
 from .goatwriter.pulse_dwell import lay_dwelling_loops
+from .goatwriter.pulse_dwell_ticks import dwell_song, read_dwell
 from .ilv_arp_default import ilv_default_arps
 from .master_fade import (park_end_wave as _mf_park_wave,
                           park_end_volume as _mf_park_end,
@@ -1181,10 +1184,16 @@ def convert(sid_path: str, log: Logger = print,
     pulse_dwell`): the frames the player's gate skips and the ticks it
     fetches on stand still, and a turn is a `CMD_SETPULSEPTR` on its row. It
     costs patterns instead of table rows: the first three minutes are said
-    step by step and the rest of ten by the stored laps' nearest widths. A song
-    that does not fit is left to
-    `pulse_carry` or the plain plan. Needs `pulse_phase`. Per song and off by
-    default (Mozart).
+    step by step and the rest of ten by the stored laps' nearest widths. A
+    song that does not fit is left to
+    `pulse_carry` or the plain plan. A player of several ticks a row, or whose
+    record steps every few ticks, is laid on the finished song instead
+    (`goatwriter.pulse_dwell_ticks`): the delay count is part of the phase, a
+    turn inside a row is a lead into the other loop, and a command may take a
+    row that only repeats the effect in force. Needs `pulse_phase`. Per song
+    and off by default (Mozart; Monty_on_the_Run, Thing_on_a_Spring,
+    Devils_Galop, Confuzion, Battle_of_Britain, Last_V8,
+    Geoff_Capes_Strongman_Challenge).
 
     phase_split_over_passes lets bit $10's per-note phase clones
     (`arpeggio.pitch_seq_phase_split_plan`) run on a file where the
@@ -2071,6 +2080,7 @@ def convert(sid_path: str, log: Logger = print,
     # (`pulse_reseed_gated`), and then this arm is the triangle engine's
     # alone, exactly as before.
     pulse_plan = None
+    dwell_reading = None
     set_lo_phase(bool(pulse_lo_phase and pulse_phase))
     set_fold_enabled(bool(pulse_lo_phase and pulse_phase))
     if ((pulse_phase or tie_hold_on) and pulse and group_tempos
@@ -2225,16 +2235,45 @@ def convert(sid_path: str, log: Logger = print,
             if plan and pulse_dwell and pulse_phase and not bounds_sims:
                 begin = (startup_phase(sid, det, multiplier, group_tempos)
                          if skip_gate else None)
-                pulse_plan = lay_dwelling_loops(
-                    sid, det, _instruments_used(det, None, lead), multiplier,
-                    plan, sims, tracks, new_patterns, walk_tempos,
-                    group_tempos, event_rows, lead, MAX_PATTERNS,
-                    PULSE_PHASE_WINDOW_SECONDS,
-                    lambda orders, laps, events: collect_pulse_phases(
-                        laps, orders, walk_tempos, sims,
-                        calls_per_frame=calls_per_frame, tri_start=start,
-                        event_rows=events),
-                    begin.tempo if begin is not None else None, log)
+                # A record that only ever rises or falls (`lo_phase`,
+                # `lo_fold_phase`) keeps the phases its notes ask.
+                fixed = {n for n in plan[0] if getattr(
+                    sims[n], "FIXED_DIRECTION", None) is not None}
+                live = set(plan[0]) - fixed
+                if live and (any(sims[n].delay != 1 for n in live)
+                             or any(walk_tempos[ti // 3] != 1
+                                    for ti, _, _ in plan[1])):
+                    # Several ticks a row or a step every few of them: only
+                    # read here, laid on the finished song
+                    # (`goatwriter.pulse_dwell_ticks`), which the notes'
+                    # own phases then leave alone.
+                    dwelt = read_dwell(
+                        sid, det, multiplier, sims, live, snapshot,
+                        new_patterns, walk_tempos, group_tempos, event_rows,
+                        lead, PULSE_PHASE_WINDOW_SECONDS,
+                        STARTUP_RESET_CALLS + ONSET_CALL
+                        + (begin.tempo if begin is not None
+                           else default_startup_calls(multiplier)))
+                    if isinstance(dwelt, str):
+                        log(f"Pulse dwell.............: {dwelt}; not laid")
+                    else:
+                        dwell_reading = dwelt
+                        plan = (({n: plan[0][n] for n in fixed}, [
+                            (ti, at, kept) for ti, at, named in plan[1]
+                            for kept in [{r: w for r, w in named.items()
+                                          if w[0] in fixed}] if kept])
+                            if fixed else None)
+                else:
+                    pulse_plan = lay_dwelling_loops(
+                        sid, det, _instruments_used(det, None, lead),
+                        multiplier, plan, sims, tracks, new_patterns,
+                        walk_tempos, group_tempos, event_rows, lead,
+                        MAX_PATTERNS, PULSE_PHASE_WINDOW_SECONDS,
+                        lambda orders, laps, events: collect_pulse_phases(
+                            laps, orders, walk_tempos, sims,
+                            calls_per_frame=calls_per_frame,
+                            tri_start=start, event_rows=events),
+                        begin.tempo if begin is not None else None, log)
             if (plan and pulse_carry and pulse_plan is None
                     and not bounds_sims):
                 pulse_plan = lay_running_loops(
@@ -2715,6 +2754,12 @@ def convert(sid_path: str, log: Logger = print,
             sng = _pulse_resync_pass(
                 sng, sid, det, multiplier, log,
                 **({} if rests is None else {"rests": rests}))
+        if dwell_reading is not None and not dwell_declined:
+            # Last of the pulse passes, for the same reasons.
+            dwelt = dwell_song(sng, dwell_reading, multiplier, log)
+            if dwelt is None:
+                dwell_declined.append(True)
+            sng = dwelt or sng
         if vibrato_resync and vibrato:
             # After the pulse pass, whose pointers keep the rows they took;
             # it renumbers the wavetable.
@@ -2730,8 +2775,12 @@ def convert(sid_path: str, log: Logger = print,
             sng = _fit_row_gatetimers(sng, multiplier, row_ticks, log)
         return sng
 
+    dwell_declined: List[bool] = []
     sng = _assemble(tracks, new_patterns,
                     gate_off_firstwave_instruments, log)
+    if dwell_declined:
+        # The notes were left without their phases for it: with them.
+        return convert(sid_path, log=log, **dict(opts, pulse_dwell=False))
     # The packed song's call phase (goatwriter.call_phase): part of what
     # `skip_gate` means, because it is the phase of the grid that option
     # corrects the rows to. After the drop above, which would remove the
@@ -2780,6 +2829,8 @@ def convert(sid_path: str, log: Logger = print,
         out = add_startup_tempo(phased, startup.tempo, log)
         if len(out) != len(phased):
             written = out
+    if dwell_declined:
+        return convert(sid_path, log=log, **dict(opts, pulse_dwell=False))
     if written is None:
         out = add_startup_tempo(sng, startup.tempo, log)
         if len(out) != len(sng):

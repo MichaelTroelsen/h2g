@@ -156,7 +156,8 @@ def test_a_single_player_file_does_not_ask_for_the_short_layout():
     from h2g import convert as C
     opts_five, doc = _opts(FIVE)
     names = sorted(n for n, e in doc["songs"].items()
-                   if e.get("pulse_phase") and n != FIVE
+                   if e.get("pulse_phase") and not e.get("pulse_dwell")
+                   and n != FIVE
                    and (CORPUS / n).is_file())
     if not names:
         pytest.skip("no other pulse_phase preset in the corpus here")

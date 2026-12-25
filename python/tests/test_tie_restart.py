@@ -316,9 +316,11 @@ def test_thrust_restarts_its_drum_and_its_record_changes():
 def test_a_record_dialect_clone_holds_the_pulse_only_on_its_own_record(
         name, record, held):
     # `triangle_swing` appends clones of its own after the tie restart's, so
-    # "the last instrument" is read without it.
-    sng, _ = _convert(name, tie_restart=True, triangle_swing=False)
-    old = parse_sng(_convert(name, tie_restart=False, triangle_swing=False)[0])
+    # "the last instrument" is read without it, and without `pulse_dwell`'s
+    # twins.
+    off = dict(triangle_swing=False, pulse_dwell=False)
+    sng, _ = _convert(name, tie_restart=True, **off)
+    old = parse_sng(_convert(name, tie_restart=False, **off)[0])
     song = parse_sng(sng)
     base = next(i for i in old.instruments if i.name == record)
     clone = song.instruments[-1]

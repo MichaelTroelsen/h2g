@@ -126,7 +126,8 @@ def test_orderlist_rewrite_is_what_carries_the_clone(monkeypatch):
     gw_build = importlib.import_module("h2g.goatwriter.build")
     monkeypatch.setattr(gw_build, "_rewrite_orderlists",
                         lambda out, track_at, tracks: None)
-    blob = _convert(pulse_phase=True)
+    # pulse_dwell off: it writes the orderlists over again, last.
+    blob = _convert(pulse_phase=True, pulse_dwell=False)
     _entry, idx, carried = _opening(blob)
     assert carried != {idx}
     assert _unreferenced(blob) != []

@@ -130,7 +130,8 @@ def test_battle_of_britain_keyoff_rows_slide_half_a_row():
     from test_note_rise import _converted
     if not (CORPUS / "Battle_of_Britain.sid").exists():
         pytest.skip("no corpus on this machine")
-    sng, _lines, _opts = _converted("Battle_of_Britain")
+    # pulse_dwell off: it lays pattern copies of its own, renumbered.
+    sng, _lines, _opts = _converted("Battle_of_Britain", pulse_dwell=False)
     s = parse_sng(sng)
     table = s.tables["STBL"]
 

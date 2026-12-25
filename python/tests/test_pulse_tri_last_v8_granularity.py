@@ -89,7 +89,8 @@ def _traces(name, pulse_phase):
             or not Path(F.GT2RELOC).exists()):
         pytest.skip("presets.json, siddump or gt2reloc missing")
     doc = json.loads(presets.read_text(encoding="utf-8"))
-    opts = F._preset_opts(doc, name)
+    # This pins what the rate alone gives; pulse_dwell is what mends it.
+    opts = dict(F._preset_opts(doc, name), pulse_dwell=False)
     if pulse_phase:
         opts = dict(opts, pulse_phase=True)
     mult = doc["songs"][name].get("multiplier", 1)

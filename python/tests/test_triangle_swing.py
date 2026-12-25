@@ -229,6 +229,7 @@ def _song(name, swing, record_depth=False):
     from songview import parse_sng
     doc = json.loads((ROOT / "presets.json").read_text(encoding="utf-8"))
     opts = fidelity._preset_opts(doc, name)
+    opts["pulse_dwell"] = False     # its twins carry no vibrato and no swing
     opts["triangle_swing"] = swing
     opts["swing_record_depth"] = record_depth
     log = []

@@ -176,7 +176,9 @@ def test_the_corpus_slides_carried_through_a_rest(name, copies, runs):
     from test_note_rise import _converted
     if not (CORPUS / f"{name}.sid").exists():
         pytest.skip("no corpus on this machine")
-    _sng, lines, _ = _converted(name)
+    # pulse_dwell off: with no phase copies the runs are counted on fewer
+    # patterns, the frequencies played being the same.
+    _sng, lines, _ = _converted(name, pulse_dwell=False)
     line = next(m for m in lines if m.startswith("Rest ring-out"))
     got_c = re.search(r"(\d+) copy\(ies\) carrying a slide on", line)
     got_r = re.search(r"(\d+) slide run\(s\) at the player's rate", line)

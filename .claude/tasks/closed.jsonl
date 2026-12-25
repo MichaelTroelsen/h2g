@@ -2236,3 +2236,7 @@
 {"id":"mozart-pulse-carry-dwell","title":"Mozart: make the running pulse loop dwell as the player does, so its change count stops rising","closed_by":"1f10042","reason":"Round 60 joined; landed in v0.5.746 (runs.jsonl)."}
 {"id":"pulse-resync-on-the-other-bounds-songs","title":"pulse_resync on the other bounds-engine songs: the keys worth taking and the clocks it cannot read","closed_by":"1f10042","reason":"Round 60 joined; landed in v0.5.746 (runs.jsonl)."}
 {"id":"thrust-frame-stepped-classic-vibrato","title":"Thrust: the classic vibrato stepped once a frame, starting downward","closed_by":"1f10042","reason":"Round 60 joined; landed in v0.5.746 (runs.jsonl)."}
+{"id":"knucklebusters-1-breaks-at-nine-minutes","title":"Knucklebusters_1: ours leaves the tune after nine minutes","closed_by":"ad226f2","reason":"Round 61 joined (runs.jsonl)."}
+{"id":"mozart-pulse-dwell-past-three-minutes","title":"Mozart: carry the dwelling pulse loop past three minutes","closed_by":"ad226f2","reason":"Round 61 joined (runs.jsonl)."}
+{"id":"pulse-dwell-on-slower-steppers","title":"pulse_dwell on songs that step the pulse every few ticks","closed_by":"uncommitted:2026-12-23","reason":"Round 61 joined (runs.jsonl)."}
+{"id":"notes-lost-after-the-third-minute","title":"Notes lost after the third minute: I_Ball, Trans-Atlantic, Thrust, Mega_Apocalypse","closed_by":"ad226f2","reason":"Round 61 joined (runs.jsonl). What is left continues as late-notes-mega-apocalypse-and-ik-plus."}

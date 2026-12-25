@@ -284,10 +284,10 @@ def test_mozart_is_laid_for_ten_minutes(monkeypatch):
 
 
 @needs_corpus
-@pytest.mark.parametrize("name", ["Gremlins.sid", "Commando.sid"])
+@pytest.mark.parametrize("name", ["Gremlins.sid", "Hunter_Patrol.sid"])
 def test_a_song_it_cannot_say_keeps_its_bytes(name):
-    """Gremlins' records step every other tick and Commando's rows are three
-    ticks: both declined whole."""
+    """Gremlins' plays want more patterns than there are and Hunter_Patrol's
+    records only ever rise: both declined whole."""
     path = str(CORPUS / name)
     log = []
     asked = convert_module.convert(path, log=log.append,

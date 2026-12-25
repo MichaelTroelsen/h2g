@@ -4771,9 +4771,14 @@ a turn is a `CMD_SETPULSEPTR` on its row, and a width is set only where the
 voice changes record. It costs patterns: the first three minutes are written
 step by step, and the rest of ten minutes plays, for each block, the stored one
 whose width is nearest the original's (v0.5.747; Mozart would need 427 patterns
-to be exact). Declines where the turns do not land on rows or the patterns do not
-fit 208. Needs `--pulse-phase`. Per song, off by default
-(`goatwriter/pulse_dwell.py`). Shipped on Mozart.
+to be exact). A player that runs several ticks a row, or steps the width every
+few ticks, is laid on the finished song instead (`goatwriter/pulse_dwell_ticks.py`,
+v0.5.748): the step delay is part of the phase, and a turn inside a row is a lead
+into the other loop. Those loops are planned over three minutes or one lap of the
+orderlist. A song that does not fit 208 patterns is laid as without the option.
+Needs `--pulse-phase`. Per song, off by default (`goatwriter/pulse_dwell.py`).
+Shipped on Mozart, Monty_on_the_Run, Thing_on_a_Spring, Devils_Galop, Confuzion,
+Battle_of_Britain, Last_V8 and Geoff_Capes_Strongman_Challenge.
 
 ## `--vibrato-resync` (a held vibrato in the original's phase through ties)
 
