@@ -3397,6 +3397,11 @@ the per-call vibrato; Nineteen `depth` .80 -> 1.05, `bend` .64 -> .67, `cents`
 86%; but IK_plus `travel` .98 -> .96 and Bangkok_Knights `aud` .9481 -> .9471,
 so those two stay off. `tests/test_vibrato_phase_s1.py`.
 
+**The duration-gated vibrato at -S1** (v0.5.750; `h2g/vibrato_s1.py`). Sanxion
+ships it: its lead is mostly legato, so ties are written as notes on a legato
+clone of the record, which frees the command column for the program pointer.
+`tests/test_vibrato_s1.py`.
+
 **The digi dialect** (v0.5.699; `vibrato_phase.READ_DIGI`, `DIGI_VERIFIED`).
 Pygmies_Revenge's player drives a fourth, sampled voice (`track_voices` 4), but
 its vibrato update is the classic all-absolute one, run for the three SID voices
@@ -4178,6 +4183,17 @@ and Auf_Wiedersehen_Monty (with the
 single-subtune guard relaxed the walk drifts to -52 frames), so those stay off.
 `tests/test_regrid_phase_onset_jitter.py` pins the four.
 
+**With `regrid_park`, and above one call a frame** (v0.5.750). Where voice 2 or 3
+loops one pattern, that voice's orderlist carries every long row, for as many
+loops as the loop and the schedule take to come round together
+(`patterns._regrid_phase_park`). Star_Paws ships it: 127 loops of 64 rows. Its
+`first_rows`, `regrid_full_debt`, `regrid_per_play` and `regrid_park_shift` keys
+then have no effect. `tests/test_regrid_phase_park.py`.
+
+**Past the pattern budget the clock comes first** (v0.5.750). Where the clones
+pass 208 patterns, one clone of each pattern nothing plays any more is written
+over it (`patterns._regrid_reuse`). `tests/test_regrid_budget.py`.
+
 **`--first-rows` (`first_rows`) gives the first rows the lengths the original's
 gate gives them.** A JMP-form outer gate (`call_phase.jmp_gate`) counts down from
 the byte the file holds, so until its first underflow the rows are not the
@@ -4795,3 +4811,11 @@ patterns that always follow each other. A slide tied to the standing note moves
 to the tie's own row. Needs gts5, three play calls a frame and rows of a whole
 number of frames. Per song, off by default (`goatwriter/vibrato_resync.py`).
 Shipped on Knucklebusters.
+
+## `--row-schedule` (each row as long as the player's)
+
+A player whose rows are a fraction of a frame count (8/3 frames, played 3, 3, 2)
+gets its tempo written row by row instead of as an average, and each note's
+gate-off as a KEYOFF on its last row. Kings_of_the_Beach_ingame ships it. Forced
+on, the other files it reaches lose something, so it is per song and off by
+default (`goatwriter/row_schedule.py`, `tests/test_row_schedule.py`).

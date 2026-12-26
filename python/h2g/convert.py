@@ -34,7 +34,8 @@ from .goatwriter import (DEFAULT_FORMAT, FORMAT_GTS2, FORMATS, GT_MIN_TEMPO,
                          parity_records, stair_costs_records,
                          pulse_usage, resolve_parity, _instruments_used, find_song_speeds, effective_frames,
                          step_durations,
-                         HEADER_LEN, startup_phase, GT_TEMPO_INSTRUMENT,
+                         HEADER_LEN, startup_phase, pack_subtune,
+                         GT_TEMPO_INSTRUMENT,
                          first_row_deltas,
                          _parse_song, GT_MAX_TABLELEN)
 from .goatwriter.pulse import (
@@ -78,6 +79,7 @@ from .pre_note_wave import apply_pre_note_waves, every_subtune, start_waves
 from .goatwriter.tri_loop import triangle_loop as _triangle_loop_pass
 from .vibrato_hold import hold_classic_vibrato, keyed_records
 from .goatwriter.row_gatetimer import fit_row_gatetimers as _fit_row_gatetimers
+from .goatwriter.row_schedule import schedule_rows as _schedule_rows
 from .goatwriter.slide_tie_row import slide_tie_rows as _slide_tie_rows
 from .goatwriter.pulse_resync import keyoff_places as _keyoff_places
 from .goatwriter.pulse_resync import resync_pulse as _pulse_resync_pass
@@ -530,7 +532,8 @@ def convert(sid_path: str, log: Logger = print,
             pulse_dwell: bool = False,
             pulse_lo_phase: bool = False,
             filter_strike_lag: bool = False,
-            filter_priority: bool = False) -> bytes:
+            filter_priority: bool = False,
+            row_schedule: bool = False) -> bytes:
     """Convert a .sid to .sng bytes.
 
     max_rows is the pattern-slicing length. It defaults to 94 (what the
@@ -1144,6 +1147,15 @@ def convert(sid_path: str, log: Logger = print,
     voice in a descending loop, so voice 0's `$D416` write is the one that
     stays. Per song and off by default; adopted on Lightforce.
 
+    row_schedule writes each row at the length the player's own counters give
+    it (`goatwriter.row_schedule`): a row of 8/3 frames is 3, 3 and 2 frames,
+    not three of one length, so the CMD_SETTEMPO changes from row to row, and
+    a KEYOFF closes the gate on a note's last row, where the player's does.
+    Read from the outer gate, the speed gate, the new-row test and the values
+    the init leaves; a subtune whose rows are one length, whose counters are
+    not read or which changes tempo itself keeps its bytes. Needs skip_gate
+    and gts5. Per song, off by default.
+
     filter_strike_lag writes a classic filter record's resonance/routing byte
     ($D417) a frame after the strike instead of on it
     (`goatwriter.filters._strike_lag_head`): the player's store sits in the
@@ -1331,6 +1343,14 @@ def convert(sid_path: str, log: Logger = print,
     (a sweep, not a derivation); 0 = the evenly spread rows. Needs
     `regrid_park`.
 
+    With `regrid_phase` as well, the looping voice carries EVERY long row: its
+    orderlist holds one clone per set of rows the original's skip counter
+    lengthens, for as many loops as the loop and the schedule need to come
+    round, then restarts (patterns `_regrid_phase_park`). No pairs are spread,
+    `regrid_park_shift` is unused, and `first_rows` is skipped for that
+    subtune, whose schedule already holds the power-on rows. Star_Paws: 127
+    loops, every attack of 600 s at the startup lag.
+
     regrid_unshare_rest gives voice 0 its own copy of every rest-only pattern
     it shares with another voice, before the budget runs. The compensation is
     written only into patterns voice 0 alone plays (`exclusive`), so a rest
@@ -1428,7 +1448,9 @@ def convert(sid_path: str, log: Logger = print,
     # the command at all (detect._find_track_terminators), so this is empty
     # for every other file and the pass below never runs.
     raw_tempos: List[dict] = []
-    tracks = convert_tracks(sid, det, log, raw_transposes, raw_tempos)
+    subtune_census: List[Dict] = []
+    tracks = convert_tracks(sid, det, log, raw_transposes, raw_tempos,
+                            subtune_census)
     # These three all read orderlists that are still in Hubbard numbering, so
     # they need the dialect's command boundary rather than Goattracker's.
     floor = command_floor(det.read_track_version, det.track_fd_transpose)
@@ -1843,6 +1865,7 @@ def convert(sid_path: str, log: Logger = print,
         written = apply_tempos(new_patterns, tracks, values, log)
         group_tempos = list(values)
         rate_paid = []
+        scheduled = []      # subtunes whose looping voice carries every long row
         if regrid:
             # The fractional part of a row the tempo cannot express. Only
             # where `effective_frames` DECLINED the exact row -- if it was
@@ -1851,16 +1874,18 @@ def convert(sid_path: str, log: Logger = print,
             deficits = regrid_deficits(find_song_speeds(sid, det), values,
                                        skip_gate, multiplier, regrid_floored)
             rate_paid = [d > 0 for d in deficits]
-            if regrid_phase and any(deficits) and multiplier == 1:
+            if regrid_phase and any(deficits):
                 # The extra frames on the ROWS the original puts them on,
                 # not spread evenly; see patterns.regrid_phase_tempos.
                 _, phased = regrid_phase_tempos(
                     new_patterns, tracks, values,
                     lambda k, rows: (step_durations(sid, rows)
                                      if k == 0 else None),
-                    log)
+                    log, multiplier, regrid_park)
                 for k in phased:
                     deficits[k] = 0.0
+                if regrid_park:
+                    scheduled = phased
             if any(deficits):
                 regrid_tempos(new_patterns, tracks, values, deficits,
                               multiplier, log, full_debt=regrid_full_debt,
@@ -1875,6 +1900,11 @@ def convert(sid_path: str, log: Logger = print,
             # regrid pairs so the clone carries them, before any pass reads
             # the finished tempo column.
             for k in range(groups):
+                if k in scheduled:
+                    # The schedule already holds the power-on rows, once; the
+                    # clone below sits at the head of the orderlist and would
+                    # add them again on every pass.
+                    continue
                 deltas = first_row_deltas(
                     sid, k, multiplier, values[k],
                     rate_paid=k < len(rate_paid) and rate_paid[k])
@@ -2482,6 +2512,9 @@ def convert(sid_path: str, log: Logger = print,
     # phase classes (`vibrato_phase.exact_speeds_after`); the last build's.
     exact_later: dict = {}
 
+    # The subtunes `row_schedule` wrote, filled by the build.
+    scheduled_rows: set = set()
+
     def _build(tracks, new_patterns, gate_off, log, reserve):
         # Stairs spend pulse rows a compilation's merge needs (see
         # `pulse.STAIR_ENABLED`).
@@ -2772,6 +2805,18 @@ def convert(sid_path: str, log: Logger = print,
         # gate-off arpeggio's one-call attack held a frame (gateoff_attack).
         if effects and fmt != FORMAT_GTS2:
             sng = _hold_gateoff_attacks(sng, multiplier, log)
+        if row_schedule and skip_gate and group_tempos and not step_tempos:
+            # On the finished rows, after every pass that writes a command
+            # column or clones a pattern; before the gatetimer fit, which
+            # reads the shorter rows this writes (goatwriter.row_schedule).
+            # The header's number of each emitted group: a subtune dropped
+            # in front of one must not shift whose counters it is read by.
+            sng = _schedule_rows(sng, multiplier,
+                                 find_song_speeds(sid, det), sid, log=log,
+                                 done=scheduled_rows,
+                                 numbers=[c["subtune"] for c in subtune_census
+                                          if c["fate"] in ("emitted",
+                                                           "placeholder")])
         if fmt != FORMAT_GTS2 and group_tempos:
             # Last, on the finished rows and records: a track that shortens
             # its rows mid-song stalls every voice whose gatetimer the new
@@ -2785,6 +2830,20 @@ def convert(sid_path: str, log: Logger = print,
     if dwell_declined:
         # The notes were left without their phases for it: with them.
         return convert(sid_path, log=log, **dict(opts, pulse_dwell=False))
+    if startup_possible and pack_subtune(find_song_speeds(sid, det),
+                                         sid.start_song) in scheduled_rows:
+        # The startup record chooses a phase for rows of one length. Rows on
+        # the player's counters start on its calls already, at the default
+        # phase: build as a song that takes no record does.
+        position = (_call_phase.default_onset_position(multiplier)
+                    if multiplier >= 2 else None)
+        if position != onset_holder[0]:
+            onset_holder[0] = position
+            sng = _assemble(copy.deepcopy(pristine[0]),
+                            copy.deepcopy(pristine[1]),
+                            gate_off_firstwave_instruments,
+                            lambda message: None)
+        return sng
     # The packed song's call phase (goatwriter.call_phase): part of what
     # `skip_gate` means, because it is the phase of the grid that option
     # corrects the rows to. After the drop above, which would remove the

@@ -18184,3 +18184,24 @@ All were found by comparing ten minutes instead of three.
 | Chicken_Song | .9445 -> .9451 | .9430 -> .9435 | 6385 -> 6367 (6367) |
 
 Moves the wrong way: Trans-Atlantic's 180 s aud reads .9597 -> .9582 with identical siddump rows; over eight oscillator phases it is level (.95962, .95959). Mega_Apocalypse's vibrato count goes .98 -> .95 of the original at 600 s because two errors no longer cancel: the count error summed over 500-frame blocks falls from 3813 to 2572. Not shipped: IK_plus's trailing rests (32 notes back, aud still falls) and Delta under `pulse_resync` (aud flat). Pinned by `tests/test_late_timing.py`, `tests/test_sfx_tick_envelope.py` and `tests/test_pulse_dwell_ticks.py`. (v0.5.749, historical.)
+
+### 7.NEW Four songs whose clock or vibrato was only right on average
+
+**A looping voice can carry the whole schedule (Star_Paws).** The player skips one frame in 128 (`DEC $B712 / BPL / LDA #$7F`). Ours spread the compensating pairs evenly, counted the pattern's END row in the debt, and replayed a first-rows clone on every pass, so attacks went from 6 frames late to 12 over ten minutes. `regrid_phase` now runs above one call a frame and, with `regrid_park`, lets the looping voice's orderlist carry each long row: 127 loops of 64 rows fit the schedule's 127-row period exactly. Every attack is at lag 6 for all 600 s.
+
+**A full pattern table lost tempo pairs (Auf_Wiedersehen_Monty).** The re-grid wanted 89 clones on 155 patterns and had room for 53, so 58 of 139 pairs were never played. 40 of the 50 source patterns were by then named by nothing. One clone of each is now written over its source: 204 patterns, every pair played, drift -85 -> 0 frames. The vibrato pass then joins patterns only ever played one after the other to get its own room.
+
+**A legato lead at one call a frame (Sanxion).** `vibrato_phase` had no spelling for a duration-gated vibrato at -S1. The swing is now a wavetable loop entered at the original's phase, and a tie is a note on a legato clone of its record, whose free command column holds the pointer.
+
+**Rows of 3, 3 and 2 frames (Kings_of_the_Beach_ingame).** Written as 8 calls each they put events up to a third of a frame off. `row_schedule` simulates the player's two counters and writes 9, 9, 6.
+
+| Song | aud, 180 s | aud, 600 s | aud, 180-600 s |
+|---|---|---|---|
+| Star_Paws | .9406 -> .9461 | .9156 -> .9466 | .9047 -> .9468 |
+| Auf_Wiedersehen_Monty | .9656 -> .9659 | .9263 -> .9575 | .9096 -> .9540 |
+| Sanxion (ends at 338 s) | .9460 -> .9490 | .9460 -> .9490 | .9404 -> .9445 |
+| Kings_of_the_Beach_ingame (ends at 8 s) | .9435 -> .9495 | .9435 -> .9495 | - |
+
+Moves the wrong way. Star_Paws at 180 s: bend .75 -> .71, travel .50 -> .42, slides 2498 -> 2425 (original 2550), tie 1.00 -> 1.04, vib 1.07 -> 1.11, adsr 98 -> 95%. Compared frame by frame inside matched notes its pitch error falls 5% on voice 1 and 85% on voice 2 in the first 8900 frames, 10% and 97% after them; the original's voice 2 has no travel and ours had 88576 units of it. Voice 1's own bend and slides are slightly further off. Auf_Wiedersehen_Monty: vib .99 -> .98 at 180 s, while the reversal error summed over notes falls 111 -> 81 sounding and 231 -> 222 at rest. Sanxion: pulse changes 28022 -> 27821 of 30380, while their error on the segments that moved falls 145 -> 56. Kings_of_the_Beach_ingame: loud .9743 -> .9730.
+
+Pinned by `tests/test_regrid_phase_park.py`, `test_regrid_budget.py`, `test_vibrato_s1.py` and `test_row_schedule.py`. (v0.5.750, historical.)

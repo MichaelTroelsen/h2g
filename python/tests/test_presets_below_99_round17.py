@@ -41,6 +41,7 @@ def _bytes(name, **override):
     import fidelity as F
     from h2g.convert import convert
     opts = F._preset_opts(_doc(), name)
+    opts["regrid_phase"] = False      # pins the route without the looping-voice schedule (test_regrid_phase_park.py)
     opts.update(override)
     return convert(str(CORPUS / name), log=lambda m: None, **opts)
 

@@ -164,6 +164,7 @@ def _star_paws_regrid(monkeypatch, full_debt):
     opts = fidelity._preset_opts(doc, "Star_Paws.sid")
     opts.update(regrid=True, regrid_full_debt=full_debt,
                 regrid_per_play=False, regrid_park=False)   # Star_Paws ships the park
+    opts["regrid_phase"] = False      # pins the route without the looping-voice schedule (test_regrid_phase_park.py)
     seen = {}
     real = C.regrid_tempos
 

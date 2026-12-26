@@ -4655,6 +4655,14 @@ def _rotate_park_spots(pattern: List[int], spots, shift: int, rows: int):
     return [(r, True) for r in out]
 
 
+def _regrid_rows(pattern: List[int]) -> int:
+    """The rows one play of `pattern` takes: everything before GT_END_PATTERN,
+    which takes no time (gplay.c:917-919, player.s `mt_endpatt`)."""
+    rows = len(pattern) // 4
+    return next((r for r in range(rows) if pattern[r * 4] == GT_END_PATTERN),
+                rows)
+
+
 def _regrid_park(patterns: List[List[int]], tracks: List[List[int]], k: int,
                  base: int, d: float, multiplier: int,
                  shift: int = 0) -> tuple:
@@ -5303,10 +5311,150 @@ def _first_pass_rows(patterns: List[List[int]], track: List[int]) -> int:
 # subtune one frame early for good (Trans-Atlantic, five of them between frames
 # 9380 and 11190, then five more each lap).
 REGRID_CARRY_SKIPPED = True
+# Where the clones pass `MAX_PATTERNS`, one clone of every pattern they leave
+# unplayed is written over it (`_regrid_reuse`).
+REGRID_REUSE_SLOTS = True
+_OVER_BUDGET = 0x1000           # a clone's number until its slot is known
+
+
+def _regrid_reuse(patterns: List[List[int]], tracks: List[List[int]],
+                  over: List[tuple]) -> bool:
+    """Number the clones `regrid_phase_tempos` made past the budget, `over`
+    being `(source, body)` each and `_OVER_BUDGET + j` their places in the
+    orderlists. A source no orderlist names any more gives its slot to its
+    first clone: the same rows but for the command column, so every table
+    keyed by pattern number still reads true. False, and nothing written,
+    where that is still more than `MAX_PATTERNS`."""
+    named = {b for t in tracks for b in t[:t.index(GT_ORDER_RESTART)
+                                          if GT_ORDER_RESTART in t else None]}
+    slot: List[int] = []
+    taken: Set[int] = set()
+    fresh = len(patterns)
+    for source, _body in over:
+        if source in named or source in taken:
+            slot.append(fresh)
+            fresh += 1
+        else:
+            slot.append(source)
+            taken.add(source)
+    if fresh > MAX_PATTERNS:
+        return False
+    for at, (_source, body) in zip(slot, over):
+        if at < len(patterns):
+            patterns[at] = body
+        else:
+            patterns.append(body)
+    for t in tracks:
+        t[:] = [slot[b - _OVER_BUDGET] if b >= _OVER_BUDGET else b for b in t]
+    return True
+
+
+def _schedule_period(sched: List[int], limit: int) -> Optional[int]:
+    """The fewest rows after which `sched` repeats from its first row, or
+    None where that is past `limit` or past half of what was asked for."""
+    for p in range(1, min(limit, len(sched) // 2) + 1):
+        if all(a == b for a, b in zip(sched, sched[p:])):
+            return p
+    return None
+
+
+def _regrid_phase_park(patterns: List[List[int]], tracks: List[List[int]],
+                       k: int, base: int, multiplier: int, schedule_of,
+                       log=None) -> Optional[int]:
+    """`regrid_phase` through a voice that loops ONE pattern (`regrid_park`
+    and `regrid_phase` together): the long rows where the original puts them,
+    for every pass. Returns the pairs written, or None to leave the subtune
+    to the voice-0 walk.
+
+    The looping voice plays the same rows again and again while the original's
+    skip counter runs free, so its one pattern cannot say where a loop's long
+    row is (`_regrid_park` spreads the pairs and picks a rotation). Its
+    ORDERLIST can: one clone per distinct set of long rows, for as many loops
+    as it takes the loop and the schedule to come round together, then
+    restart. Star_Paws: the schedule repeats every 127 rows (two 3-frame rows
+    under `DEC $B712 / BPL / LDA #$7F`), voice 1 loops 64 rows, so 127 loops
+    are exact for ever, and tempo is global so they pay for all three voices.
+    """
+    for v in (1, 2):
+        ti = 3 * k + v
+        if ti >= len(tracks):
+            continue
+        track = tracks[ti]
+        p = _loop_pattern(track)
+        if p is None or p >= len(patterns):
+            continue
+        at = track.index(p)
+        if at != len(track) - 3:
+            continue
+        head = at - 1 if at and GT_REPEAT <= track[at - 1] < GT_TRANSPOSE_DOWN else at
+        total = len(patterns[p]) // 4
+        loop = _regrid_rows(patterns[p])
+        room = MAX_TRACK_LEN - head - 3
+        if loop < 4 or room < 1:
+            continue
+        sched = schedule_of(k, 2 * loop * room)
+        if not sched or min(sched) * multiplier != base:
+            return None
+        period = _schedule_period(sched, loop * room)
+        if period is None:
+            continue
+        loops = next((n for n in range(1, room + 1) if n * loop % period == 0),
+                     None)
+        if loops is None:
+            continue
+        clones: dict = {}
+        order: List[int] = []
+        new: List[List[int]] = []
+        carry: List[int] = []
+        written = 0
+        for i in range(loops):
+            want = carry + [r for r in range(loop)
+                            if sched[i * loop + r] * multiplier > base]
+            carry = []
+            work = list(patterns[p])
+            placed = []
+            for r0 in want:
+                # Row 0 is the clock's and the restore stays inside the
+                # pattern, so an edge row is asked one row in; only then is
+                # the search for another one (which skips the row asked).
+                r = max(1, min(r0, total - 3))
+                if not (work[r * 4 + 2] == 0
+                        and work[(r + 1) * 4 + 2] == 0
+                        and not _inherits_continuous_effect(work, r)):
+                    r = _shifted_regrid_spot(work, r, total)
+                if r is None:
+                    carry.append(0)
+                    continue
+                work[r * 4 + 2], work[r * 4 + 3] = (CMD_SETTEMPO,
+                                                    base + multiplier)
+                work[(r + 1) * 4 + 2], work[(r + 1) * 4 + 3] = CMD_SETTEMPO, base
+                placed.append(r)
+            written += len(placed)
+            key = tuple(sorted(placed))
+            if not key:
+                order.append(p)
+                continue
+            if key not in clones:
+                clones[key] = len(patterns) + len(new)
+                new.append(work)
+            order.append(clones[key])
+        if carry or len(patterns) + len(new) > MAX_PATTERNS:
+            continue
+        patterns.extend(new)
+        track[:] = track[:head] + order + [GT_ORDER_RESTART, head]
+        if log:
+            log(f"Re-grid (phase).........: {written} compensating row(s) in "
+                f"{len(new)} cloned pattern(s) of voice {v + 1}'s "
+                f"{loop}-row loop, {loops} loop(s) to the schedule's "
+                f"{period}-row period")
+        return written
+    return None
 
 
 def regrid_phase_tempos(patterns: List[List[int]], tracks: List[List[int]],
-                        bases: List[int], schedule_of, log=None) -> tuple:
+                        bases: List[int], schedule_of, log=None,
+                        multiplier: int = 1, park: bool = False,
+                        over: Optional[List[tuple]] = None) -> tuple:
     """`regrid` with the extra frames on the ROWS THE ORIGINAL PUT THEM ON.
 
     `regrid_tempos` spends a fractional row's debt as `n` evenly spread pairs
@@ -5333,18 +5481,50 @@ def regrid_phase_tempos(patterns: List[List[int]], tracks: List[List[int]],
     way a shared pattern would. The walk stops at the restart marker: the
     second pass of a looping song starts at another phase and is left as
     the first pass wrote it. Returns `(pairs written, subtunes handled)`.
+
+    **Past the budget the clock comes first.** A play whose clone does not
+    fit under `MAX_PATTERNS` used to keep the plain pattern, and each one left
+    the subtune a frame early for good: Auf_Wiedersehen_Monty wants 89 clones
+    on 155 patterns, had room for 53, and lost 58 of its 139 pairs from
+    minute three on. 40 of its 50 sources are then named by nothing, so the
+    walk is done again with the clones collected in `over` and
+    `_regrid_reuse` writes one clone of each such source over it: 204
+    patterns, every pair played. A song whose clones fit never gets there.
+
+    **A ROW IS A NUMBER OF CALLS AND THE SCHEDULE IS IN FRAMES.** At
+    `multiplier` calls a frame the lengthened row is `base + multiplier`
+    calls, and a row is lengthened where its frames times `multiplier` pass
+    `base`. Star_Paws (-S2, two-frame rows under an outer gate of 128) has
+    3-frame rows at 2, 65, 129, 192 ...: 6 calls among 4s. Above 1x a subtune
+    whose `base` is not `multiplier` times its shortest row is left to
+    `regrid_tempos`, since no row of it would be the steady one.
     """
-    written = shifted = skipped = made = carried = 0
+    before = [list(t) for t in tracks]
+    had = len(patterns)
+    lost = 0                         # plays left without their pair
+    said: List[str] = []
+    tell, log = log, said.append
+    written = shifted = skipped = made = carried = parked = 0
     done = []
     for k in range(len(bases)):
         ti = 3 * k
         if ti >= len(tracks):
             continue
+        if park and schedule_of(k, 1):
+            got = _regrid_phase_park(patterns, tracks, k, bases[k],
+                                     multiplier, schedule_of, log)
+            if got is not None:
+                parked += got
+                done.append(k)
+                continue
         need = _first_pass_rows(patterns, tracks[ti])
         sched = schedule_of(k, need) if need else None
         if not sched:
             continue
         base = bases[k]
+        if multiplier > 1 and min(sched) * multiplier != base:
+            continue
+        long = base + multiplier
         track = tracks[ti]
         out: List[int] = []
         newpos: List[int] = []
@@ -5383,7 +5563,8 @@ def regrid_phase_tempos(patterns: List[List[int]], tracks: List[List[int]],
                 chosen: List[int] = []
                 for _ in range(n):
                     req = [r for r in range(musical)
-                           if row + r < len(sched) and sched[row + r] > base]
+                           if row + r < len(sched)
+                           and sched[row + r] * multiplier > base]
                     if carry:
                         # A lengthened row that fell on a pattern too short
                         # to hold a pair (I_Ball's one-row connector, pattern
@@ -5426,15 +5607,19 @@ def regrid_phase_tempos(patterns: List[List[int]], tracks: List[List[int]],
                         chosen.append(entry)
                     elif key in clones:
                         chosen.append(clones[key])
-                    elif len(patterns) < MAX_PATTERNS:
+                    elif over is not None or len(patterns) < MAX_PATTERNS:
                         clone = list(patterns[entry])
                         for r in key[1]:
                             clone[r * 4 + 2], clone[r * 4 + 3] = (
-                                CMD_SETTEMPO, base + 1)
+                                CMD_SETTEMPO, long)
                             clone[(r + 1) * 4 + 2], clone[(r + 1) * 4 + 3] = (
                                 CMD_SETTEMPO, base)
-                        patterns.append(clone)
-                        clones[key] = len(patterns) - 1
+                        if over is None:
+                            patterns.append(clone)
+                            clones[key] = len(patterns) - 1
+                        else:
+                            over.append((entry, clone))
+                            clones[key] = _OVER_BUDGET + len(over) - 1
                         chosen.append(clones[key])
                         written += len(key[1])
                         made += 1
@@ -5463,10 +5648,11 @@ def regrid_phase_tempos(patterns: List[List[int]], tracks: List[List[int]],
                 out[at] = newpos[old]
         track[:] = out
         done.append(k)
+        lost += extra_patterns
         if log and extra_patterns:
             log(f"Re-grid (phase).........: {extra_patterns} play(s) past the "
                 f"pattern budget left without their pair")
-    if log:
+    if log and (written or not parked):
         log(f"Re-grid (phase).........: {written} compensating row(s) in "
             f"{made} cloned pattern(s) at the original's own rows"
             + (f", {shifted} shifted off an occupied command column"
@@ -5474,7 +5660,29 @@ def regrid_phase_tempos(patterns: List[List[int]], tracks: List[List[int]],
             + (f", {skipped} skipped (command column in use)" if skipped else "")
             + (f", {carried} asked of the next play (command column in use)"
                if carried else ""))
-    return written, done
+    if lost and REGRID_REUSE_SLOTS:
+        capped = [list(t) for t in tracks]
+        clones_ = patterns[had:]
+        del patterns[had:]
+        for t, old in zip(tracks, before):
+            t[:] = old
+        lines: List[str] = []
+        extra: List[tuple] = []
+        got = regrid_phase_tempos(patterns, tracks, bases, schedule_of,
+                                  lines.append, multiplier, park, extra)
+        if _regrid_reuse(patterns, tracks, extra):
+            said = lines + [
+                f"Re-grid (phase).........: {had + len(extra) - len(patterns)}"
+                f" of them written over a pattern nothing else plays, "
+                f"{len(patterns)} patterns"]
+            (written, done), parked = got, 0
+        else:
+            patterns += clones_
+            for t, old in zip(tracks, capped):
+                t[:] = old
+    for line in said if tell else ():
+        tell(line)
+    return written + parked, done
 
 
 def first_rows_tempos(patterns: List[List[int]], tracks: List[List[int]],

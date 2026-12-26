@@ -116,10 +116,13 @@ def test_the_shape_is_the_stop_state_zeroing_block_of_28_files():
 def test_kings_parks_on_the_wave_pattern_only_when_asked():
     """SABOTAGE TARGET: the `det.stop_zeroes_ctrl` gate in `convert`, or the
     `_mf_park_wave` call itself, removed -- the second assertion fails."""
+    # Without row_schedule, which appends its pattern copies after the park.
     off = parse_sng(convert(str(KINGS), log=lambda m: None,
-                            **_opts("Kings_of_the_Beach_ingame.sid", park_wave=False)))
+                            **_opts("Kings_of_the_Beach_ingame.sid", park_wave=False,
+                                    row_schedule=False)))
     on = parse_sng(convert(str(KINGS), log=lambda m: None,
-                           **_opts("Kings_of_the_Beach_ingame.sid", park_wave=True)))
+                           **_opts("Kings_of_the_Beach_ingame.sid", park_wave=True,
+                                   row_schedule=False)))
     assert [p for p in off.patterns if p == list(WAVE_PARK_PATTERN)] == []
     assert [p for p in on.patterns if p == list(WAVE_PARK_PATTERN)] != []
     assert on.patterns[-1] == list(WAVE_PARK_PATTERN)     # appended last

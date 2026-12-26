@@ -1986,7 +1986,8 @@
         62
       ],
       "park_wave": true,
-      "row_hard_restart": true
+      "row_hard_restart": true,
+      "row_schedule": true
     },
     "Kings_of_the_Beach_intro.sid": {
       "max_rows": 128,
@@ -3630,7 +3631,8 @@
       "pulse_tie_hold": true,
       "regrid": true,
       "regrid_phase": true,
-      "vibrato_early_delay": true
+      "vibrato_early_delay": true,
+      "vibrato_phase": true
     },
     "Shockway_Rider.sid": {
       "max_rows": 94,
@@ -3840,6 +3842,7 @@
       "prev_class_firstwave": true,
       "regrid": true,
       "regrid_full_debt": true,
+      "regrid_phase": true,
       "regrid_park": true,
       "regrid_park_shift": 16,
       "regrid_per_play": true

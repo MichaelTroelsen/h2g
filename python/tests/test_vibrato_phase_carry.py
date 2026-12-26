@@ -71,9 +71,11 @@ def _after(lane, frames, bound):
 def _entries(bound, **kw):
     lane, frames = _lane(**kw)
     after = _after(lane, frames, bound)
-    got = vp._rest_entries(lane, frames, after, 0, kw.get("rest_row", 10),
-                           kw.get("note_row", 30), bound, vp.FIRST_ACTIVE)
-    return lane, frames, after, got
+    rest, note = kw.get("rest_row", 10), kw.get("note_row", 30)
+    got = vp._rest_entries(lane, frames, after, 0, rest, {rest: note}, bound,
+                           vp.FIRST_ACTIVE)
+    assert len(got) < 2
+    return lane, frames, after, got[0] if got else None
 
 
 def test_a_rest_is_re_entered_where_the_original_passes_the_held_offset():
@@ -106,6 +108,43 @@ def test_a_rest_that_does_not_run_to_a_plain_note_has_no_entry():
     assert _entries(4, after_cmd=CMD_TONEPORTA)[3] is None      # tied out of
     assert _entries(4, rest_byte=NOTE)[3] is None               # not a rest
     assert _entries(4, rest_row=10, note_row=12, rows=16)[3] is None  # short
+
+
+def _run(bound, second=20):
+    """The same lane with another rest on row `second`."""
+    lane, _frames = _lane(note_row=40, rows=44)
+    lane[second] = (True, 5, 0x11, 0, (0, 0, 0, second), GT_KEYOFF, 0, 0)
+    frames = [2 + 3 * r for r in range(len(lane) + 1)]
+    after = _after(lane, frames, bound)
+    return frames, after, vp._rest_entries(
+        lane, frames, after, 0, 10, {10: second, second: 40}, bound,
+        vp.FIRST_ACTIVE)
+
+
+def test_a_rest_that_follows_a_rest_is_re_entered_too():
+    for bound in (2, 4, 5):
+        frames, after, got = _run(bound)
+        assert [g["place"][3] for g in got] == [10, 20]
+        half = bound >> 1
+        # The second one parks the cycle the first re-entered, at the offset
+        # of two frames before its own fetch.
+        held = after[frames[20] - 2][0] - half
+        for place, _j in got[1]["entries"]:
+            assert 20 < place[3] < 40
+            assert after[frames[place[3]] - 2][0] - half == held
+
+
+def test_a_second_rest_finds_the_voice_held_where_the_first_was_too_short():
+    frames, after, got = _run(4, second=12)
+    assert [g["place"][3] for g in got] == [12]
+    held = after[frames[10] - 2][0] - 2              # the FIRST rest's park
+    assert all(after[frames[p[3]] - 2][0] - 2 == held
+               for p, _j in got[0]["entries"])
+
+
+def test_the_flag_stops_at_the_first_rest_of_a_run(monkeypatch):
+    monkeypatch.setattr(vp, "CARRY_REST_RUNS", False)
+    assert _run(4)[2] == []
 
 
 # ---- the conversion --------------------------------------------------------
@@ -151,9 +190,11 @@ def _carried(song):
 def test_monty_carries_its_ties_and_rests():
     song, logs = _convert()
     ties, rests = _carried(song)
-    assert (ties, rests) == (10, 15)
-    assert any("carried across 10 instant tie(s)" in line
-               and "into 15 rest(s)" in line for line in logs)
+    # 10 and 15 while the pattern budget cut the lap short of its last
+    # tenths (tests/test_regrid_budget.py).
+    assert (ties, rests) == (19, 28)
+    assert any("carried across 19 instant tie(s)" in line
+               and "into 28 rest(s)" in line for line in logs)
     assert len(song.patterns) <= 208 and len(song.tables["WTBL"]) <= 255
 
 

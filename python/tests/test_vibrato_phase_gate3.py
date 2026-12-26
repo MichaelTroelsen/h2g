@@ -199,8 +199,10 @@ def test_the_gate_the_room_and_the_compact_rows_are_load_bearing(monkeypatch):
 
     with monkeypatch.context() as mp:
         # The copies pass MAX_PATTERNS. Without the freed slots only the
-        # notes before a cutoff frame fit ...
+        # notes before a cutoff frame fit (where no two patterns are written
+        # as one either: `JOIN_PATTERNS` finds Nemesis all it needs) ...
         mp.setattr(vp, "REUSE_SLOTS", False)
+        mp.setattr(vp, "JOIN_PATTERNS", False)
         logs3 = []
         cut = convert(str(NEM), log=logs3.append, **opts)
         assert cut != on and cut != base

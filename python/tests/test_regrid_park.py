@@ -205,6 +205,7 @@ def _star_paws(monkeypatch, shipped=False, **force):
     doc = json.loads((ROOT / "presets.json").read_text(encoding="utf-8"))
     opts = fidelity._preset_opts(doc, "Star_Paws.sid")
     opts.update(regrid=True, regrid_per_play=True)
+    opts["regrid_phase"] = False      # pins the route without the looping-voice schedule (test_regrid_phase_park.py)
     if not shipped:             # the park is shipped on Star_Paws now; these
         opts["regrid_park"] = False     # tests measure it against its absence,
         opts["regrid_park_shift"] = 0   # at the evenly spread rows

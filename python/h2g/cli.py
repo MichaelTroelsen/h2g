@@ -157,7 +157,9 @@ def main(argv=None) -> int:
              "per distinct phase) instead of spreading them evenly. Only a "
              "player whose two gate counters and staged play entry can be "
              "read from the file (goatwriter.step_durations; verified "
-             "against a trace on IK_plus only); anything else is unchanged. "
+             "against a trace on IK_plus and Star_Paws); anything else is "
+             "unchanged. With --regrid-park, the rows go into the looping "
+             "voice's orderlist and are exact on every pass. "
              "Per song. Off by default")
     parser.add_argument(
         "--regrid-floored", action="store_true",
@@ -333,6 +335,11 @@ def main(argv=None) -> int:
              "frame after the strike, as the player does (its store sits in "
              "the effects section a fetch frame skips). Saboteur_II: all 400 "
              "routing edges. Per song. Off by default")
+    parser.add_argument(
+        "--row-schedule", action="store_true",
+        help="write each row at the length the player's own counters give "
+             "it (3, 3, 2 frames for 8/3), with the gate-off on a note's "
+             "last row; needs --skip-gate and gts5")
     parser.add_argument(
         "--filter-priority", action="store_true",
         help="classic filter: a higher voice's filtered note under a lower "
@@ -1199,6 +1206,7 @@ def main(argv=None) -> int:
                           ("--pulse-lo-phase", "pulse_lo_phase"),
                           ("--filter-strike-lag", "filter_strike_lag"),
                           ("--filter-priority", "filter_priority"),
+                          ("--row-schedule", "row_schedule"),
                           ("--rest-park-twin", "rest_park_twin"),
                           ("--fold-transpose", "fold_transpose"),
                           ("--initial-instrument", "initial_instrument"),
@@ -1368,6 +1376,7 @@ def main(argv=None) -> int:
                       pulse_lo_phase=args.pulse_lo_phase,
                       filter_strike_lag=args.filter_strike_lag,
                       filter_priority=args.filter_priority,
+                      row_schedule=args.row_schedule,
                       rest_park_twin=args.rest_park_twin,
                       skip_gate=args.skip_gate,
                       real_firstwave_instruments=real_firstwave_instruments,

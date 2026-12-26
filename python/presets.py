@@ -564,6 +564,11 @@ EXCLUDED_FROM_ALWAYS = {
     # (`goatwriter.filter_priority`). Reaches Lightforce; on the eight files it
     # reaches, the others trade (Food_Feud cfrm, Thundercats cut).
     "filter_priority",
+    # Per song and never a default: each row written at the length the
+    # player's own two counters give it (3, 3, 2 frames for 8/3), with the
+    # gate-off on a note's last row (`goatwriter.row_schedule`). Reaches the
+    # fractional-row files whose new-row test is read.
+    "row_schedule",
     # Per song and never a default: a `--rest-wave-silence` rest on one
     # instrument with a looping wavetable program points at a silent stepping
     # twin of the loop (`goatwriter.rest_park.twin_loops`), keeping the pitch
@@ -1149,6 +1154,9 @@ EXCLUDED_FROM_ALWAYS = {
     # `"vibrato_phase": true`. The players that enter their outer gate are read
     # since task vibrato-phase-behind-an-outer-gate (h2g.vibrato_phase, "A gate
     # the play routine enters": Proteus and Warhawk gain, five others trade).
+    # Sanxion, duration-gated at -S1, is read since h2g.vibrato_s1 (whole
+    # song, historical: `aud` .9460 -> .9490, `cents` .919 -> .956, `bend` .67
+    # -> 1.00; `pul` 28022 -> 27821 of 30380, its docstring).
     "vibrato_phase",
     # `prev_class_firstwave`: the note-init frame shows the previous note's
     # last waveform, as the original's does (h2g.prev_class_firstwave). Per

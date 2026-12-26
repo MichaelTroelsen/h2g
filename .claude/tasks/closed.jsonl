@@ -2240,3 +2240,8 @@
 {"id":"mozart-pulse-dwell-past-three-minutes","title":"Mozart: carry the dwelling pulse loop past three minutes","closed_by":"ad226f2","reason":"Round 61 joined (runs.jsonl)."}
 {"id":"pulse-dwell-on-slower-steppers","title":"pulse_dwell on songs that step the pulse every few ticks","closed_by":"uncommitted:2026-12-23","reason":"Round 61 joined (runs.jsonl)."}
 {"id":"notes-lost-after-the-third-minute","title":"Notes lost after the third minute: I_Ball, Trans-Atlantic, Thrust, Mega_Apocalypse","closed_by":"ad226f2","reason":"Round 61 joined (runs.jsonl). What is left continues as late-notes-mega-apocalypse-and-ik-plus."}
+{"id":"land-v0-5-748-pulse-dwell-seven-songs","title":"Finish the v0.5.748 landing: pulse_dwell on seven more songs","closed_by":"25151b7","reason":"Round 62 joined and landed as v0.5.749 (runs.jsonl)."}
+{"id":"late-notes-mega-apocalypse-and-ik-plus","title":"Mega_Apocalypse and IK_plus: the notes still missing over ten minutes","closed_by":"25151b7","reason":"Round 62 joined and landed as v0.5.749 (runs.jsonl)."}
+{"id":"delta-13-pulse-resync-missed-fetch","title":"Delta_13: the fetch pulse_resync does not see","closed_by":"25151b7","reason":"Round 62 joined and landed as v0.5.749 (runs.jsonl)."}
+{"id":"late-timing-knucklebusters-1-chicken-song-trans-atlantic","title":"Late timing and pitch: Knucklebusters_1, Chicken_Song, Trans-Atlantic","closed_by":"25151b7","reason":"Round 62 joined and landed as v0.5.749 (runs.jsonl). What is left continues as auf-wiedersehen-monty-clock-past-the-pattern-budget."}
+{"id":"pulse-dwell-range-drift-commodore-master-of-magic","title":"pulse_dwell: the pulse range that drifts on two held songs","closed_by":"25151b7","reason":"Round 62 joined and landed as v0.5.749 (runs.jsonl)."}

@@ -4,6 +4,10 @@ Versioning: the single source of truth is `__version__` in
 `python/h2g/__init__.py`. Bump the patch on every commit with
 `python python/bump_version.py "short description"`.
 
+## 0.5.750 — 2026-12-26
+
+- Round 63: Star_Paws and Auf_Wiedersehen_Monty keep the original's clock for ten minutes (600 s aud .9156 -> .9466, .9263 -> .9575); Sanxion's vibrato phase (.9460 -> .9490); Kings_of_the_Beach_ingame's 3,3,2 rows (.9435 -> .9495)
+
 ## 0.5.749 — 2026-12-26
 
 - Round 62: late faults, 600 s aud: Trans-Atlantic .9127 -> .9483, Mega_Apocalypse .9411 -> .9452, Knucklebusters_1 .9436 -> .9464; pulse_dwell on two more songs

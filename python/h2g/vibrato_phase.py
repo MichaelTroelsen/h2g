@@ -101,7 +101,8 @@ record whose program has a row after frame 1 (Zoolook's byte `$1A` record, which
 at call 15) has the loop's steps unrolled in the class up to that frame, its
 rows there naming no note (`early_rows`); a note whose next fetch is a tie
 (`EARLY_SKIP_TIED`) keeps the record's own vibrato. A frame of `m = 2` calls is the step and a null step (`_loop_wait`);
-`m = 1` has no call to spare.
+`m = 1` has no call to spare:
+`h2g.vibrato_s1` lays Sanxion's (`EARLY_ONE_CALL_VERIFIED`).
 
 **Delta: `-S2`, every subtune, `$6x/$7x` fetches** (`ALL_SUBTUNES_VERIFIED`,
 `continue_stalls`, `record_reserve`). Delta is the duration-gated update at two
@@ -244,7 +245,7 @@ LDA $C4A3,X / AND #$1F / CMP #$03 / BCC` skips the multiply that fills the
 frequency cell), so a row of fewer than gate + 1 rows keeps the base pitch its
 fetch wrote and shows no swing, while the counter still steps. `note_phases`
 leaves such a row out (`rows` per note says how many it spans); Deep_Strike
-has four, Sanxion (-S1, not read) 273 of two rows.
+has four, Sanxion (-S1, `h2g.vibrato_s1`) 273 of two rows.
 
 Three corrections the dialect needed, measured against siddump of Zoolook
 (`fidelity.py -t 180`, v0.5.685; historical, C:/t/listen-r2-zoolook):
@@ -535,6 +536,18 @@ TRIM_TO_FIT = True
 # Where the copies pass `MAX_PATTERNS`, they take the slots of the patterns they
 # leave unplayed rather than being appended (`phase_classic_vibrato`).
 REUSE_SLOTS = True
+# Where even that leaves too few, patterns that are only ever played one after
+# the other are written as one (`_phase_with_joins`). Auf_Wiedersehen_Monty,
+# whose re-grid takes the last number (`patterns._regrid_reuse`), had no copy
+# left and the pass declined; 14 joins and 499 notes are phased (326 before
+# the re-grid was given its patterns).
+JOIN_PATTERNS = True
+# The song's duplicate and unreached wavetable programs are written once
+# (`share_programs`, as for the gated play routines), for the files measured:
+# Auf_Wiedersehen_Monty 120 -> 88 rows, 33 -> 42 classes, 328 of the 356
+# vibrating notes of the first 9000 frames in phase (307 without).
+SHARE_S1 = True
+SHARE_S1_VERIFIED = frozenset({"Auf Wiedersehen Monty"})
 # The files `GATE3_VERIFIED` names spend fewer wavetable rows per class: a base
 # clone runs the record's own rows and a one-depth move that is the cycle's own
 # step is no row (`phase_classic_vibrato`, `own_base`, `folded`).
@@ -599,7 +612,20 @@ EARLY_MIN_MULTIPLIER = 2
 EARLY_VERIFIED = frozenset({"Zoolook", "Chain Reaction", "Deep Strike",
                             "Thanatos", "Dragon's Lair Part II",
                             "Knucklebusters", "Delta Mix-E-Load (loader)",
-                            "Delta"})
+                            "Delta", "Sanxion"})
+# The duration-gated files whose song packs at ONE call a frame, where an early
+# class's delay rows have no call: `vibrato_s1.phase_one_call` lays them. Sanxion's
+# counter and direction equal the watched cells (`$B000,X` / `$B006,X`, siddump
+# `-w`) on every frame of the lap on all three voices, once a row that only
+# names a record waits for the fetch (`RECORD_AT_FETCH`); without it voice 0 is
+# off from frame 10792 to the end of the lap.
+EARLY_ONE_CALL_VERIFIED = frozenset({"Sanxion"})
+# The player loads a record at a fetch and nowhere else. Our rows may name one
+# ahead of it: a tie that changes the record is preceded by a row carrying the
+# new record's sustain/release and its number (Sanxion's frame 10791, `0D` with
+# `CMD_SETSR C9` before the tie of 10794), and the counter would turn at the new
+# record's bound three frames early. Read for the files named above only.
+RECORD_AT_FETCH = True
 # The files whose PSID init runs the player's entry itself (`JSR $C012` in
 # Delta_Mix-E-Load_loader's `$CCEE`), so one ordinary update has stepped the
 # row clock and the vibrato counters before the first play call, which is
@@ -711,6 +737,9 @@ STAGE_CLEARS = True
 # False restores the note that ends at its first tie or rest
 # (tests/test_vibrato_phase_carry.py).
 CARRY_SEGMENTS = True
+# ... and past a rest that is followed by another one: each parks the voice and
+# each is re-entered. False stops at the first rest of a run.
+CARRY_REST_RUNS = True
 # Only for the files named: the four it was measured to improve inside the
 # report's window (C:/t/arm-awm-fable, -t 180 --presets --sound, 2e13b5d,
 # historical; Auf_Wiedersehen_Monty with its `vibrato_phase` key forced).
@@ -1805,13 +1834,18 @@ def _note_phases(blob: bytes, sid: SidFile, det: Detection,
         cur, cur_byte = 0, None
         first = _start_instrument(det, v)
         cur_byte = _record_byte(sid, det, first)
+        waits = RECORD_AT_FETCH and sid.name in EARLY_ONE_CALL_VERIFIED
         for i, p, repeat, trans, rows in _uv._rows(orders[v], pats, blob):
             p_at = pats[p][0]
             for play in range(repeat):
                 for r, (n, k, c) in enumerate(rows):
-                    if k:
-                        cur, cur_byte = k, vbyte.get(k)
                     fetch = GT_FIRST_NOTE <= n <= GT_LAST_NOTE or n == GT_KEYOFF
+                    if k:
+                        cur = k
+                        if not waits:
+                            cur_byte = vbyte.get(k)
+                    if waits and fetch and cur:
+                        cur_byte = vbyte.get(cur)
                     lane.append((fetch, cur, cur_byte, c,
                                  (3 * sub + v, i, play, r), n, trans,
                                  blob[p_at + r * 4 + 3]))
@@ -1939,7 +1973,7 @@ def _note_phases(blob: bytes, sid: SidFile, det: Detection,
                             offsets={j: after[frames[end_row] + j][0]
                                      - (bound >> 1) for j in range(1, life2)})
             rest = (_rest_entries(lane, frames, after, idx, end_row,
-                                  nxt.get(end_row), bound, swing_from)
+                                  nxt, bound, swing_from)
                     if ties else None)
             out.append(dict(place=place, record=rec, byte=byte, bound=bound,
                             # A tie proper, and a slide on the note's own rows:
@@ -1958,11 +1992,13 @@ def _note_phases(blob: bytes, sid: SidFile, det: Detection,
 
 
 def _rest_entries(lane: list, frames: List[int], after: Dict[int, tuple],
-                  idx: int, end_row: int, after_row: Optional[int],
-                  bound: int, first: int) -> Optional[dict]:
+                  idx: int, end_row: int, nxt: Dict[int, int],
+                  bound: int, first: int) -> List[dict]:
     """Where the swing of the segment at lane row `idx` can be taken up again
-    after the REST its next fetch (`end_row`) is, or None: `{place, entries}`
-    with `place` the rest row's and `entries` a list of `(place, cycle row)`.
+    after the REST its next fetch (`end_row`) is, and after each rest that
+    follows it with no note between: `[{place, entries}]`, `place` the rest
+    row's and `entries` a list of `(place, cycle row)`. `nxt` is each fetch
+    row's next one.
 
     The original's update does not stop at a rest. The rest's fetch stalls the
     counter one frame and resets the age, the register holds what it showed
@@ -1982,18 +2018,53 @@ def _rest_entries(lane: list, frames: List[int], after: Dict[int, tuple],
     original's directions from there (`cycle_rotation`). No wavetable row is
     spent. A row is 3 calls and the cycle `2 * bound` frames, so the original
     passes `V` on a row's tick 0 within `2 * bound` rows where the two are
-    coprime (bounds 2, 4 and 5); a rest too short for it, or one whose next
-    fetch is no plain note, has no entry and stays flat."""
-    if (after_row is None or lane[end_row][5] != GT_KEYOFF
-            or not GT_FIRST_NOTE <= lane[after_row][5] <= GT_LAST_NOTE
-            or any(lane[q][3] in _PITCH_COMMANDS
-                   for q in range(idx + 1, after_row + 1))):
-        return None
+    coprime (bounds 2, 4 and 5); a rest too short for it has no entry and
+    stays flat.
+
+    A rest whose next fetch is another rest is no different: that one parks
+    the cycle its forerunner re-entered, `V` two frames before its own fetch,
+    or finds the voice still held at the `V` before (Auf_Wiedersehen_Monty
+    voice 0, frame 7540: a note that rests at 7548 and again at 7645, 33 rows
+    each, the counter stepping under both)."""
+    half = bound >> 1
+    out: List[dict] = []
+    moving: Optional[int] = frames[idx] + first     # ours swings from here
+    held = 0
+    while lane[end_row][5] == GT_KEYOFF:
+        after_row = nxt.get(end_row)
+        if (after_row is None
+                or not (GT_FIRST_NOTE <= lane[after_row][5] <= GT_LAST_NOTE
+                        or CARRY_REST_RUNS
+                        and lane[after_row][5] == GT_KEYOFF)
+                or any(lane[q][3] in _PITCH_COMMANDS
+                       for q in range(idx + 1, after_row + 1))):
+            break
+        f_rest = frames[end_row]
+        if moving is not None:
+            if f_rest - 2 < moving or f_rest - 2 not in after:
+                break
+            held = after[f_rest - 2][0] - half
+        entries = _cycle_entries(lane, frames, after, end_row, after_row,
+                                 bound, first, held)
+        # The first free row is the one that is taken (`settle_rests`).
+        moving = next((frames[row] for row, _place, _j in entries
+                       if lane[row][5] == GT_REST and not lane[row][3]
+                       and not lane[row][7]
+                       and _place[:3] == lane[end_row][4][:3]), None)
+        if entries:
+            out.append(dict(place=lane[end_row][4],
+                            entries=[(place, j) for _r, place, j in entries]))
+        end_row = after_row
+    return out
+
+
+def _cycle_entries(lane: list, frames: List[int], after: Dict[int, tuple],
+                   end_row: int, after_row: int, bound: int, first: int,
+                   held: int) -> List[tuple]:
+    """`(row, place, cycle row)` of each row of the rest at `end_row` that can
+    take the cycle up where the register is held at `held` depths."""
     half = bound >> 1
     f_rest = frames[end_row]
-    if f_rest - 2 < frames[idx] + first or f_rest - 2 not in after:
-        return None
-    held = after[f_rest - 2][0] - half
     entries = []
     for row in range(end_row + 1, after_row):
         g = frames[row] - 1             # the frame this row's tick 0 shows on
@@ -2007,10 +2078,8 @@ def _rest_entries(lane: list, frames: List[int], after: Dict[int, tuple],
             continue
         j = cycle_rotation(bound, dirs)
         if j is not None:
-            entries.append((lane[row][4], j))
-    if not entries:
-        return None
-    return dict(place=lane[end_row][4], entries=entries)
+            entries.append((row, lane[row][4], j))
+    return entries
 
 
 def cycle_rotation(bound: int, dirs: List[int]) -> Optional[int]:
@@ -3178,11 +3247,59 @@ def phase_classic_vibrato(blob: bytes, sid: SidFile, det: Detection,
         for line in said if log else ():
             log(line)
         return blob if out == room else out
+    if multiplier == 1 and sid.name in EARLY_ONE_CALL_VERIFIED:
+        from .vibrato_s1 import phase_one_call
+        return phase_one_call(blob, sid, det, log)
     longer = unroll_laps(blob, sid, det) if UNROLL_LAPS else None
     if longer is None:
-        return _phase_first_lap(blob, sid, det, multiplier, log)
+        return _phase_with_joins(blob, sid, det, multiplier, log)
     out = _phase_first_lap(longer, sid, det, multiplier, log)
     return blob if out == longer else out
+
+
+def _phase_with_joins(blob: bytes, sid: SidFile, det: Detection,
+                      multiplier: int,
+                      log: Optional[Callable[[str], None]] = None) -> bytes:
+    """`_phase_first_lap`, and where its copies have no pattern number left,
+    the same over a song that needs fewer: a pattern every play of another
+    runs into, and nothing else leads to, is written onto that one's end
+    (`goatwriter.vibrato_resync._vr_join`; nothing plays differently), as many
+    as the copies are short of. The build whose notes cover most frames is
+    kept, the unjoined one on a tie."""
+    from .goatwriter.pulse_resync import _rs_read
+    from .goatwriter.vibrato_resync import _vr_join
+    given = blob
+    if multiplier == 1 and SHARE_S1 and sid.name in SHARE_S1_VERIFIED:
+        blob = share_programs(blob, getattr(det, "drums_own", False))
+    out, most, said, joined = blob, 0.0, [], 0
+    song = _rs_read(blob) if JOIN_PATTERNS else None
+    room, first = blob, True
+    while True:
+        lines: List[str] = []
+        weight, short = [0.0], [0]
+        built = _phase_first_lap(room, sid, det, multiplier, lines.append,
+                                 weight=weight, short=short)
+        if first or built != room and weight[0] > most:
+            out, most, said = built, weight[0], lines
+            if joined:
+                said = said + [f"Phased vibrato..........: {joined} pattern(s)"
+                               " joined onto the one they always follow, for "
+                               "the copies' room"]
+        first = False
+        if short[0] <= 0 or song is None:
+            break
+        n = 0
+        while n < short[0] and _vr_join(song):
+            n += 1
+        if not n:
+            break
+        joined += n
+        room = song.blob()
+    if out == blob:
+        out = given                     # nothing phased: as it was handed in
+    for line in said if log else ():
+        log(line)
+    return out
 
 
 def _phase_first_lap(blob: bytes, sid: SidFile, det: Detection,
@@ -3190,11 +3307,13 @@ def _phase_first_lap(blob: bytes, sid: SidFile, det: Detection,
                      log: Optional[Callable[[str], None]] = None,
                      one_loop: bool = False,
                      weight: Optional[List[float]] = None,
-                     held: bool = False) -> bytes:
+                     held: bool = False,
+                     short: Optional[List[int]] = None) -> bytes:
     """`phase_classic_vibrato` over the orderlists as they are. `one_loop`: a
     `TickGrid` of uneven ticks has one loop a record's bound and shift, and a
     class that enters it on the other tick of the pattern plays its short and
-    long ticks in the other order. `weight` receives the frames covered.
+    long ticks in the other order. `weight` receives the frames covered,
+    `short` how many patterns the copies of every note are over the budget by.
 
     `held`: the classes and their loops are `goatwriter.held_stair`'s, stepped
     by `$F4`; the classes go in by the pitch error they mend a row, the ticks
@@ -3806,31 +3925,32 @@ def _phase_first_lap(blob: bytes, sid: SidFile, det: Detection,
                 rest_rows.setdefault((ti, i), {})[q] = ptr
                 carried["rest"] += 1
             for r in mapping:
-                rest = rest_of.get((ti, i, 0, r))
-                if rest is None or r in stops or repeat != 1:
+                rests = rest_of.get((ti, i, 0, r), ())
+                if r in stops or repeat != 1:
                     continue
-                _ti, i2, play2, row = rest["place"]
-                ent = next((en for en in entries if en[0] == i2), None)
-                if ent is None or play2 != 0 or ent[2] != 1 or i2 < i:
-                    continue
-                start, nrows = pats[ent[1]]
-                at = start + row * 4
-                if (row >= nrows or blob[at] != GT_KEYOFF
-                        or blob[at + 2] != CMD_SETWAVEPTR):
-                    continue
-                for place, j in rest["entries"]:
-                    q = place[3]
-                    if (place[:3] != (ti, i2, 0) or q >= nrows
-                            or bytes(blob[start + q * 4:start + q * 4 + 4])
-                            != bytes([GT_REST, 0, 0, 0])):
-                        continue
-                    ptr = loops[loop_key(taken[mapping[r][0]])] + j
-                    if i2 == i:
-                        rest_rows.setdefault((ti, i), {})[q] = ptr
-                        carried["rest"] += 1
-                    else:
-                        pending_rest.setdefault((ti, i2), {})[q] = ptr
-                    break
+                for rest in rests:
+                    _ti, i2, play2, row = rest["place"]
+                    ent = next((en for en in entries if en[0] == i2), None)
+                    if ent is None or play2 != 0 or ent[2] != 1 or i2 < i:
+                        break
+                    start, nrows = pats[ent[1]]
+                    at = start + row * 4
+                    if (row >= nrows or blob[at] != GT_KEYOFF
+                            or blob[at + 2] != CMD_SETWAVEPTR):
+                        break
+                    for place, j in rest["entries"]:
+                        q = place[3]
+                        if (place[:3] != (ti, i2, 0) or q >= nrows
+                                or bytes(blob[start + q * 4:start + q * 4 + 4])
+                                != bytes([GT_REST, 0, 0, 0])):
+                            continue
+                        ptr = loops[loop_key(taken[mapping[r][0]])] + j
+                        if i2 == i:
+                            rest_rows.setdefault((ti, i), {})[q] = ptr
+                            carried["rest"] += 1
+                        else:
+                            pending_rest.setdefault((ti, i2), {})[q] = ptr
+                        break
 
         def stall_rests(ti, e, i, repeat, mapping, entries):
             """`CMD_SETWAVEPTR` to the loop's resume row on each rest a held
@@ -4104,6 +4224,8 @@ def _phase_first_lap(blob: bytes, sid: SidFile, det: Detection,
             slot_of = [free[j] if j < len(free) else len(pats) + j - len(free)
                        for j in range(len(new_patterns))]
             n_after = len(pats) + max(0, len(new_patterns) - len(free))
+        if short is not None and cutoff_i == 0:
+            short[0] = n_after - MAX_PATTERNS
         if count + len(keys) > limit or n_after > MAX_PATTERNS:
             if cutoff_i + 1 < len(cutoffs):
                 continue

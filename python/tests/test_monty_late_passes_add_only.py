@@ -16,10 +16,15 @@ clones the records as they left them (10 clones without the keys, 13 with,
 the same 102 rows retargeted), so its own records follow theirs and are not
 part of what they added.
 
+The phase pass first writes the song's duplicate wavetable programs once
+(`vibrato_phase.SHARE_S1`), which moves pointers and no played row: held off
+for the readings of what is ADDED, and read on its own at the end.
+
 Measured at efa82a4 + the two passes (historical): instruments 20 -> 27,
 wavetable 110 -> 253, speedtable 18 -> 20, pulse and filter tables unmoved,
 every log line of the build without the keys present and in order.
 """
+import dataclasses
 import json
 import pathlib
 import sys
@@ -31,6 +36,7 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 
 import fidelity                                              # noqa: E402
 from corpus import CORPUS, needs_corpus                      # noqa: E402
+from h2g import vibrato_phase as vp                          # noqa: E402
 from h2g.convert import convert                              # noqa: E402
 from h2g.goatwriter import slide_command as sc               # noqa: E402
 from songview import parse_sng                               # noqa: E402
@@ -40,12 +46,14 @@ MONTY = "Auf_Wiedersehen_Monty.sid"
 LATE = ("Slide command", "Phased vibrato")
 
 
-def _build(late: bool):
+def _build(late: bool, share: bool = False):
     doc = json.loads((REPO_ROOT / "presets.json").read_text(encoding="utf-8"))
     opts = dict(fidelity._preset_opts(doc, MONTY), slide_command=late,
                 vibrato_phase=late, prev_class_firstwave=False)
     lines: list[str] = []
-    sng = convert(str(CORPUS / MONTY), log=lines.append, **opts)
+    with pytest.MonkeyPatch.context() as mp:
+        mp.setattr(vp, "SHARE_S1", share)
+        sng = convert(str(CORPUS / MONTY), log=lines.append, **opts)
     return parse_sng(sng), lines
 
 
@@ -111,3 +119,32 @@ def test_the_phase_classes_alone_add_only(monkeypatch, builds):
     assert on.instruments[:len(off.instruments)] == off.instruments
     for name in ("WTBL", "STBL"):
         assert on.tables[name][:len(off.tables[name])] == off.tables[name]
+
+
+def _program(table, at, rows=600):
+    """The rows a wavetable program plays from `at`, jumps followed."""
+    out = []
+    while at and len(out) < rows:
+        left, right = table[at - 1]
+        if left == 0xFF:
+            at = right
+            continue
+        out.append((left, right))
+        at += 1
+    return out
+
+
+@needs_corpus
+def test_sharing_the_programs_changes_none(builds):
+    """`SHARE_S1`: every record plays the wavetable rows it played, from
+    fewer of them, and nothing else in it moves."""
+    (off, _), _ = builds
+    on, _lines = _build(True, share=True)
+    for a, b in zip(off.instruments, on.instruments):
+        assert (_program(off.tables["WTBL"], a.wave_ptr)
+                == _program(on.tables["WTBL"], b.wave_ptr))
+        assert dataclasses.replace(b, wave_ptr=a.wave_ptr) == a
+    size = len(off.tables["STBL"])
+    assert on.tables["STBL"][:size] == off.tables["STBL"]
+    for name in ("PTBL", "FTBL"):
+        assert on.tables[name] == off.tables[name]

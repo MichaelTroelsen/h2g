@@ -102,6 +102,7 @@ def _convert(name, first_rows):
     from h2g.convert import convert
     doc = json.loads((REPO_ROOT / "presets.json").read_text(encoding="utf-8"))
     opts = fidelity._preset_opts(doc, name)
+    opts["regrid_phase"] = False      # pins the route without the looping-voice schedule (test_regrid_phase_park.py)
     opts["first_rows"] = first_rows
     return songview.parse_sng(convert(str(CORPUS / name),
                                       log=lambda m: None, **opts))

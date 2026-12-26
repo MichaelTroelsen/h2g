@@ -162,6 +162,7 @@ def _star_paws_ledger(monkeypatch, **force):
     doc = json.loads((ROOT / "presets.json").read_text(encoding="utf-8"))
     opts = fidelity._preset_opts(doc, "Star_Paws.sid")
     opts["regrid"] = True
+    opts["regrid_phase"] = False      # pins the route without the looping-voice schedule (test_regrid_phase_park.py)
     opts["regrid_park"] = False         # Star_Paws ships the park; the ledger is measured without it
     opts.update(force)
     seen = {}
