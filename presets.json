@@ -1,5 +1,5 @@
 {
-  "generator": "h2g 0.5.751 presets.py",
+  "generator": "h2g 0.5.752 presets.py",
   "corpus": "..\\..\\c64server\\SIDM2\\SID\\Hubbard_Rob",
   "always": {
     "format": "gts5",
@@ -581,10 +581,10 @@
       "pitch_seq": true,
       "max_hard_restart": true,
       "hard_restart_frames": 3,
-      "prev_class_firstwave": true,
-      "vibrato_phase": true,
       "master_fade": true,
-      "master_fade_fetch_row": true
+      "master_fade_fetch_row": true,
+      "prev_class_firstwave": true,
+      "vibrato_phase": true
     },
     "Chicken_Song.sid": {
       "max_rows": 128,
@@ -782,10 +782,10 @@
         62
       ],
       "master_fade": true,
+      "master_fade_fetch_row": true,
       "pulse_dwell": true,
       "pulse_phase": true,
-      "rest_late_keyoff": true,
-      "master_fade_fetch_row": true
+      "rest_late_keyoff": true
     },
     "Crazy_Comets.sid": {
       "max_rows": 94,
@@ -1339,9 +1339,9 @@
       "drum_gate_off": true,
       "pulse_lo_phase": true,
       "pulse_phase": true,
+      "pulse_phase_lap_recut": true,
       "pulse_phase_spare_laps": true,
-      "rest_late_keyoff": true,
-      "pulse_phase_lap_recut": true
+      "rest_late_keyoff": true
     },
     "Geoff_Capes_Strongman_Challenge.sid": {
       "max_rows": 128,
@@ -1633,8 +1633,8 @@
       "hard_restart_frames": 3,
       "prev_class_firstwave": true,
       "pulse_phase": true,
-      "pulse_phase_spare_laps": true,
-      "pulse_phase_lap_recut": true
+      "pulse_phase_lap_recut": true,
+      "pulse_phase_spare_laps": true
     },
     "Hunter_Patrol.sid": {
       "max_rows": 128,
@@ -2601,13 +2601,13 @@
         61,
         62
       ],
+      "master_fade": true,
+      "master_fade_fetch_row": true,
       "pre_note_wave": true,
       "pulse_dwell": true,
       "pulse_lo_phase": true,
       "pulse_phase": true,
-      "triangle_swing": true,
-      "master_fade": true,
-      "master_fade_fetch_row": true
+      "triangle_swing": true
     },
     "Mega_Apocalypse.sid": {
       "max_rows": 94,
@@ -3052,9 +3052,9 @@
       "hard_restart_frames": 3,
       "prev_class_firstwave": true,
       "pulse_phase": true,
+      "pulse_phase_lap_recut": true,
       "row_hard_restart": true,
-      "voice_arp": true,
-      "pulse_phase_lap_recut": true
+      "voice_arp": true
     },
     "Off_the_Cuff.sid": {
       "max_rows": 94,
@@ -3772,9 +3772,9 @@
       "drum_gate_off": true,
       "drum_held": true,
       "drum_sustain_gate_off": true,
-      "rest_late_keyoff": true,
       "master_fade": true,
-      "master_fade_fetch_row": true
+      "master_fade_fetch_row": true,
+      "rest_late_keyoff": true
     },
     "Star_Paws.sid": {
       "max_rows": 94,
@@ -4321,11 +4321,11 @@
       "rows": 18105,
       "multiplier": 1,
       "drum_gate_off": true,
+      "master_fade": true,
+      "master_fade_fetch_row": true,
       "pulse_lo_phase": true,
       "pulse_phase": true,
-      "triangle_swing": true,
-      "master_fade": true,
-      "master_fade_fetch_row": true
+      "triangle_swing": true
     },
     "Zoolook.sid": {
       "max_rows": 128,
@@ -4342,10 +4342,10 @@
       "drum_gate_off": true,
       "hard_restart_frames": 3,
       "master_fade": true,
+      "master_fade_fetch_row": true,
       "prev_class_firstwave": true,
       "pulse_resync": true,
-      "vibrato_phase": true,
-      "master_fade_fetch_row": true
+      "vibrato_phase": true
     }
   }
 }
