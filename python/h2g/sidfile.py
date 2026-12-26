@@ -429,6 +429,12 @@ def _freq_table_sites(data: bytes):
             yield data[i + 2] | (data[i + 3] << 8)
 
 
+# `find_freq_table` scans the whole file, and the passes that price a fall or
+# a wobble ask it once a note: hundreds of thousands of times a conversion
+# (Monty_on_the_Run). Keyed on everything it reads.
+_FREQ_TABLES: dict = {}
+
+
 def find_freq_table(sid: "SidFile", near: Optional[int] = None) -> Optional[FreqTable]:
     """The player's note frequency table, or None if no candidate validates.
 
@@ -458,6 +464,19 @@ def find_freq_table(sid: "SidFile", near: Optional[int] = None) -> Optional[Freq
       nothing to go on, and a caller applying it (siddump's `-c`, say) is
       entitled to know that. Passing `near` resolves the choice and clears it.
     """
+    if not isinstance(sid, SidFile):     # a double: nothing to key it on
+        return _read_freq_table(sid, near)
+    r = sid.relocation
+    key = (bytes(sid.data), sid.load_addr,
+           None if r is None else (r.src, r.dst, r.length), near)
+    if key not in _FREQ_TABLES:
+        if len(_FREQ_TABLES) >= 64:
+            _FREQ_TABLES.clear()
+        _FREQ_TABLES[key] = _read_freq_table(sid, near)
+    return _FREQ_TABLES[key]
+
+
+def _read_freq_table(sid: "SidFile", near: Optional[int]) -> Optional[FreqTable]:
     data = sid.data
     cands: list[FreqTable] = []
     seen = set()

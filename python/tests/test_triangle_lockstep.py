@@ -518,6 +518,10 @@ def _reach(name: str, seconds: int = 180) -> dict:
         pytest.skip("siddump, gt2reloc or the file not available here")
     kwargs = F._preset_opts(doc, name)
     kwargs["pulse_phase"] = True
+    # Cuts the patterns anew and writes every planned pass: the room this
+    # table counts is then not what holds a voice back (Human_Race subtune 2
+    # voice 1 reaches 120 of 120).
+    kwargs.pop("pulse_phase_lap_recut", None)
     # The reading pairs a row's CMD_SETPULSEPTR operand with the captured
     # table's entry NUMBER; the finished file's drop of unnamed records also
     # removes the pulse rows only they reached and renumbers the rest

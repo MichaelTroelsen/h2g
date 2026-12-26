@@ -40,6 +40,8 @@ def _build(on: bool):
     doc = json.loads((REPO_ROOT / "presets.json").read_text(encoding="utf-8"))
     opts = fidelity._preset_opts(doc, HUMAN.name)
     opts[KEY] = on
+    # Writes the passes out itself and leaves this one nothing to do.
+    opts.pop("pulse_phase_lap_recut", None)
     lines: list = []
     with redirect_stdout(io.StringIO()):
         blob = bytes(convert(str(HUMAN), log=lines.append, **opts))

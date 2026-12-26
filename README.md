@@ -136,6 +136,8 @@ Each option's behaviour, and the measurement behind it, is in
 - [`--pulse-dwell-long` (the same loops planned past one lap)](docs/OPTIONS.md#--pulse-dwell-long-the-same-loops-planned-past-one-lap)
 - [`--pulse-carry-stair` (every lap's pulse from one staircase loop)](docs/OPTIONS.md#--pulse-carry-stair-every-laps-pulse-from-one-staircase-loop)
 - [`--pulse-phase-spare-laps` (the second lap's pulse in the free patterns)](docs/OPTIONS.md#--pulse-phase-spare-laps-the-second-laps-pulse-in-the-free-patterns)
+- [`--pulse-phase-lap-recut` (every lap's pulse in patterns cut anew)](docs/OPTIONS.md#--pulse-phase-lap-recut-every-laps-pulse-in-patterns-cut-anew)
+- [`--master-fade-fetch-row` (each fade step on the row the player writes it)](docs/OPTIONS.md#--master-fade-fetch-row-each-fade-step-on-the-row-the-player-writes-it)
 - [`--vibrato-resync` (a held vibrato in the original's phase through ties)](docs/OPTIONS.md#--vibrato-resync-a-held-vibrato-in-the-originals-phase-through-ties)
 - [`--vibrato-phase` (each note in the original's free-running vibrato phase)](docs/OPTIONS.md#--vibrato-phase-each-note-in-the-originals-free-running-vibrato-phase)
 - [`--regrid` (a row that is not a whole number of play calls)](docs/OPTIONS.md#--regrid-a-row-that-is-not-a-whole-number-of-play-calls)

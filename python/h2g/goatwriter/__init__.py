@@ -647,9 +647,13 @@ from .pulse_dwell_ticks import (_join, ANCHORS, DwellReading,  # noqa: F401
                                 _silent_twins, _slope, choose, dwell_song,
                                 entry_uses, fit_table, lay_leads, loop_shape,
                                 plan_rows, read_dwell, read_track, replan,
-                                spread, walk_group)
+                                spread, walk_group, _FAR, _sounding)
 from .pulse_lap import (CIA_HZ, LapPlan, VBI_HZ,  # noqa: F401
                         lay_spare_laps, read_lap_plans, window_rows)
+from .pulse_recut import (Body, CutVoice, LAP_REACH_SECONDS,  # noqa: F401
+                          LAP_REACH_TICKS, _Laps, _order_entries,
+                          _split_passes, _track, fold_patterns, lap_distance,
+                          lay_recut_laps, read_lap_widths)
 from .build import (_arp_phase_distinct, _block_is_steady, _build_sng,
                     _build_sng_split, _heard_splits, _RetryDeadBlocks,
                     _note_split_displaces, _RetrySplit, build_sng,

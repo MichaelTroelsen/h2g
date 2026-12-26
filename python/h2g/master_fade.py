@@ -15,7 +15,7 @@ write.
 """
 from __future__ import annotations
 
-from typing import Dict, List
+from typing import Dict, List, Optional, Tuple
 
 from .detect import Detection, master_fade_every_fetch
 from .sidfile import SidFile
@@ -26,7 +26,9 @@ MAX_TICKS = 1 << 20
 def written_positions(sid: SidFile, det: Detection, tracks: List[List[int]],
                       group: int, voice: int, floor: int,
                       slides: bool = False,
-                      status_bit6: bool = False) -> Dict[int, int]:
+                      status_bit6: bool = False,
+                      starts: Optional[Dict[int, int]] = None
+                      ) -> Dict[int, int]:
     """{position of `voice`: tick of the first write that sees it}.
 
     A voice's position steps when it fetches the LAST row of a pattern (the
@@ -37,6 +39,10 @@ def written_positions(sid: SidFile, det: Detection, tracks: List[List[int]],
     Where the write is behind the instrument byte (Confuzion) only such a
     fetch counts; where it follows the status byte every fetch does
     (`detect.master_fade_every_fetch`).
+
+    `starts`, when given, is filled with {position of `voice`: tick its first
+    row is fetched}, and one past the last position with the tick the list
+    ends: what `fetch_places` needs to turn a write's tick into a row.
     """
     from .patterns import decode_entry
     cache: Dict[int, List[tuple]] = {}
@@ -70,6 +76,8 @@ def written_positions(sid: SidFile, det: Detection, tracks: List[List[int]],
         for v in (2, 1, 0):
             if nxt[v] != t:
                 continue
+            if starts is not None and v == voice and evi[v] == 0:
+                starts.setdefault(pos[v], t)
             if pos[v] >= len(bodies[v]):
                 if v == voice:
                     return seen
@@ -91,6 +99,107 @@ def written_positions(sid: SidFile, det: Detection, tracks: List[List[int]],
             nxt[v] = t + wait + 1
         t = min(nxt)
     return seen
+
+
+def fetch_places(marks: Dict[int, int], seen: Dict[int, int],
+                 starts: Dict[int, int]) -> Dict[int, Tuple[int, int, int]]:
+    """{marked position: (position holding the write, row in it, its rows)}.
+
+    The original writes a position's level on the first row FETCH that sees
+    the position, not where the voice's next pattern starts: the position
+    steps on the fetch of a pattern's last row (the reader looks one byte
+    ahead for the terminator), and every later fetch, on any voice, writes the
+    new level. So the write falls inside the previous position's last row
+    wherever another voice fetches during it (Zoids 8 and 32 ticks before the
+    next pattern, Master_of_Magic 8 and 16, Spellbound's restore 32), and a
+    restore past the last position falls inside that position
+    (Chain_Reaction, whose list then loops).
+    """
+    out: Dict[int, Tuple[int, int, int]] = {}
+    for at in marks:
+        if at not in seen:
+            continue
+        t = seen[at]
+        q = at if at in starts and t >= starts[at] else at - 1
+        if q in starts and q + 1 in starts:
+            out[at] = (q, t - starts[q], starts[q + 1] - starts[q])
+    return out
+
+
+def apply_fetch_fades(new_track: List[int], moved: dict, marks: dict,
+                      places: dict, patterns: List[List[int]], copies: dict,
+                      log=None) -> int:
+    """`patterns._apply_orderlist_master_fades` with each `D0v` on its own row.
+
+    `places` is `fetch_places`'s answer. A position whose slices do not add up
+    to the walk's tick length keeps its level on its own row 0; a row whose
+    command column is taken hands the write to the next free row of the same
+    slice. Returns how many marks were written.
+    """
+    from .patterns import CMD_SETMASTERVOL, MAX_PATTERNS, _pattern_rows
+
+    def slices(q: int) -> List[Tuple[int, int]]:
+        return [(i, _pattern_rows(patterns[new_track[i]]))
+                for i in range(moved.get(q, 0), moved.get(q + 1, 0))
+                if new_track[i] < len(patterns)]
+
+    wanted: Dict[int, List[Tuple[int, int]]] = {}
+    for at in sorted(marks):
+        level = marks[at]
+        place = places.get(at)
+        target = None
+        if place is not None:
+            q, offset, length = place
+            have = slices(q)
+            if sum(rows for _i, rows in have) == length:
+                for i, rows in have:
+                    if offset < rows:
+                        target = (i, offset)
+                        break
+                    offset -= rows
+        if target is None and level <= 0x0F and at in moved and slices(at):
+            target = (slices(at)[0][0], 0)
+        if target is None:
+            if log:
+                log(f"*** MASTER FADE LEVEL AT STEP {at} HAS NO ROW -- NOT "
+                    "WRITTEN ***")
+            continue
+        wanted.setdefault(target[0], []).append((target[1], level))
+
+    written = 0
+    for i, writes in sorted(wanted.items()):
+        entry = new_track[i]
+        copy = list(patterns[entry])
+        rows = _pattern_rows(copy)
+        done = []
+        for row, level in writes:
+            r = row
+            while (r < rows and copy[4 * r + 2] != 0
+                   and copy[4 * r + 2:4 * r + 4] != [CMD_SETMASTERVOL, level]):
+                r += 1
+            if r >= rows:
+                if log:
+                    log(f"*** MASTER FADE D0{level:X} FALLS ON PATTERN "
+                        f"${entry:X} ROW {row}, NO FREE COMMAND COLUMN -- NOT "
+                        "WRITTEN ***")
+                continue
+            copy[4 * r + 2], copy[4 * r + 3] = CMD_SETMASTERVOL, level
+            done.append((r, level))
+        if not done:
+            continue
+        if copy != patterns[entry]:
+            key = (entry, tuple(done))
+            if key not in copies:
+                if len(patterns) >= MAX_PATTERNS:
+                    if log:
+                        log("*** NO ROOM FOR A MASTER-FADE PATTERN COPY (AT "
+                            f"GOATTRACKER'S {MAX_PATTERNS} LIMIT) ***")
+                    break
+                copies[key] = len(patterns)
+                patterns.append(copy)
+            new_track[i] = copies[key]
+        written += len(done)
+    return written
 
 
 def park_end_wave(tracks: List[List[int]], patterns: List[List[int]],

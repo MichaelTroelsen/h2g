@@ -153,7 +153,9 @@ def test_hunter_patrol_points_each_long_note_nine_rows_before_its_end(
     # pre_note_wave (v0.5.663) plays a first-lap copy of the entry patterns,
     # which this lap walk reads beside the originals; the count is about the
     # skydive pointers, so take it without the copy.
-    sng, lines = _converted("Hunter_Patrol", pre_note_wave=False)
+    # pulse_phase_lap_recut writes the lap out several times over.
+    sng, lines = _converted("Hunter_Patrol", pre_note_wave=False,
+                            pulse_phase_lap_recut=False)
     song = songview.parse_sng(sng)
     hits = []
     for vi, track in enumerate(song.tracks):

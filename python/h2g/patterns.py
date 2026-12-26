@@ -7756,7 +7756,8 @@ def collect_pulse_phases(patterns: List[List[int]], tracks: List[List[int]],
                          unroll_passes: bool = False,
                          laps: Optional[list] = None,
                          tie_skip: frozenset = frozenset(),
-                         whole_period: bool = False):
+                         whole_period: bool = False,
+                         lap_ticks: int = 0):
     """Walk every subtune in play order and plan the phase of every note.
 
     Returns (phases, writes) or None where the plan cannot be trusted:
@@ -7918,6 +7919,10 @@ def collect_pulse_phases(patterns: List[List[int]], tracks: List[List[int]],
     voice's cell up at a zero count; convert.py always passes one, and
     declines the triangle walk where `triangle_start` cannot read it.
 
+    `laps`, a list, is handed every anchored triangle voice's passes as
+    (track, first, second, ...): two of them, or with `lap_ticks` every one
+    that starts within that many ticks and the one after it.
+
     `event_rows` is the decoder's event starts per output pattern
     (`TrackIndex.event_rows` via `inherit_event_rows`): the rows on which
     the player FETCHED, every other row being a hold row it only counted
@@ -7946,7 +7951,7 @@ def collect_pulse_phases(patterns: List[List[int]], tracks: List[List[int]],
             _walk_triangle_group(g, patterns, tracks, max(1, tempos[g]), sims,
                                  calls_per_frame, tri_start, phases, writes,
                                  log, event_rows, parity, unroll_passes,
-                                 laps, whole_period)
+                                 laps, whole_period, lap_ticks)
             continue
         # The bounds engine: a per-voice accumulator, so each voice is
         # walked on its own copy of every record and no voice can move
@@ -8469,7 +8474,8 @@ def _walk_triangle_group(g: int, patterns: List[List[int]],
                          parity: frozenset = frozenset(),
                          unroll: bool = False,
                          laps: Optional[list] = None,
-                         whole: bool = False) -> None:
+                         whole: bool = False,
+                         lap_ticks: int = 0) -> None:
     """The triangle engine's walk of one group: its three voices in
     LOCKSTEP, tick by tick, X = 2, 1, 0 within each tick -- the player's
     own loop order.
@@ -8561,14 +8567,25 @@ def _walk_triangle_group(g: int, patterns: List[List[int]],
                          + [(MAX_TRACK_LEN - 3 - end) // (end - at) + 1
                             for end, at in bodies if end > at])
         npasses = 2 * period_max + 1
+    probe = {v: npasses for v in planned}
+    if laps is not None and not unroll and lap_ticks:
+        # Every pass that starts inside `lap_ticks`, and the one after it.
+        from .goatwriter.pulse import pattern_rows
+        for v in planned:
+            track = tracks[3 * g + v]
+            loop = track[restarts[v]:track.index(GT_ORDER_RESTART)]
+            body = tempo * sum(len(pattern_rows(patterns[b])) for b in loop
+                               if b < min(MAX_PATTERNS, len(patterns)))
+            if body > 0:
+                probe[v] = max(npasses, -(-lap_ticks // body) + 1)
     ends: list = [[], [], []]          # tick each voice's pass k ended at
-    passes = {v: [{} for _ in range(npasses)] for v in planned}
+    passes = {v: [{} for _ in range(probe[v])] for v in planned}
     cur = [next(rows[x], None) for x in range(3)]
     cur_dur = [getattr(rows[x], "last_dur", 0) for x in range(3)]
     carry = 0
     now = 0                          # original ticks walked in this group
     open_holds: dict = {}
-    while any(cur[v] is not None and cur[v][0] < npasses for v in planned):
+    while any(cur[v] is not None and cur[v][0] < probe[v] for v in planned):
         total = carry + tempo
         carry = total % calls_per_frame
         ticks = total // calls_per_frame
@@ -8597,7 +8614,7 @@ def _walk_triangle_group(g: int, patterns: List[List[int]],
                                              or hold.sim is not sim):
                         _close_hold(open_holds.pop(x))
                     if (kind == "note" and instr and x in passes
-                            and npass < npasses):
+                            and npass < probe[x]):
                         fixed = getattr(sim, "FIXED_DIRECTION", None)
                         held = (None if fixed is not None else
                                 _triangle_hold(x, sim, recs, cells, cur, lead))
@@ -8664,8 +8681,9 @@ def _walk_triangle_group(g: int, patterns: List[List[int]],
                            phases, writes, log)
         if laps is not None:
             # The anchored voice's first two passes, for the finished-song
-            # pass that writes the second out (`goatwriter.pulse_lap`).
-            laps.append((3 * g + v, first, second))
+            # pass that writes the second out (`goatwriter.pulse_lap`), and
+            # with `lap_ticks` the later ones (`goatwriter.pulse_recut`).
+            laps.append((3 * g + v, *passes[v]))
 
 
 # Pattern slots `apply_pulse_phase` leaves unspent when it writes the tie
@@ -8933,7 +8951,8 @@ def reindex_tracks(tracks: List[List[int]], track_index: List[List[int]],
                    tempo_clocks: Optional[List[dict]] = None,
                    fades: Optional[List[dict]] = None,
                    keep_literal=None,
-                   tempo_restarts: Optional[List[dict]] = None
+                   tempo_restarts: Optional[List[dict]] = None,
+                   fade_places: Optional[List[dict]] = None
                    ) -> List[List[int]]:
     """Rewrite each orderlist's pattern numbers to their post-slicing indices.
 
@@ -9065,8 +9084,14 @@ def reindex_tracks(tracks: List[List[int]], track_index: List[List[int]],
         # reasons (a step that is also a tempo keeps the tempo), before
         # `pack_repeats`, which would fold the unrolled steps into one repeat.
         if fades and ti < len(fades) and fades[ti] and patterns is not None:
-            n = _apply_orderlist_master_fades(new_track, moved, fades[ti],
-                                              patterns, fade_copies, log)
+            if fade_places is None:
+                n = _apply_orderlist_master_fades(new_track, moved, fades[ti],
+                                                  patterns, fade_copies, log)
+            else:                       # `master_fade_fetch_row`
+                from .master_fade import apply_fetch_fades
+                n = apply_fetch_fades(new_track, moved, fades[ti],
+                                      fade_places[ti], patterns, fade_copies,
+                                      log)
             if log:
                 log(f"Master fade.............: track {ti}: {n} of "
                     f"{len(fades[ti])} position(s) carry D0v")

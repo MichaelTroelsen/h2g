@@ -483,6 +483,10 @@ EXCLUDED_FROM_ALWAYS = {
     # derives from a voice's orderlist position (`detect.find_master_fade`),
     # one pattern copy per fading position. Reaches Sanxion.sid alone.
     "master_fade",
+    # Per song and never a default: each fade `D0v` on the row the original
+    # writes it, the first fetch that sees the position
+    # (`master_fade.fetch_places`). Needs `master_fade`.
+    "master_fade_fetch_row",
     # Per song and never a default: waveform $00 on the silent park of a song
     # whose player zeroes $D404 on every voice when it stops
     # (`master_fade.park_end_wave`, `Detection.stop_zeroes_ctrl`).
@@ -541,6 +545,10 @@ EXCLUDED_FROM_ALWAYS = {
     # written out on the finished song, in the pattern slots nothing else took
     # (`goatwriter.pulse_lap`). Needs `pulse_phase`. Human_Race.
     "pulse_phase_spare_laps",
+    # Per song and never a default: every pass of that loop that fits,
+    # the pattern table cut anew to hold them (`goatwriter.pulse_recut`). Needs
+    # `pulse_phase`. Human_Race.
+    "pulse_phase_lap_recut",
     # Per song and never a default: where the pulse table cannot hold every
     # planned phase, each record keeps the best few and every note enters at
     # the nearest (`phase_thin.thin_plan`). Needs `pulse_phase`. Mozart.

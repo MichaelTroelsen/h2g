@@ -25,7 +25,7 @@ window is counted at the tune's own call rate: a CIA-timed subtune
 """
 from __future__ import annotations
 
-from typing import Dict, List, NamedTuple
+from typing import Dict, List, NamedTuple, Tuple
 
 from .constants import CMD_SETPULSEPTR
 from .pulse import (PACKED_PATTERN_LIMIT, packed_pattern_size,
@@ -46,19 +46,27 @@ class LapPlan(NamedTuple):
     rows: int                   # rows one pass through the orderlist holds
     first: Dict[int, int]       # row -> entry, the first pass
     second: Dict[int, int]      # row -> entry, the second
+    later: Tuple[Dict[int, int], ...] = ()    # and each pass read after it
 
 
 def read_lap_plans(laps: list, tracks: List[List[int]],
                    patterns: List[List[int]], index: dict,
-                   parity: bool = False) -> Dict[int, LapPlan]:
+                   parity: bool = False, nearest: bool = False
+                   ) -> Dict[int, LapPlan]:
     """`collect_pulse_phases(laps=...)`'s per-position plans as rows, which
     the passes between the plan and the finished song leave alone; a voice
     whose second pass asks what its first does is left out. `parity`: the
     held staircase was laid, so a counter-0 note's entry is keyed by
-    `parity_direction`, as `convert` rekeys its writes."""
+    `parity_direction`, as `convert` rekeys its writes. `nearest`: a phase the
+    table lays no entry for (Human_Race's fourth pass turns off the grid the
+    first three keep) names the record's entry of the same direction whose
+    width is least off, where it otherwise names none."""
     from ..patterns import GT_ORDER_RESTART, MAX_PATTERNS
     out: Dict[int, LapPlan] = {}
-    for ti, first, second in laps:
+    laid: Dict[tuple, list] = {}
+    for num, width, way in index:
+        laid.setdefault((num, way), []).append(width)
+    for ti, first, second, *rest in laps:
         starts: Dict[int, int] = {}
         at = 0
         for pos, b in enumerate(tracks[ti]):
@@ -68,20 +76,25 @@ def read_lap_plans(laps: list, tracks: List[List[int]],
                 starts[pos] = at
                 at += len(pattern_rows(patterns[b]))
 
-        def by_row(plan: dict) -> Dict[int, int]:
+        def by_row(plan: dict, nearest: bool = nearest) -> Dict[int, int]:
             out: Dict[int, int] = {}
             for pos, rows in plan.items():
                 for r, (num, ph) in rows.items():
                     way = (parity_direction(ph[1])
                            if parity and getattr(ph, "counter0", False)
                            else ph[1])
-                    if pos in starts and (num, ph[0], way) in index:
-                        out[starts[pos] + r] = index[(num, ph[0], way)]
+                    width = ph[0]
+                    if nearest and (num, way) in laid:
+                        width = min(laid[(num, way)],
+                                    key=lambda w: (abs(w - ph[0]), w))
+                    if pos in starts and (num, width, way) in index:
+                        out[starts[pos] + r] = index[(num, width, way)]
             return out
 
-        one, two = by_row(first), by_row(second)
+        one, two = by_row(first, False), by_row(second, False)
         if any(one.get(row) != entry for row, entry in two.items()):
-            out[ti] = LapPlan(at, one, two)
+            out[ti] = LapPlan(at, by_row(first), by_row(second),
+                              tuple(map(by_row, rest)))
     return out
 
 

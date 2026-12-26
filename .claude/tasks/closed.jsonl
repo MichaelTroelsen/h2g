@@ -2249,3 +2249,7 @@
 {"id":"kings-of-the-beach-ingame-3-3-2-row-gate","title":"Kings_of_the_Beach_ingame: the 3,3,2-frame row without the gate loss","closed_by":"fd5609a","reason":"Round 63 joined and landed as v0.5.750 (runs.jsonl)."}
 {"id":"sanxion-duration-gated-vibrato-at-one-call-a-frame","title":"Sanxion: the duration-gated vibrato at one call a frame","closed_by":"fd5609a","reason":"Round 63 joined and landed as v0.5.750 (runs.jsonl)."}
 {"id":"ten-minute-aud-census-late-losses","title":"Every song over ten minutes: which ones get worse after the third minute","closed_by":"fd5609a","reason":"Round 63 joined and landed as v0.5.750 (runs.jsonl)."}
+{"id":"thing-on-a-spring-late-dips","title":"Thing_on_a_Spring: the dips after the third minute","closed_by":"6012f55","reason":"Round 64 joined and landed as v0.5.751 (runs.jsonl)."}
+{"id":"five-title-tunes-later-loop-passes","title":"5_Title_Tunes: the loss that starts at minute three","closed_by":"6012f55","reason":"Round 64 joined and landed as v0.5.751 (runs.jsonl)."}
+{"id":"human-race-late-loss","title":"Human_Race: why it falls from minute two on","closed_by":"6012f55","reason":"Round 64 joined and landed as v0.5.751 (runs.jsonl)."}
+{"id":"tarzan-duration-gated-vibrato-from-zero-page-counters","title":"Tarzan: the duration-gated vibrato at one call a frame","closed_by":"6012f55","reason":"Round 64 joined and landed as v0.5.751 (runs.jsonl)."}

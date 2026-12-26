@@ -63,9 +63,12 @@ from .goatwriter.pulse_dwell import PULSE_DWELL_SECONDS, lay_dwelling_loops
 from .goatwriter.pulse_dwell_ticks import dwell_song, read_dwell
 from .goatwriter.pulse_lap import (lay_spare_laps, read_lap_plans,
                                    window_rows)
+from .goatwriter.pulse_recut import (LAP_REACH_TICKS, lay_recut_laps,
+                                     read_lap_widths)
 from .ilv_arp_default import ilv_default_arps
 from .master_fade import (park_end_wave as _mf_park_wave,
                           park_end_volume as _mf_park_end,
+                          fetch_places as _mf_places,
                           written_positions as _mf_written)
 from .cmd_chord import find_cmd_chord, chord_note_cycles, record_intro
 from .goatwriter.triangle_swing import triangle_swing_pass
@@ -373,7 +376,8 @@ from .patterns import GT_ORDER_RESTART, MASTER_FADE_TUNE_END  # noqa: E402
 
 
 def _master_fade_positions(tracks: List[List[int]], fade: tuple,
-                           floor: int, written=None) -> List[dict]:
+                           floor: int, written=None,
+                           past_end: bool = False) -> List[dict]:
     """One {position: level} map per track, from `Detection.master_fade`.
 
     `written`, for the row-fetch spelling, is `group -> {position: tick}`
@@ -402,14 +406,19 @@ def _master_fade_positions(tracks: List[List[int]], fade: tuple,
             # but the formula's zero is the tune's end, written once.
             last = next((k for k, b in enumerate(track) if b >= floor), len(track)) - 1
             if (seen is not None and last >= 1 and base - last == 0
-                    and (last - 1) in marks):
+                    and (last - 1) in marks
+                    and not (past_end and last in seen)):
                 marks[last] = MASTER_FADE_TUNE_END
             # The fetch spelling clamps with `CMP #$0F / BCC / LDA #$0F`, so
             # past `base` the subtraction wraps and the next fetch writes $0F
             # again (Thing_on_a_Spring, position $48; the list then loops).
             # The per-frame spelling skips the store there and needs nothing.
             if seen is not None and marks:
-                after = [at for at in seen if base < at <= last]
+                # `past_end` (`master_fade_fetch_row`): the restore may be
+                # seen past the last position, on a fetch inside it
+                # (Chain_Reaction, base = the last position).
+                after = [at for at in seen
+                         if base < at <= last + past_end]
                 if after:
                     marks[min(after)] = 0x0F
         out.append(marks)
@@ -523,6 +532,7 @@ def convert(sid_path: str, log: Logger = print,
             drum_pre_onset: bool = False,
             slide_command: bool = False,
             master_fade: bool = False,
+            master_fade_fetch_row: bool = False,
             park_wave: bool = False,
             keep_hard_restart: bool = False,
             drum_sustain_gate_off: bool = False,
@@ -539,6 +549,7 @@ def convert(sid_path: str, log: Logger = print,
             drum_alt_sweep: bool = False,
             pulse_phase_passes: bool = False,
             pulse_phase_spare_laps: bool = False,
+            pulse_phase_lap_recut: bool = False,
             pulse_phase_thin: bool = False,
             pulse_carry: bool = False,
             pulse_carry_stair: bool = False,
@@ -1083,6 +1094,13 @@ def convert(sid_path: str, log: Logger = print,
     repeats back). Only for the version-0 orderlist, where the position is
     the flat index. Off by default: it moves the bytes of the files it reaches.
 
+    master_fade_fetch_row puts each of the row-fetch spelling's `D0v` on the
+    row where the original writes it, the first fetch on any voice that sees
+    the new position (`master_fade.fetch_places`), in place of row 0 of the
+    position's pattern, and reaches the restore past the last position of a
+    looping list. It also lets a version-9 orderlist be read
+    (Chain_Reaction). Needs `master_fade`. Off by default.
+
     park_wave writes waveform `$00` on the silent park (`master_fade.
     park_end_wave`, `tracks.WAVE_PARK_PATTERN`) of a song whose player zeroes
     `$D404` on every voice when it stops (`Detection.stop_zeroes_ctrl`). The
@@ -1217,6 +1235,15 @@ def convert(sid_path: str, log: Logger = print,
     pattern are the ones without it. Needs `pulse_phase` and the shared-table
     plan (not `pulse_carry`, `pulse_dwell` or a voice `pulse_phase_passes`
     wrote out). Per song and off by default (Human_Race).
+
+    pulse_phase_lap_recut writes the passes of that loop in full, as many of
+    the ones that start inside ten minutes as fit, and joins neighbouring
+    patterns until the table holds them (`goatwriter.pulse_recut`): the rows
+    played are the same, the patterns longer, and the orderlist's end goes to
+    the pass whose widths the next one's are nearest. It also gives a
+    first-pass note back the pointer its dropped copy carried. A voice that
+    still does not fit is left to `pulse_phase_spare_laps`. Needs what that
+    option needs. Per song and off by default (Human_Race).
 
     pulse_carry lays the triangle engine's sweeps as loops that run on
     across the notes of a record (`goatwriter.pulse_carry`): the record's
@@ -1735,13 +1762,28 @@ def convert(sid_path: str, log: Logger = print,
     # the version-0 orderlist, the row-fetch one the version-5 orderlist
     # (pattern bytes only, so a position is the flat index) through the walk
     # that says which positions a fetch ever sees.
-    fades = None
+    fades = fade_places = None
     if master_fade and det.master_fade is not None:
-        if det.master_fade_fetch and det.read_track_version in (0, 5):
+        # Version 9 is version 0's flat list with `$FE` for a loop; its
+        # restore lies past the last position, which only the row placement
+        # reaches, so without it the list stays unread.
+        versions = (0, 5, 9) if master_fade_fetch_row else (0, 5)
+        if det.master_fade_fetch and det.read_track_version in versions:
+            walks: dict = {}
+
+            def walk(g):
+                starts: dict = {}
+                seen = _mf_written(sid, det, tracks, g, det.master_fade[1],
+                                   floor, slides, status_bit6, starts=starts)
+                walks[g] = (seen, starts)
+                return seen
+
             fades = _master_fade_positions(
-                tracks, det.master_fade, floor,
-                lambda g: _mf_written(sid, det, tracks, g, det.master_fade[1],
-                                      floor, slides, status_bit6))
+                tracks, det.master_fade, floor, walk,
+                past_end=master_fade_fetch_row)
+            if master_fade_fetch_row:
+                fade_places = [_mf_places(m, *walks.get(ti // 3, ({}, {})))
+                               for ti, m in enumerate(fades)]
         elif not det.master_fade_fetch and det.read_track_version == 0:
             fades = _master_fade_positions(tracks, det.master_fade, floor)
     # `drum_held` spells a note per play of its pattern cell, so a run of one
@@ -1763,6 +1805,7 @@ def convert(sid_path: str, log: Logger = print,
                             patterns=new_patterns, max_rows=max_rows,
                             tempos=step_tempos, tempo_calls=step_calls,
                             tempo_clocks=step_clocks, fades=fades,
+                            fade_places=fade_places,
                             tempo_restarts=(orderlist_tempo_restarts(
                                 sid, det, raw_tempos, tempo, skip_gate)
                                 if step_tempos else None))
@@ -2158,6 +2201,7 @@ def convert(sid_path: str, log: Logger = print,
     # What `pulse_phase_spare_laps` writes on the finished song, by voice.
     lap_plans: dict = {}
     lap_window: list = []
+    lap_widths: dict = {}
     set_lo_phase(bool(pulse_lo_phase and pulse_phase))
     set_fold_enabled(bool(pulse_lo_phase and pulse_phase))
     if ((pulse_phase or tie_hold_on) and pulse and group_tempos
@@ -2255,9 +2299,11 @@ def convert(sid_path: str, log: Logger = print,
                     unroll_passes=bool(pulse_phase
                                        and (pulse_phase_passes or whole)),
                     laps=(second_passes if pulse_phase
-                          and pulse_phase_spare_laps and not bounds_sims
+                          and (pulse_phase_spare_laps
+                               or pulse_phase_lap_recut) and not bounds_sims
                           else None),
-                    tie_skip=skip, whole_period=whole)
+                    tie_skip=skip, whole_period=whole,
+                    lap_ticks=LAP_REACH_TICKS if pulse_phase_lap_recut else 0)
 
             plan = walk(tie_rows)
             shed: frozenset = frozenset()
@@ -2507,7 +2553,11 @@ def convert(sid_path: str, log: Logger = print,
                 # positions.
                 lap_plans.update(read_lap_plans(
                     second_passes, tracks, new_patterns, index,
-                    parity=bool(parity_to)))
+                    parity=bool(parity_to), nearest=pulse_phase_lap_recut))
+                if lap_plans and pulse_phase_lap_recut:
+                    lap_widths.update(read_lap_widths(
+                        second_passes, tracks, new_patterns, sims,
+                        walk_tempos, start, event_rows))
                 if lap_plans:
                     groups = len(tracks) // 3
                     lap_window[:] = window_rows(
@@ -2905,12 +2955,16 @@ def convert(sid_path: str, log: Logger = print,
             # row does not reach (goatwriter.row_gatetimer).
             sng = _fit_row_gatetimers(sng, multiplier, row_ticks, log)
         if lap_plans:
-            # Last of all: it takes the pattern slots every other pass left.
-            sng = lay_spare_laps(
-                sng, lap_plans,
-                (max(0, getattr(sid, "start_song", 1) - 1)
-                 if len(tracks) // 3 == subtunes_before else 0),
-                lap_window, log)
+            # Last of all: they take the pattern slots every other pass left.
+            first_group = (max(0, getattr(sid, "start_song", 1) - 1)
+                           if len(tracks) // 3 == subtunes_before else 0)
+            left = lap_plans
+            if pulse_phase_lap_recut:
+                sng, laid = lay_recut_laps(sng, left, lap_widths,
+                                           first_group, MAX_PATTERNS, log)
+                left = {t: p for t, p in left.items() if t not in laid}
+            if left and pulse_phase_spare_laps:
+                sng = lay_spare_laps(sng, left, first_group, lap_window, log)
         return sng
 
     dwell_declined: List[bool] = []

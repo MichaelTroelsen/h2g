@@ -18231,3 +18231,30 @@ Four songs lost most of their score after the first pass of their loop, with eve
 Moves the wrong way. `poff` takes a median per cell: 5_Title_Tunes 95 -> 94% at 180 s and Thing_on_a_Spring 99 -> 98% at 600 s, both while the share of frames on the original's width rises. Thing_on_a_Spring's pulse changes 18088 -> 18101 (original 18047). Human_Race's 16789 -> 16734 of 16950: one voice's surplus (65 -> 11) had hidden another's shortfall. Tarzan loud .9735 -> .9730.
 
 Pinned by `tests/test_pulse_carry_stair.py`, `test_pulse_spare_laps.py`, `test_master_fade_restore.py` and `test_vibrato_s1_zero_page.py`. (v0.5.751, historical.)
+
+### 7.NEW A full pattern table is not full of rows, and a fade steps before its pattern ends
+
+**Laps in patterns cut anew (Human_Race, Game_Killer, Ninja, Crazy_Comets).** Human_Race's 208 patterns were used up with 84 of 137 second-pass plays still on the first pass's pulse. They were short patterns, though: joining neighbours that are always played together frees enough slots for three laps of both lead voices, and no row moves. The original's phases do not repeat inside 30 laps, so the end loops to the lap nearest the next one. Mean pulse-width error against the original, minutes 3-10: Human_Race voice 0 29-565 a minute -> 28-93, voice 1 33-330 -> 4-21; Ninja voice 2 32-351 -> 2-19. No minute of any voice in the four songs is further off than before.
+
+**The fade's step (Master_of_Magic, Spellbound, Zoids, Chain_Reaction, Confuzion, Zoolook).** `LDA #base / SEC / SBC position / CMP #$0F / BCC / LDA #$0F / STA $D418` runs in the row fetch, and the position steps on the fetch of a pattern's last row, so the next fetch on any voice writes the new level. Row 0 of the next pattern was 8-32 ticks late. The first four had no fade at all: they fall to 0 and return once in ten minutes, Chain_Reaction twice.
+
+| Song | aud, 180 s | aud, 600 s | aud, 180-600 s |
+|---|---|---|---|
+| Human_Race | .9497 -> .9506 | .9348 -> .9459 | .9285 -> .9440 |
+| Master_of_Magic | .9584 -> .9584 | .9365 -> .9475 | .9300 -> .9443 |
+| Ninja | .9442 -> .9450 | .9372 -> .9450 | .9345 -> .9449 |
+| Zoids | .9467 -> .9467 | .9360 -> .9420 | .9316 -> .9400 |
+| Game_Killer | .9423 -> .9425 | .9354 -> .9398 | .9327 -> .9390 |
+| Spellbound | .9440 -> .9441 | .9399 -> .9424 | .9378 -> .9412 |
+| Crazy_Comets | .9336 -> .9336 | .9266 -> .9290 | .9234 -> .9271 |
+| Chain_Reaction | .9427 -> .9427 | .9366 -> .9381 | .9299 -> .9356 |
+| Confuzion | .9668 -> .9680 | .9668 -> .9680 | .9626 -> .9678 |
+| Zoolook | .9401 -> .9401 | .9401 -> .9401 | .9363 -> .9407 |
+
+`vol` reaches 100% at 600 s on all six fading songs (Zoids 88%, Master_of_Magic and Chain_Reaction 91%, Spellbound 93% before).
+
+Moves the wrong way, all at 600 s. Human_Race `poff` 83 -> 82% (one cell's median) and pulse changes 16734 -> 16703 of 16950, while the width error falls as above. Spellbound loses 2 noise frames of 13639 (original 13985).
+
+**A cached scan.** `find_freq_table` read the whole file again on every call, 379662 times in one conversion of Monty_on_the_Run; cached, that song converts in 7 s instead of 192.
+
+Pinned by `tests/test_pulse_lap_recut.py`, `test_master_fade_fetch_row.py` and `test_pulse_dwell_speed.py`. (v0.5.752, historical.)

@@ -48,6 +48,8 @@ Such an orderlist holds those rows a second time as the second pass plays them,
 and goes back to the row after them instead (`_carried_rows`).
 """
 from collections import Counter
+from itertools import accumulate, repeat
+from operator import and_, sub
 from typing import Callable, Dict, List, NamedTuple, Optional, Tuple
 
 from . import constants as _gw_constants
@@ -65,6 +67,8 @@ ANCHORS = 4
 _RECORD_PULSE = 3                  # an instrument record's pulse pointer
 _RECORD_VIBRATO = 5                # and its vibrato's speed-table entry
 _CMD_SETTEMPO = 0x0F
+# How far a width is off, by its difference modulo $1000.
+_FAR = [min(d, 0x1000 - d) for d in range(0x1000)]
 
 
 class StepLoop(NamedTuple):
@@ -327,7 +331,8 @@ def _reach(rows: List[TickRow], i: int, first: int, row_calls: int
     note), as calls, for a command on row `i`."""
     end = first - ONSET_CALL + row_calls * (rows[i].tick + 1)
     until = None
-    for was, y in zip(rows[i:], rows[i + 1:]):
+    for j in range(i + 1, len(rows)):    # no copy of the rest: a call a row
+        was, y = rows[j - 1], rows[j]
         if y.tick != was.tick + 1 or y.note or y.num != was.num:
             break
         if until is None and y.free:
@@ -441,20 +446,35 @@ def entry_uses(rows: List[TickRow], t: Track, first: int, row_calls: int
     return out
 
 
+def _sounding(entry: Lead, shape: Optional[List[int]], n: int) -> List[int]:
+    """The speeds `entry` runs on its first `n` calls or more:
+    `_Program.speed` as a list, for the sums that walk a whole stretch."""
+    out = list(entry.lead)
+    if len(out) < n:
+        if shape is None:
+            out += [0] * (n - len(out))
+        else:
+            k = entry.phase % len(shape)
+            out += (shape[k:] + shape[:k]) * ((n - len(out)) // len(shape) + 1)
+    return out
+
+
 def _miss(entry: Lead, uses: List[Use], shape: List[int]) -> int:
     """How far the width is off, summed over the calls, where `entry` is run
     in the place of what `uses` asked."""
     total = 0
+    speeds = _sounding(entry, shape, max(
+        (stop - s for _, s, stop, _ in uses), default=0))
     for t, s, stop, tail in uses:
-        prog, off = _Program(entry, s, shape), 0
+        off = 0
         if entry.width is not None:
             off = _signed(entry.width - t.width[s])
             total += abs(off)
             s += 1
-        for c in range(s, stop):
-            off += prog.speed(c) - t.speed.get(c, 0)
-            total += abs(off)
-        total += abs(off) * (tail - stop)
+        offs = list(accumulate(map(sub, speeds, map(
+            t.speed.get, range(s, stop), repeat(0))), initial=off))
+        total += sum(map(abs, offs)) - abs(off)
+        total += abs(offs[-1]) * (tail - stop)
     return total
 
 
@@ -487,11 +507,13 @@ def fit_table(uses: Dict[Lead, List[Use]], room: int, lay,
               ) -> Optional[Tuple[Dict[Lead, Lead], int]]:
     """({entry: the one that stands for it}, how many gave way) with the table
     in `room`: while it is over, the entry whose uses are least off a row
-    saved on another of the entries takes that one."""
+    saved on another of the entries takes that one.
+
+    How far off is a sum over uses, so it is kept for the uses each entry
+    came with: an entry that takes others is priced by adding theirs."""
     uses = dict(uses)
     stands = {e: e for e in uses}
     gone = 0
-    cost: Dict[Tuple[Lead, Lead], int] = {}
     size: Dict[StepLoop, int] = {}
 
     def rows_of(loop: StepLoop, less: Optional[Lead] = None) -> int:
@@ -509,6 +531,12 @@ def fit_table(uses: Dict[Lead, List[Use]], room: int, lay,
                 uses[o] = uses.get(o, []) + uses.pop(e)
                 stands[e] = o
         size = {loop: rows_of(loop) for loop in {e.loop for e in uses}}
+    came = dict(uses)                # the uses each entry came with
+    taken = {e: [e] for e in uses}   # whose uses each entry now has
+    miss: Dict[Tuple[Lead, Lead], int] = {}
+    keys = {e: _entry_key(e) for e in uses}
+    # {entry: (how far off, key, entry) of the one it would be least off on}
+    nearest: Dict[Lead, Optional[tuple]] = {}
     while sum(size.values()) > room:
         best = None
         for e in uses:
@@ -516,21 +544,34 @@ def fit_table(uses: Dict[Lead, List[Use]], room: int, lay,
                 saved[e] = size[e.loop] - rows_of(e.loop, e)
             if saved[e] <= 0:
                 continue
-            for o in uses:
-                if o == e or (o.width is None) != (e.width is None):
-                    continue
-                if (e, o) not in cost:
-                    cost[(e, o)] = _miss(o, uses[e], shapes[o.loop])
-                got = cost[(e, o)] / saved[e], _entry_key(e), _entry_key(o)
-                if best is None or got < best[0]:
-                    best = got, e, o
+            if e not in nearest:
+                least = None
+                for o in uses:
+                    if o == e or (o.width is None) != (e.width is None):
+                        continue
+                    far = 0
+                    for m in taken[e]:
+                        one = miss.get((m, o))
+                        if one is None:
+                            one = miss[(m, o)] = _miss(
+                                o, came[m], shapes[o.loop])
+                        far += one
+                    if least is None or (far, keys[o]) < least[:2]:
+                        least = far, keys[o], o
+                nearest[e] = least
+            if nearest[e] is None:
+                continue
+            got = nearest[e][0] / saved[e], keys[e], nearest[e][1]
+            if best is None or got < best[0]:
+                best = got, e, nearest[e][2]
         if best is None:
             return None
         _, e, o = best
         uses[o] = uses[o] + uses.pop(e)
+        taken[o] += taken.pop(e)
         stands = {k: o if v == e else v for k, v in stands.items()}
-        cost = {k: v for k, v in cost.items() if k[0] not in (e, o)
-                and k[1] != e}
+        nearest = {k: v for k, v in nearest.items() if k not in (e, o)
+                   and (v is None or v[2] != e)}
         saved = {k: v for k, v in saved.items() if k.loop != e.loop}
         size[e.loop] = rows_of(e.loop)
         gone += 1
@@ -562,30 +603,34 @@ def replan(rows: List[TickRow], t: Track, first: int, row_calls: int,
         after = x
     until.reverse()
 
-    def off_under(prog: _Program, off: int, s: int, stop: int,
-                  limit: Optional[int] = None) -> Tuple[int, int]:
-        """(sum, last) of how far the width is off over the calls. Past
-        `limit` the way has lost already and the rest is not summed."""
-        lead, shape, start = prog.entry.lead, prog.shape, prog.start
-        led, speed = len(lead), t.speed.get
-        turn = prog.entry.phase - start - led
-        total = 0
-        if s < stop and start == s + 1:
-            off = _signed(prog.entry.width - t.width[s])
-            total, s = abs(off), s + 1
-        for c in range(s, stop):
-            k = c - start
-            if k < 0:
-                v = 0
-            elif k < led:
-                v = lead[k]
-            else:
-                v = 0 if shape is None else shape[(turn + c) % len(shape)]
-            off = (off + v - speed(c, 0) + 0x800) % 0x1000 - 0x800
-            total += abs(off)
-            if limit is not None and total > limit:
-                break
-        return total, off
+    sounded: Dict[int, List[int]] = {}   # id(entry) -> `_sounding` of it
+
+    def off_under(entry: Lead, shape, start: int, off: int, s: int, stop: int,
+                  theirs: List[int], limit: int) -> Tuple[int, int]:
+        """(sum, last) of how far the width is off over the calls `s` to
+        `stop`, on which the original runs `theirs`, under `entry` running
+        from `start`. A width that alone is past `limit` has lost already
+        and the rest is not summed."""
+        total, k = 0, s - start
+        if k == -1 and s < stop:         # the width is set on the first call
+            off = _signed(entry.width - t.width[s])
+            total, s, k, theirs = abs(off), s + 1, 0, theirs[1:]
+            if total > limit:
+                return total, off
+        if s >= stop:
+            return total, off
+        n = max(stop - start, 0)
+        speeds = sounded.get(id(entry))
+        if speeds is None or len(speeds) < n:
+            speeds = sounded[id(entry)] = _sounding(entry, shape, 2 * n)
+        ours = speeds[k:n] if k >= 0 else [0] * -k + speeds[:n]
+        offs = list(accumulate(map(sub, ours, theirs), initial=off))
+        total += sum(map(_FAR.__getitem__, map(
+            and_, offs, repeat(0xFFF)))) - _FAR[off & 0xFFF]
+        return total, _signed(offs[-1])
+
+    def theirs_of(s: int, stop: int) -> List[int]:
+        return list(map(t.speed.get, range(s, stop), repeat(0)))
 
     total = 0
     ours: Optional[int] = None           # our width, once one was set
@@ -605,21 +650,26 @@ def replan(rows: List[TickRow], t: Track, first: int, row_calls: int,
                 named, s, shapes[named.loop])
         elif x.free and (asked or off):
             ways = [] if x.note or prog is None or x.tick in fixed else [
-                (prog, None)]
-            ways += [(_Program(m, s, shapes[m.loop]), m) for m in menu
-                     if m.width is not None or (
+                (prog.entry, prog.shape, prog.start, None)]
+            ways += [(m, shapes[m.loop], s + (m.width is not None), m)
+                     for m in menu if m.width is not None or (
                          ours is not None and x.tick not in fixed)]
-            best = None
-            for way, m in ways:
-                far, last = off_under(way, off, s, stop,
-                                      None if best is None else best[0][0])
+            theirs = theirs_of(s, stop)
+            best, least = None, float("inf")
+            for entry, shape, start, m in ways:
+                far, last = off_under(entry, shape, start, off, s, stop,
+                                      theirs, least)
                 got = (far + abs(last) * (relief - stop), m is not None)
-                if best is None or got < best[0]:
-                    best = (got, way, m)
+                if best is None or got < best:
+                    best, least, named, chosen = got, got[0], (entry, start), m
             if best is not None:
-                _, prog, x.entry = best
+                entry, start = named
+                if chosen is not None:
+                    prog = _Program(entry, s, shapes[entry.loop])
+                x.entry = chosen
         if prog is not None:
-            total += off_under(prog, off, s, e)[0]
+            total += off_under(prog.entry, prog.shape, prog.start, off, s, e,
+                               theirs_of(s, e), float("inf"))[0]
             for c in range(s, e):
                 if c == s and prog.start == s + 1:
                     ours = prog.entry.width

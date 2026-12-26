@@ -244,6 +244,13 @@ def main(argv=None) -> int:
              "copy with its own D0v per fading position. A song without "
              "that shape is unchanged. Per song. Off by default")
     parser.add_argument(
+        "--master-fade-fetch-row", action="store_true",
+        help="put each of --master-fade's D0v on the row where the player "
+             "writes it, the first row fetch on any voice after the position "
+             "steps, instead of row 0 of the next pattern. A song whose "
+             "volume is not written from its row fetch is unchanged. Needs "
+             "--master-fade. Per song. Off by default")
+    parser.add_argument(
         "--park-wave", action="store_true",
         help="write waveform $00 on the silent park of a song whose player "
              "zeroes $D404 on every voice when it stops (Kings of the "
@@ -364,6 +371,13 @@ def main(argv=None) -> int:
         help="--pulse-phase with the second pass of the loop written out on "
              "the finished song, in the pattern slots nothing else took: the "
              "first pass is the one without it. Triangle engine only. Needs "
+             "--pulse-phase. Per song. Off by default")
+    parser.add_argument(
+        "--pulse-phase-lap-recut", action="store_true",
+        help="--pulse-phase with every pass of the loop that fits written "
+             "out in full and neighbouring patterns joined until the pattern "
+             "table holds them; a voice that does not fit is left to "
+             "--pulse-phase-spare-laps. Triangle engine only. Needs "
              "--pulse-phase. Per song. Off by default")
     parser.add_argument(
         "--pulse-carry", action="store_true",
@@ -1202,6 +1216,7 @@ def main(argv=None) -> int:
                           ("--drum-pre-onset", "drum_pre_onset"),
                           ("--slide-command", "slide_command"),
                           ("--master-fade", "master_fade"),
+                          ("--master-fade-fetch-row", "master_fade_fetch_row"),
                           ("--park-wave", "park_wave"),
                           ("--keep-hard-restart", "keep_hard_restart"),
                           ("--drum-sustain-gate-off", "drum_sustain_gate_off"),
@@ -1222,6 +1237,8 @@ def main(argv=None) -> int:
                           ("--pulse-phase-thin", "pulse_phase_thin"),
                           ("--pulse-phase-spare-laps",
                            "pulse_phase_spare_laps"),
+                          ("--pulse-phase-lap-recut",
+                           "pulse_phase_lap_recut"),
                           ("--pulse-carry", "pulse_carry"),
                           ("--pulse-carry-stair", "pulse_carry_stair"),
                           ("--pulse-dwell", "pulse_dwell"),
@@ -1378,6 +1395,7 @@ def main(argv=None) -> int:
                       drum_pre_onset=args.drum_pre_onset,
                       slide_command=args.slide_command,
                       master_fade=args.master_fade,
+                      master_fade_fetch_row=args.master_fade_fetch_row,
                       park_wave=args.park_wave,
                       keep_hard_restart=args.keep_hard_restart,
                       drum_sustain_gate_off=args.drum_sustain_gate_off,
@@ -1395,6 +1413,7 @@ def main(argv=None) -> int:
                       pulse_phase_passes=args.pulse_phase_passes,
                       pulse_phase_thin=args.pulse_phase_thin,
                       pulse_phase_spare_laps=args.pulse_phase_spare_laps,
+                      pulse_phase_lap_recut=args.pulse_phase_lap_recut,
                       pulse_carry=args.pulse_carry,
                       pulse_carry_stair=args.pulse_carry_stair,
                       pulse_dwell=args.pulse_dwell,

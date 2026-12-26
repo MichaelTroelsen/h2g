@@ -4851,3 +4851,24 @@ it, planned for 454 s; its conversion takes about 23 s instead of 1
 **`--master-fade` on a tune that loops** (v0.5.751). The volume comes back at the
 position past the fade, and where the write follows the status byte it counts on
 every row fetch (`detect.master_fade_every_fetch`). Thing_on_a_Spring ships it.
+
+## `--pulse-phase-lap-recut` (every lap's pulse in patterns cut anew)
+
+Where `--pulse-phase-spare-laps` stops because the 208 patterns are used up, this
+writes each planned voice's laps out in full and folds short patterns into their
+neighbours until the table holds them: up to 128 rows a pattern, 256 packed bytes
+and 254 orderlist entries. The rows played do not change, only where a pattern
+ends; the orderlist loops to the lap whose widths the next one is nearest. Laps
+that start inside ten minutes are added while they fit. Needs `--pulse-phase`.
+Human_Race, Game_Killer, Ninja and Crazy_Comets ship it. Never key Commando
+(`goatwriter/pulse_recut.py`, `tests/test_pulse_lap_recut.py`).
+
+## `--master-fade-fetch-row` (each fade step on the row the player writes it)
+
+A player that computes its volume in the row fetch steps the position on the fetch
+of a pattern's LAST row, so the next fetch on any voice writes the new level.
+`--master-fade` alone puts the level on row 0 of the next pattern, 8-32 ticks late.
+This puts it on the row of the original's write, and reads the orderlist of
+Chain_Reaction's player too. Needs `--master-fade`. Master_of_Magic, Spellbound,
+Zoids, Chain_Reaction, Confuzion and Zoolook ship it; Thing_on_a_Spring does not
+(aud .9588 -> .9586 at 180 s) (`tests/test_master_fade_fetch_row.py`).
