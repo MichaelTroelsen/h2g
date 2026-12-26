@@ -396,6 +396,13 @@ def test_the_orderlists_written_are_the_ones_the_plan_repointed(monkeypatch,
         seen.append(got)
         return got
     monkeypatch.setattr(B._gw_counter_fall, "counter_fall_plan", spy)
+    # The envelope tick (`sfx_tick_envelope_plan`) rewrites voice 3's rows
+    # after the plan and writes the loop's head out once more; this is about
+    # the plan's own writes.
+    monkeypatch.setattr(B._gw_sfx_tick_voice, "sfx_tick_envelope_plan",
+                        lambda det, tracks, patterns, out, instr_at, written,
+                        wave_entries, *a: (tracks, patterns, wave_entries,
+                                           written))
     sng, _ = _converted(pulse=pulse)
     (plan,) = seen
     assert plan is not None and len(plan.patterns) > 69

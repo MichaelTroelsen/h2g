@@ -22,7 +22,8 @@ from .goatwriter import (DEFAULT_FORMAT, FORMAT_GTS2, FORMATS, GT_MIN_TEMPO,
                          TEMPO_FASTEST_STEADY,
                          append_song, build_sng, derived_group_tempos,
                          file_multiplier, orderlist_tempo_calls,
-                         orderlist_tempo_clocks, orderlist_tempo_values,
+                         orderlist_tempo_clocks, orderlist_tempo_restarts,
+                         orderlist_tempo_values,
                          write_funktempo,
                          outer_gate_skip, pulse_phase_sims, set_lo_phase, lo_sims,
                          set_fold_enabled, set_fold_weights, lo_fold_sims,
@@ -1699,7 +1700,10 @@ def convert(sid_path: str, log: Logger = print,
                             keep_literal=keep_literal,
                             patterns=new_patterns, max_rows=max_rows,
                             tempos=step_tempos, tempo_calls=step_calls,
-                            tempo_clocks=step_clocks, fades=fades)
+                            tempo_clocks=step_clocks, fades=fades,
+                            tempo_restarts=(orderlist_tempo_restarts(
+                                sid, det, raw_tempos, tempo, skip_gate)
+                                if step_tempos else None))
     if step_tempos:
         n = sum(len(m) for m in step_tempos)
         log(f"Orderlist tempo.........: {n} mid-song tempo change(s) from the "

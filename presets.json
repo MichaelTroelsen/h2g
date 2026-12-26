@@ -701,6 +701,7 @@
         62
       ],
       "hard_restart_frames": 3,
+      "pulse_dwell": true,
       "pulse_phase": true
     },
     "Confuzion.sid": {
@@ -2591,6 +2592,7 @@
         62
       ],
       "pre_note_wave": true,
+      "pulse_dwell": true,
       "pulse_lo_phase": true,
       "pulse_phase": true,
       "triangle_swing": true

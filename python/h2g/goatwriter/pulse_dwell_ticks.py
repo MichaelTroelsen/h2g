@@ -38,6 +38,14 @@ instead (`_free_rows`).
 entries least missed a row they cost give way (`fit_table`), and the rows are
 then named over again from the ones left, each by what the width is least off
 under until the next (`replan`).
+
+**A note held over the orderlist's end** sweeps on through the rows it comes
+back to, up to the voice's next note. On the first pass nothing had sounded
+there yet, so a plan of one lap names nothing on them, and the loop the note
+left running -- which never turns by itself -- goes past the player's bound:
+Commodore_64_Music_Examples $E00 to $FC0, Master_of_Magic down through $000.
+Such an orderlist holds those rows a second time as the second pass plays them,
+and goes back to the row after them instead (`_carried_rows`).
 """
 from collections import Counter
 from typing import Callable, Dict, List, NamedTuple, Optional, Tuple
@@ -742,9 +750,13 @@ class _Order:
     """A finished orderlist's plays, as far as they are planned: (pattern,
     transpose, first row). Behind them the list goes back to play `rejoin` of
     the first lap (None: it was planned to its end), whose end loops to
-    `restart`."""
+    `restart`.
 
-    def __init__(self, track, patterns, horizon: float):
+    `carried`: rows of the second lap no lap's own rows can stand for. They are
+    planned too, and `loop_to` is then the play the planned ones' end loops to
+    (None: as above), so that every lap's end runs into them."""
+
+    def __init__(self, track, patterns, horizon: float, carried: int = 0):
         from ..patterns import (GT_ORDER_RESTART, GT_REPEAT,
                                 GT_TRANSPOSE_DOWN, GT_TRANSPOSE_UP)
         from .pulse import pattern_rows
@@ -770,6 +782,9 @@ class _Order:
         self.sound = self.sound and self.restart < max(1, len(lap))
         self.lap = len(lap)
         self.plays: List[Tuple[int, int, int]] = []
+        if carried:
+            horizon = max(horizon, carried + sum(
+                len(pattern_rows(patterns[b])) for b, _ in lap))
         now, k = 0, 0
         while lap and (len(self.plays) < self.lap or now < horizon):
             pattern, at = lap[k]
@@ -779,10 +794,37 @@ class _Order:
             if not now and len(self.plays) > self.lap:
                 break
         self.rejoin = k if len(self.plays) > self.lap else None
+        self.loop_to: Optional[int] = None
+        if carried and self.rejoin is not None:
+            # Behind the carried rows, or where they are the whole lap, on
+            # their own play.
+            self.loop_to = (self.rejoin if self.rejoin > self.restart
+                            else self.lap)
 
     def returns(self) -> frozenset:
         """The plays an orderlist's end comes back to."""
+        if self.loop_to is not None:
+            return frozenset((self.loop_to,))
         return frozenset(p for p in (self.rejoin, self.restart) if p)
+
+
+def _carried_rows(order: _Order, patterns, walk) -> int:
+    """How many rows behind the orderlist's end a sweeping note of the lap
+    before is held for, up to and with the voice's next note, where the first
+    pass over them had not that record sounding; else 0. `walk(rows)` is the
+    original's rows of this voice (`DwellReading.walk`)."""
+    from .pulse import pattern_rows
+    size = [len(pattern_rows(patterns[b])) for b, _, _ in
+            order.plays[:order.lap]]
+    lap, start = sum(size), sum(size[:order.restart])
+    truth = walk(2 * lap - start)
+    held = 0
+    while start + held < lap and not truth[lap + held][1]:
+        held += 1
+    if any(truth[lap + k][0] not in (None, truth[start + k][0])
+           for k in range(held)):
+        return held + 1
+    return 0
 
 
 def _free_rows(rows: List[List[int]], records) -> List[bool]:
@@ -836,7 +878,7 @@ def _silent_twins(records, voices: List[Tuple["_Order", List[tuple]]],
                 notes[-1][2] = False
         named = 0                        # what the voice holds, as rewritten
         fresh = {k: (n, silent) for k, n, silent in notes}
-        again = {order.rejoin, order.restart}
+        again = set(order.returns())
         for k, (play, _, row) in enumerate(flat):
             if play in again:            # reached from elsewhere too
                 again.discard(play)
@@ -925,11 +967,15 @@ def _dwell_song(blob: bytes, reading: DwellReading, multiplier: int,
     first = reading.first
     orders: Dict[int, _Order] = {}
     for ti in sorted(reading.clock):
-        orders[ti] = _Order(list(song.tracks[ti]), song.patterns,
-                            seconds * 50 * multiplier
-                            / reading.clock[ti][0])
+        track, horizon = list(song.tracks[ti]), (
+            seconds * 50 * multiplier / reading.clock[ti][0])
+        orders[ti] = _Order(track, song.patterns, horizon)
         if not orders[ti].sound:
             return f"orderlist {ti} loops back in another transposition"
+        carried = _carried_rows(orders[ti], song.patterns, lambda rows: (
+            reading.walk(ti // 3, rows)[ti % 3]))
+        if carried:
+            orders[ti] = _Order(track, song.patterns, horizon, carried)
 
     played = {ti: [(i, r, list(row)) for i, (b, _, _) in
                    enumerate(order.plays) for r, row in
@@ -1096,7 +1142,7 @@ def _dwell_song(blob: bytes, reading: DwellReading, multiplier: int,
             own_rows.setdefault(i, []).append(row)
         for i, (_, shift, _) in enumerate(order.plays):
             starts[i] = len(out)
-            if i in (order.rejoin, order.restart) or (
+            if i in order.returns() or (
                     i in (order.lap,) or i and order.plays[i - 1][1] != shift):
                 barrier.add(len(out))
             body = [v for row in own_rows.get(i, []) for v in row]
@@ -1146,15 +1192,16 @@ def _dwell_song(blob: bytes, reading: DwellReading, multiplier: int,
             shift = next(shift_at[p] for p in range(piece, -1, -1)
                          if p in shift_at)
             entries.append((piece, shift, slot[bytes(body)]))
-        if order.rejoin is not None:
+        if order.rejoin is not None and order.loop_to is None:
             lo, hi = starts[order.rejoin], starts.get(order.lap)
             entries += [e for e in entries
                         if e[0] >= lo and (hi is None or e[0] < hi)]
         track: List[int] = []
         back, was = 0, None
-        goes_to = starts[order.restart]
+        loop_to = order.restart if order.loop_to is None else order.loop_to
+        goes_to = starts[loop_to]
         for n, (piece, shift, b) in enumerate(entries):
-            if piece == goes_to and not back and order.restart:
+            if piece == goes_to and not back and loop_to:
                 back, was = len(track), None
             if moves and shift != was:
                 track.append(shift)

@@ -58,12 +58,12 @@ from .sfx_tick_voice import FALLBACK_NOTE, _rows
 # gcommon.h MAX_PATT (`patterns.MAX_PATTERNS`; goatwriter does not import it).
 _MAX_PATT = 208
 
-# PSID titles this pass is held off. IK_plus gains 32 attacks at -t 600 but its
-# aud falls at every one of eight oscillator phases (.93310 -> .93237 mean),
-# cause not found; between hits the original holds waveform $00 where the click
-# program parks $08, untested (v0.5.747). A trade, not a refutation.
+# PSID titles this pass is held off. IK_plus's drum is two-stage (bit $04), so
+# between hits the original holds waveform $00 (`$E38B` puts the record's $01
+# back and the gate mask clears it) where the click program parks $08. Parking
+# $00 matches those registers and aud still falls at -t 600 (.93071 ->
+# .92854): a trade, not landed.
 TRAIL_REST_HELD = frozenset({"IK+"})
-
 
 def _lap_plays(track: List[int], patterns: List[List[int]]
                ) -> Tuple[List[Tuple[int, int, int]], int]:
@@ -308,7 +308,12 @@ def sfx_trail_rest_plan(det, tracks: List[List[int]],
                                 instr_at + 1 + g * INSTR_BYTES])
             rec[0] = rec[1] = 0x00
             rec[2] = begin & 0xFF
-            rec[3] = rec[4] = 0x00
+            # Pulse runs on, as across the rest. The testbit kind's record
+            # keeps its filter program: the fetch a rest is restarts it, and
+            # each hit writes the drum's blip.
+            rec[3] = 0x00
+            if envelope_kind:
+                rec[4] = 0x00
             rec[8] = ENVELOPE_FIRSTWAVE if envelope_kind else REST_SILENT_WAVE
             out += rec
             written += 1

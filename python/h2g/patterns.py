@@ -23,7 +23,7 @@ from .detect import (Detection, SLIDE_HIGH_FIRST_DOWN, instr_transpose_table,
                      SLIDE_HIGH_FIRST_MASK)
 from .goatwriter import (CMD_SETTEMPO, CMD_SETWAVEPTR, PulseVoiceCell,
                          TEMPO_FASTEST_STEADY, hold_direction, hold_steps,
-                         hold_wait, restarted_gate_calls)
+                         fd_gate_frames, hold_wait, restarted_gate_calls)
 from .search import search_file
 from .cmd_chord import chord_arp
 from .goatwriter.constants import MAX_TRACK_LEN
@@ -2570,6 +2570,8 @@ def _build_raw_pattern_cmdtable(data: bytes, addr: int, durations: int,
                                 chords: Optional[Dict[int, tuple]] = None,
                                 top_rows: Optional[Dict[int, int]] = None,
                                 rest_keyoff: bool = False,
+                                tie: bool = False,
+                                exits_tied: Optional[List[bool]] = None,
                                 ) -> Optional[List[int]]:
     """Flat event stream for one command-table pattern, or None if unusable.
 
@@ -2582,6 +2584,13 @@ def _build_raw_pattern_cmdtable(data: bytes, addr: int, durations: int,
     hold the gate. Until then a rest was a plain hold: the gate rode to the
     next note's hard restart (12 notes of 3251 on voice 1 of subtune 2, the
     original `o14>u2 s+12` runs, all of the song's gate misses).
+
+    With `tie`, a note that follows a legato one with no rest between is a
+    `CMD_TONEPORTA` 0 row: the gate-off is skipped for the whole of the note
+    whose bit 7 is set (Chicken Song `$1182 LDA $1593,X / BMI`), so the next
+    fetch writes the record's waveform over a gate that is still open and
+    strikes nothing. A rest's own fetch rewrites `$1593,X` without the bit, so
+    the gate closes at ITS end and the note after it does attack.
 
     With `arps` and `chords` (`{event ordinal: (offsets, voice, record, intro, frames)}`,
     from `cmd_chord.chord_note_cycles` via `det.cmd_chord_notes`), a chorded
@@ -2611,6 +2620,7 @@ def _build_raw_pattern_cmdtable(data: bytes, addr: int, durations: int,
     pending: Optional[tuple] = None
     ordinal = 0                 # events in fetch order, cmd_chord's key
     legato = False              # the last note's bit 7: no release at its end
+    pending_tie = False         # ... and no rest has come between
 
     for _ in range(20000):
         if addr <= 1 or addr >= len(data):
@@ -2657,10 +2667,12 @@ def _build_raw_pattern_cmdtable(data: bytes, addr: int, durations: int,
             events += [GT_KEYOFF if rest_keyoff and not legato
                        else GT_NO_NOTE, 0x00, 0x00, 0x00]
             addr += 1
+            tied, pending_tie = False, False
         else:
             if addr + 1 >= len(data):
                 return None
             legato = bool(data[addr + 1] & 0x80)
+            tied, pending_tie = tie and pending_tie, legato
             # Checked for the classic path's `_wrap_note`: ALREADY APPLIED,
             # in the mask spelling. This player's bit 7 is a legato flag it
             # strips with `AND #$7F` before the lookup (the grammar block
@@ -2701,9 +2713,13 @@ def _build_raw_pattern_cmdtable(data: bytes, addr: int, durations: int,
         if pending is not None:
             events[-2], events[-1] = _digi_command(pending, steps)
             pending = None
+        elif tied and events[-2] == 0:
+            events[-2], events[-1] = CMD_TONEPORTA, 0x00
         events += [GT_NO_NOTE, 0x00, 0x00, 0x00] * (rows - 1)
 
         if addr < len(data) and data[addr] == GT_END_PATTERN:
+            if exits_tied is not None:
+                exits_tied.append(tie and pending_tie)
             events += [GT_END_PATTERN, 0x00, 0x00, 0x00]
             break
     else:
@@ -2914,7 +2930,8 @@ def decode_entry(sid: SidFile, det: Detection, i: int,
             slide_cmd=det.cmd_slide, slide_mask=det.cmd_slide_mask or 0x3F,
             steps=steps, instr_base=instr_base,
             arps=arps, chords=det.cmd_chord_notes.get(i),
-            top_rows=top_rows, rest_keyoff=rest_keyoff)
+            top_rows=top_rows, rest_keyoff=rest_keyoff,
+            tie=tie, exits_tied=exits_tied)
     return _build_raw_pattern(data, addr, slides and det.slide_operand,
                               det.note_flag, status_bit6 and det.status_bit6,
                               status_continue=(status_bit6 and det.status_bit6
@@ -5281,6 +5298,13 @@ def _first_pass_rows(patterns: List[List[int]], track: List[int]) -> int:
     return total
 
 
+# A pair no row of its pattern can carry (every command column taken) is asked
+# of the voice's next play instead of being dropped: a dropped pair leaves the
+# subtune one frame early for good (Trans-Atlantic, five of them between frames
+# 9380 and 11190, then five more each lap).
+REGRID_CARRY_SKIPPED = True
+
+
 def regrid_phase_tempos(patterns: List[List[int]], tracks: List[List[int]],
                         bases: List[int], schedule_of, log=None) -> tuple:
     """`regrid` with the extra frames on the ROWS THE ORIGINAL PUT THEM ON.
@@ -5310,7 +5334,7 @@ def regrid_phase_tempos(patterns: List[List[int]], tracks: List[List[int]],
     second pass of a looping song starts at another phase and is left as
     the first pass wrote it. Returns `(pairs written, subtunes handled)`.
     """
-    written = shifted = skipped = made = 0
+    written = shifted = skipped = made = carried = 0
     done = []
     for k in range(len(bases)):
         ti = 3 * k
@@ -5385,6 +5409,10 @@ def regrid_phase_tempos(patterns: List[List[int]], tracks: List[List[int]],
                                 if r is None:
                                     r = _slide_covered_regrid_spot(
                                         work, r0, total_rows)
+                                if r is None and REGRID_CARRY_SKIPPED:
+                                    carry.append(row - musical + r0)
+                                    carried += 1
+                                    continue
                                 if r is None:
                                     skipped += 1
                                     continue
@@ -5443,7 +5471,9 @@ def regrid_phase_tempos(patterns: List[List[int]], tracks: List[List[int]],
             f"{made} cloned pattern(s) at the original's own rows"
             + (f", {shifted} shifted off an occupied command column"
                if shifted else "")
-            + (f", {skipped} skipped (command column in use)" if skipped else ""))
+            + (f", {skipped} skipped (command column in use)" if skipped else "")
+            + (f", {carried} asked of the next play (command column in use)"
+               if carried else ""))
     return written, done
 
 
@@ -6955,7 +6985,8 @@ def _fraction_runs(pattern: List[int], rows: int, d: int, b: int,
 def _compensate_fractional_rows(new_track: List[int], moved: dict,
                                 calls: dict, patterns: List[List[int]],
                                 copies: dict, log=None,
-                                clocks: Optional[dict] = None
+                                clocks: Optional[dict] = None,
+                                restarts: Optional[dict] = None
                                 ) -> Tuple[int, float]:
     """Spend the part of a row an orderlist tempo change rounds away.
 
@@ -7011,6 +7042,21 @@ def _compensate_fractional_rows(new_track: List[int], moved: dict,
     the pass writes go from 56 to 105 (the finished song's patterns 117 ->
     166 of 208, the .sng 23912 -> 30365 bytes).
 
+    **`restarts` says what a segment's END cost the player** ({at: (a + 1, b,
+    mult)}, `goatwriter.orderlist_tempo_restarts`). A `$FD a b` stores into
+    both gate counters, so the cycle the old segment was in is dropped at the
+    change and the segment is `fd_gate_frames` long, not `rows * c`. The
+    difference is paid by the FIRST entry of the next segment, whose pattern the
+    tempo change has already copied, so it costs no pattern. Knucklebusters subtune 0
+    re-sends `$FD 01 03` after 640 rows (call 27050): 1706 frames where the
+    average says 1706.67, two calls at -S3 that every later note of the tune
+    was late by. Only a segment whose average row is a whole number of calls
+    pays, and its rows are centred on the player's cycle there; a fractional
+    segment's head is left as written, because `row_gatetimer` takes back the
+    number of a head whose tempo commands change nothing (Knucklebusters row
+    9216, the one spare number of 208), and a call paid there costs 882 earlier
+    rows of voice 2 their gatetimer for a third of a frame.
+
     Returns (entries compensated, final accumulator in calls).
     """
     end = len(new_track)
@@ -7020,6 +7066,7 @@ def _compensate_fractional_rows(new_track: List[int], moved: dict,
             break
     starts = {}
     seg_clocks = {}
+    owed_at = {}                     # first entry of a segment -> calls owed
     for at, c in calls.items():
         i = moved.get(at)
         if i is not None and i < end:
@@ -7033,6 +7080,27 @@ def _compensate_fractional_rows(new_track: List[int], moved: dict,
     if not starts:
         return 0, 0.0
     first = min(starts)
+    if restarts:
+        gates = {moved[at]: t for at, t in restarts.items()
+                 if moved.get(at) in starts}
+        heads = sorted(starts)
+        late = 0.0                   # calls the line before `i` ends late by
+        for i, stop in zip(heads, heads[1:] + [end]):
+            refs = [k for k in range(i, stop) if new_track[k] < MAX_PATTERNS
+                    and new_track[k] < len(patterns)]
+            if i not in gates or not refs:
+                late = 0.0
+                continue
+            work, reload_, mult = gates[i]
+            mid = 0.0                # runs, not the cycle, set the error
+            if float(starts[i]).is_integer():
+                mid = sum(mult * fd_gate_frames(work, reload_, j)
+                          - j * starts[i]
+                          for j in range(1, reload_ + 1)) / reload_
+                owed_at[refs[0]] = mid - late
+            rows = sum(_pattern_rows(patterns[new_track[k]]) for k in refs)
+            late = (rows * starts[i] + mid
+                    - mult * fd_gate_frames(work, reload_, rows))
     err = 0.0
     c = None
     clock = None                     # (frames, R, mult) of a restarted gate
@@ -7050,7 +7118,8 @@ def _compensate_fractional_rows(new_track: List[int], moved: dict,
             i += 1
             continue
         j = i + 1
-        while j < end and new_track[j] == entry and j not in starts:
+        while (j < end and new_track[j] == entry and j not in starts
+               and not owed_at.get(j) and not owed_at.get(i)):
             j += 1
         reps = j - i
         pattern = patterns[entry]
@@ -7075,7 +7144,7 @@ def _compensate_fractional_rows(new_track: List[int], moved: dict,
             ideal = (restarted_gate_calls(*clock, j0 + reps * rows)
                      - restarted_gate_calls(*clock, j0)) / reps
         else:
-            ideal = rows * c
+            ideal = rows * c + owed_at.get(i, 0.0)
         j0 += reps * rows
         d = int(round(ideal - rows * b - err / reps))
         ideal_rows = None
@@ -8631,7 +8700,8 @@ def reindex_tracks(tracks: List[List[int]], track_index: List[List[int]],
                    tempo_calls: Optional[List[dict]] = None,
                    tempo_clocks: Optional[List[dict]] = None,
                    fades: Optional[List[dict]] = None,
-                   keep_literal=None
+                   keep_literal=None,
+                   tempo_restarts: Optional[List[dict]] = None
                    ) -> List[List[int]]:
     """Rewrite each orderlist's pattern numbers to their post-slicing indices.
 
@@ -8734,7 +8804,9 @@ def reindex_tracks(tracks: List[List[int]], track_index: List[List[int]],
                     new_track, moved, tempo_calls[ti], patterns,
                     fraction_copies, log,
                     clocks=(tempo_clocks[ti] if tempo_clocks
-                            and ti < len(tempo_clocks) else None))
+                            and ti < len(tempo_clocks) else None),
+                    restarts=(tempo_restarts[ti] if tempo_restarts
+                              and ti < len(tempo_restarts) else None))
         # Same placement, and for the same two reasons: the tie rides in a
         # *copy*, so it has to be substituted before pack_repeats can fold the
         # step back into the run around it -- and after the tempo pass, whose

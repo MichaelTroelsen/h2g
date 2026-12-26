@@ -361,10 +361,12 @@ def test_the_swell_loses_no_loop_to_the_final_hold():
 @needs_gt2reloc
 def test_packed_the_note_holds_the_originals_high_byte_to_its_end(tmp_path):
     """Through gt2reloc and siddump, 450 s: the 1920-frame note's frames
-    1154-1919 are `$59` in the original but for the drum's blip (`$48`, every
-    6 frames, 128 of them), and ours is `$59` on every one of the others.
-    Before the cut and the hold: 0 of 766 frames agreed (the swell sat
-    around `$33`)."""
+    1154-1919 are silent in the original (wave `$00`) but for the drum's
+    tick, `$81` at `$48xx` every 6 frames, 128 of them, which voice 1's
+    record `$0E` fires on voice 3 (`sfx_tick_envelope_plan`). Ours sounds
+    every tick and is silent on every other frame. Before the tick was
+    spelt, ours held `$42` there and no tick; the frequency under a `$00`
+    wave is not compared."""
     work = tmp_path / "packed"
     work.mkdir()
     packed = fidelity.pack_sid(_converted()[0], work)
@@ -373,21 +375,13 @@ def test_packed_the_note_holds_the_originals_high_byte_to_its_end(tmp_path):
     orig = fidelity.run_siddump(MEGA, 450, 0)
     lag = fidelity.startup_lag(orig, ours)[0]
     fo = fidelity.register_timeline(orig[2].freq_events, 22500)
-    fu = fidelity.register_timeline(ours[2].freq_events, 22600)
+    wo = fidelity.register_timeline(orig[2].wf_events, 22500)
+    wu = fidelity.register_timeline(ours[2].wf_events, 22600)
     start = 20160
-    best = 0
-    blips = 0
-    for off in range(-3, 4):
-        same = other = 0
-        for d in range(1154, 1920):
-            o = fo[start + d] >> 8
-            if o == 0x48:
-                continue
-            other += 1
-            same += o == (fu[start + d + lag + off] >> 8)
-        if same > best:
-            best, n = same, other
-    for d in range(1154, 1920):
-        blips += (fo[start + d] >> 8) == 0x48
-    assert blips == 128
-    assert best == n == 638, (best, n)
+    window = range(start + 1154, start + 1920)
+    ticks = [f for f in window if fo[f] >> 8 == 0x48]
+    rest = [f for f in window if fo[f] >> 8 != 0x48]
+    assert (len(ticks), len(rest)) == (128, 638)
+    assert {wo[f] for f in rest} == {0x00}
+    assert {wu[f + lag] for f in rest} == {0x00}
+    assert {wu[f + lag] for f in ticks} == {0x81}

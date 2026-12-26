@@ -123,7 +123,7 @@ def test_a_silenced_note_gets_a_twin_and_no_other_note_does():
     """`4 00` from the note's own row on is a record without the vibrato; a
     note that goes back to it, and the notes that inherit an instrument after
     a twin, keep the record they had."""
-    order = type("O", (), {"rejoin": None, "restart": 0})()
+    order = type("O", (), {"returns": lambda self: frozenset()})()
     records = [bytearray([0, 0, 0, 0, 0, 7])]
     rows = [[NOTE, 1, 4, 0], [REST, 0, 4, 0],          # silenced
             [NOTE, 0, 0, 0], [REST, 0, 4, 1],          # inherits
@@ -301,3 +301,78 @@ def test_a_song_whose_loops_do_not_fit_keeps_its_bytes(monkeypatch):
     asked, log = _converted(name, pulse_dwell=True)
     assert any("not laid" in x for x in log if x.startswith("Pulse dwell"))
     assert asked == _converted(name, pulse_dwell=False)[0]
+
+
+# A note held over the orderlist's end (pulse-dwell-range-drift-commodore-
+# master-of-magic, base 25afb55): the rows it sweeps on through hold nothing on
+# the first pass, so one lap's plan had no turn on them and the loop ran past
+# the player's bound. (song, voice, seconds that hold two ends of the list.)
+HELD_OVER = [("Commodore_64_Music_Examples.sid", 2, 500),
+             ("Master_of_Magic.sid", 2, 350)]
+
+
+@needs_corpus
+@pytest.mark.parametrize("name, voice, seconds", HELD_OVER)
+def test_a_note_held_over_the_lists_end_keeps_its_band(name, voice, seconds,
+                                                       tmp_path):
+    for tool in (fidelity.SIDDUMP, fidelity.GT2RELOC):
+        if not pathlib.Path(tool).exists():
+            pytest.skip(f"{tool} not built")
+    sng, log = _converted(name, pulse_dwell=True)
+    assert any("endless loop(s)" in x for x in log)
+    theirs, mine, _ = fidelity.resolve_pair(CORPUS / name, "auto")
+    want = fidelity.run_siddump(CORPUS / name, seconds, theirs,
+                                fidelity.SIDDUMP)
+    mult = _multiplier(name)
+    got = fidelity.run_siddump(
+        fidelity.pack_sid(fidelity.legalise_restarts(sng)[0], tmp_path,
+                          fidelity.GT2RELOC, mult, original=CORPUS / name),
+        seconds, mine, fidelity.SIDDUMP, calls=mult)
+    # The first second holds what each side's registers start on.
+    a, b = ([w for w in fidelity.register_timeline(
+        t[voice].pulse_events, seconds * 50)[50:] if w] for t in (want, got))
+    assert min(a) <= min(b) and max(b) <= max(a), [
+        hex(w) for w in (min(a), max(a), min(b), max(b))]
+
+
+@needs_corpus
+@pytest.mark.parametrize("name, voice, seconds", HELD_OVER)
+def test_the_list_goes_back_behind_the_carried_rows(name, voice, seconds,
+                                                    monkeypatch):
+    """The same notes for three laps, whichever row the list goes back to."""
+    seen = {}
+    real = convert_module.dwell_song
+
+    def spy(blob, *a, **k):
+        seen["was"], seen["now"] = blob, real(blob, *a, **k)
+        return seen["now"]
+
+    monkeypatch.setattr(convert_module, "dwell_song", spy)
+    _converted(name, pulse_dwell=True)
+    was, now = parse_sng(seen["was"]), parse_sng(seen["now"])
+
+    def notes(song, rows):
+        track = song.tracks[voice]
+        end = track.index(END)
+        out, at, times, shift = [], 0, 1, 0xF0
+        while len(out) < rows:
+            b = track[at]
+            if b >= 0xE0:
+                shift = b
+            elif b >= 0xD0:
+                times = b - 0xD0 + 1
+            else:
+                for _ in range(times):
+                    out += [(row[0], shift) for row in _rows(
+                        [b, END], song.patterns)]
+                times = 1
+            at = at + 1 if at + 1 < end else track[end + 1]
+        return out[:rows]
+
+    a = was.tracks[voice]
+    lap = 0
+    for i, b in enumerate(a[:a.index(END)]):
+        if b < 0xD0:
+            times = a[i - 1] - 0xD0 + 1 if i and 0xD0 <= a[i - 1] < 0xE0 else 1
+            lap += times * len(list(_rows([b, END], was.patterns)))
+    assert notes(was, 3 * lap) == notes(now, 3 * lap)

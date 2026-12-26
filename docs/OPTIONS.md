@@ -4778,7 +4778,8 @@ into the other loop. Those loops are planned over three minutes or one lap of th
 orderlist. A song that does not fit 208 patterns is laid as without the option.
 Needs `--pulse-phase`. Per song, off by default (`goatwriter/pulse_dwell.py`).
 Shipped on Mozart, Monty_on_the_Run, Thing_on_a_Spring, Devils_Galop, Confuzion,
-Battle_of_Britain, Last_V8 and Geoff_Capes_Strongman_Challenge.
+Battle_of_Britain, Last_V8, Geoff_Capes_Strongman_Challenge and, since v0.5.749,
+Commodore_64_Music_Examples and Master_of_Magic.
 
 ## `--vibrato-resync` (a held vibrato in the original's phase through ties)
 

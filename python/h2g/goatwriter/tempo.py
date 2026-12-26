@@ -825,6 +825,46 @@ def restarted_gate_calls(frames: int, reload: int, mult: int,
     return mult * (w + max(0, (w - 1) // reload))
 
 
+def fd_gate_frames(work: int, reload: int, rows: int) -> int:
+    """Frames from a `$FD a b` (`work` = a + 1, `reload` = b) to row `rows`.
+
+    Knucklebusters `$0462` counts the outer gate down on every call and, on
+    its underflow, reloads it and steps the inner one not at all; a row is
+    fetched where the inner counter sits at its reload AND the outer is not 0
+    (`$0481 LDA $0981 / BEQ`, `$0486 / CMP $0980 / BNE`). The command
+    (`$04B4-$04C3`) is read on such a call and stores BOTH operands into the
+    counters as well as the reloads, so the segment starts with both full:
+    at a = 1, b = 3 its rows are 2, 3, 3 frames, over and over."""
+    if rows <= 0:
+        return 0
+    outer, inner = reload, work - 1
+    frame = row = 0
+    while row < rows:
+        frame += 1
+        outer -= 1
+        if outer < 0:
+            outer = reload
+        else:
+            inner -= 1
+            if inner < 0:
+                inner = work - 1
+        if outer and inner == work - 1:
+            row += 1
+    return frame
+
+
+def orderlist_tempo_restarts(sid: SidFile, det: Detection,
+                             reloads: List[dict],
+                             tempo: int | str | None = None,
+                             skip_gate: bool = False) -> List[dict]:
+    """{at: (a + 1, b, mult)} per track for `fd_gate_frames`, or {}: the
+    `$FD a b` commands, which restart both gates they reload."""
+    terms = _orderlist_tempo_terms(sid, det, reloads, tempo, skip_gate)
+    return [{at: t for at, t in m.items()
+             if isinstance(src.get(at), tuple) and t[0] and t[1]}
+            for m, src in zip(terms, reloads)]
+
+
 def orderlist_tempo_clocks(sid: SidFile, det: Detection,
                            reloads: List[dict],
                            tempo: int | str | None = None,

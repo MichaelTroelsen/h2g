@@ -18158,3 +18158,29 @@ Mozart's player steps the width on every tick of a one-tick row. Seven more song
 | Devils_Galop | .9519 -> .9529 | .9417 -> .9436 | 6330 -> 2783 (2624) |
 
 Printed moves away from the original: Confuzion pspan 1.00 -> 1.01, Thing_on_a_Spring vib 1.11 -> 1.12 at 180 s (level at 600 s). Held: Commodore_64_Music_Examples and Master_of_Magic gain aud in every window, but pspan at 600 s goes 1.00 -> 1.06 and .96 -> 1.06; Chimera and Last_V8_C128_version gain at 180 s and lose over 180-600 s. Gremlins, Gerry_the_Germ and Phantoms_of_the_Asteroid are out of patterns; Ninja and Rasputin space their ticks by no whole number of calls. Pinned by `tests/test_pulse_dwell_ticks.py`. (v0.5.748, historical.)
+
+### 7.NEW Five faults that only show late in a tune
+
+All were found by comparing ten minutes instead of three.
+
+**A tempo pair with no free row was dropped (Trans-Atlantic_Balloon_Challenge).** `regrid_phase_tempos` skipped a pair when every command column of its pattern was taken. Five were lost between frames 9380 and 11190, so the song ran 5 frames early from there and 5 more each lap. The pair is now asked of the voice's next play.
+
+**`$FD a b` restarts both gate counters (Knucklebusters).** The command stores into the counters as well as the reloads (`$04B4-$04C3`), so it cuts the running cycle short: 640 rows before the re-sent `$FD 01 03` last 1706 frames, not the average's 1706.67. `fd_gate_frames` counts them, and the first entry of the next segment pays the difference.
+
+**A legato note keeps the gate open for the next (Chicken_Song).** Bit 7 of the note byte skips the gate-off (`$1182 LDA $1593,X / BMI`), so a note following it without a rest strikes nothing. It is now written as a tie.
+
+**An effect ticks voice 3 whichever voice carries the record (Mega_Apocalypse).** Block `$4E43-$4E61` tests bit 7 of the processed voice's record, reads voice 3's counter and writes `$D40F`/`$D412` by absolute address. Hits owed to voice 1's record are now written on voice 3. I_Ball's closing rest click, from the same pass, no longer clears the drum's filter pointer.
+
+**A pulse sweep held over the orderlist's end (pulse_dwell_ticks).** The last sweeping note of a lap sounds on through the rows the list returns to. The first pass had nothing there, so the plan of one lap put no turn on them and the width ran past the player's bound. Those plays are now held a second time, as the second pass plays them, and the list loops back behind them. That lets Commodore_64_Music_Examples and Master_of_Magic take `pulse_dwell`.
+
+| Song | aud, 600 s | aud, 180-600 s | attacks in 600 s (original) |
+|---|---|---|---|
+| Trans-Atlantic_Balloon_Challenge | .9127 -> .9483 | .8926 -> .9435 | 5308 -> 5307 (5307) |
+| Mega_Apocalypse | .9411 -> .9452 | .9358 -> .9423 | 8482 -> 8670 (8671) |
+| Knucklebusters_1 | .9436 -> .9464 | .9419 -> .9451 | 3416 -> 3417 (3417) |
+| Master_of_Magic | .9341 -> .9365 | .9268 -> .9300 | 4911 (4911) |
+| Commodore_64_Music_Examples | .9570 -> .9587 | .9525 -> .9542 | 5482 (5483) |
+| I_Ball | .9277 -> .9286 | .9240 -> .9250 | 8474 (8483) |
+| Chicken_Song | .9445 -> .9451 | .9430 -> .9435 | 6385 -> 6367 (6367) |
+
+Moves the wrong way: Trans-Atlantic's 180 s aud reads .9597 -> .9582 with identical siddump rows; over eight oscillator phases it is level (.95962, .95959). Mega_Apocalypse's vibrato count goes .98 -> .95 of the original at 600 s because two errors no longer cancel: the count error summed over 500-frame blocks falls from 3813 to 2572. Not shipped: IK_plus's trailing rests (32 notes back, aud still falls) and Delta under `pulse_resync` (aud flat). Pinned by `tests/test_late_timing.py`, `tests/test_sfx_tick_envelope.py` and `tests/test_pulse_dwell_ticks.py`. (v0.5.749, historical.)

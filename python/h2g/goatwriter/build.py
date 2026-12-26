@@ -2528,6 +2528,7 @@ def _build_sng(sid: SidFile, det: Detection, tracks: List[List[int]],
     # park, whose `CMD_SETWAVE` rows it may have taken.
     if sfx_drum and fmt == FORMAT_GTS5:
         click_clones: dict = {}
+        originals = written_instr
         patterns, wave_entries, written_instr = (
             _gw_sfx_rest_click.sfx_rest_click_plan(
                 det, tracks, patterns, out, instr_at, written_instr,
@@ -2547,6 +2548,26 @@ def _build_sng(sid: SidFile, det: Detection, tracks: List[List[int]],
                     wave_entries, multiplier, click_clones, log))
         for at, track in zip(track_at, tracks):
             out[at:at + len(track)] = bytes(track)
+        # The envelope kind's tick from a record on another voice
+        # (`sfx_tick_voice.sfx_tick_envelope_plan`): after every pass that
+        # spells a click, and it may lengthen an orderlist.
+        new_tracks, patterns, wave_entries, written_instr = (
+            _gw_sfx_tick_voice.sfx_tick_envelope_plan(
+                det, tracks, patterns, out, instr_at, written_instr,
+                wave_entries, multiplier, originals, log))
+        if new_tracks is not tracks:
+            first = track_at[0] - 1
+            last = track_at[-1] + len(tracks[-1])
+            section = bytearray()
+            moved_at = []
+            for track in new_tracks:
+                section.append((len(track) - 1) & 0xFF)
+                moved_at.append(first + len(section))
+                section += bytes(track)
+            out[first:last] = section
+            instr_at += len(section) - (last - first)
+            track_at = moved_at
+            tracks = new_tracks
     # `--rest-wave-silence`'s parked waveform under a LOOPING wavetable
     # (`rest_park`): the rest's `CMD_SETWAVE $08` is overwritten by the next
     # call's WAVEEXEC, so such a rest points at a parked program appended

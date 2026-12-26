@@ -4,6 +4,10 @@ Versioning: the single source of truth is `__version__` in
 `python/h2g/__init__.py`. Bump the patch on every commit with
 `python python/bump_version.py "short description"`.
 
+## 0.5.749 — 2026-12-26
+
+- Round 62: late faults, 600 s aud: Trans-Atlantic .9127 -> .9483, Mega_Apocalypse .9411 -> .9452, Knucklebusters_1 .9436 -> .9464; pulse_dwell on two more songs
+
 ## 0.5.748 — 2026-12-25
 
 - Round 61, second part: pulse_dwell on seven more songs (Monty_on_the_Run aud .9471 -> .9529, Geoff_Capes .9419 -> .9457, Thing_on_a_Spring .9560 -> .9588)

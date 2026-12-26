@@ -206,7 +206,9 @@ def test_c64me_no_pattern_is_unplayed_by_every_orderlist():
 @needs_corpus
 def test_c64me_without_prune_still_carries_them():
     """The pass belongs to `prune`: with it off the table is untouched."""
-    s = songview.parse_sng(_preset_convert(C64ME, prune=False))
+    # pulse_dwell off: it writes its own patterns over the unplayed ones, last.
+    s = songview.parse_sng(_preset_convert(C64ME, prune=False,
+                                           pulse_dwell=False))
     assert set(range(len(s.patterns))) - _played(s)
 
 
