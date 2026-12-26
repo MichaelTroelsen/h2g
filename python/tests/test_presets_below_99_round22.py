@@ -44,6 +44,8 @@ def _bytes(name, **override):
     import fidelity as F
     from h2g.convert import convert
     opts = F._preset_opts(_doc(), name + ".sid")
+    # pulse_carry_stair (five-title-tunes-later-loop-passes) replaces the plan of entries this test pins.
+    opts.pop("pulse_carry_stair", None)
     opts.update(override)
     return convert(str(CORPUS / (name + ".sid")), log=lambda m: None, **opts)
 

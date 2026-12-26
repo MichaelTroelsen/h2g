@@ -4,6 +4,10 @@ Versioning: the single source of truth is `__version__` in
 `python/h2g/__init__.py`. Bump the patch on every commit with
 `python python/bump_version.py "short description"`.
 
+## 0.5.751 — 2026-12-26
+
+- Round 64: what a loop's second pass does not repeat, 600 s aud: 5_Title_Tunes .9489 -> .9755, Thing_on_a_Spring .9364 -> .9516, Human_Race .9301 -> .9348, Game_Killer .9321 -> .9354; Tarzan's vibrato (.9422 -> .9468 at 180 s)
+
 ## 0.5.750 — 2026-12-26
 
 - Round 63: Star_Paws and Auf_Wiedersehen_Monty keep the original's clock for ten minutes (600 s aud .9156 -> .9466, .9263 -> .9575); Sanxion's vibrato phase (.9460 -> .9490); Kings_of_the_Beach_ingame's 3,3,2 rows (.9435 -> .9495)

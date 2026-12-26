@@ -77,6 +77,8 @@ def _convert_spy(name: str):
     import fidelity
     from h2g import convert as C
     kwargs = fidelity._preset_opts(doc, f"{name}.sid")
+    # pulse_carry_stair (five-title-tunes-later-loop-passes) replaces the plan of entries this test pins.
+    kwargs.pop("pulse_carry_stair", None)
     heads: list = []
     shipped: list = []
     real_held, real_index = C.held_stairs, C.parity_index

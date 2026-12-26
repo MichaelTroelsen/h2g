@@ -83,7 +83,10 @@ def _opts(name):
         warnings.simplefilter("ignore")
         import fidelity
         doc = json.loads(presets.read_text())
-        return fidelity._preset_opts(doc, name), doc
+        # pulse_carry_stair (five-title-tunes-later-loop-passes) replaces the plan of entries this test pins.
+        opts = fidelity._preset_opts(doc, name)
+        opts.pop("pulse_carry_stair", None)
+        return opts, doc
 
 
 @pytest.fixture(scope="module")

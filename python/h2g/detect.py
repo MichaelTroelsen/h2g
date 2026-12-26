@@ -3186,6 +3186,17 @@ def master_fade_is_fetch(sid: SidFile) -> bool:
             and search_file(sid.data, MASTER_FADE_SHAPE_FETCH) > -1)
 
 
+def master_fade_every_fetch(sid: SidFile) -> bool:
+    """True when the row-fetch write follows the STATUS byte, so every fetch
+    writes `$D418` (Thing_on_a_Spring `$C0B8`: `STA status / AND #$1F / STA
+    wait,X / LDA #base`). Confuzion's sits behind the status byte's bit 7,
+    after the instrument byte's own `AND #$1F`, and fires only on a row that
+    names an instrument.
+    """
+    return search_file(sid.data, "8D ?? ?? 29 1F 9D ?? ?? "
+                       + MASTER_FADE_SHAPE_FETCH) > -1
+
+
 def find_master_fade(sid: SidFile) -> Optional[Tuple[int, int]]:
     """`(base, voice)` of a volume derived from an orderlist position, or None.
 

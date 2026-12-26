@@ -7754,7 +7754,9 @@ def collect_pulse_phases(patterns: List[List[int]], tracks: List[List[int]],
                          parity: frozenset = frozenset(),
                          tie_hold: int = 0, notes: bool = True,
                          unroll_passes: bool = False,
-                         tie_skip: frozenset = frozenset()):
+                         laps: Optional[list] = None,
+                         tie_skip: frozenset = frozenset(),
+                         whole_period: bool = False):
     """Walk every subtune in play order and plan the phase of every note.
 
     Returns (phases, writes) or None where the plan cannot be trusted:
@@ -7855,7 +7857,10 @@ def collect_pulse_phases(patterns: List[List[int]], tracks: List[List[int]],
     after which the phases come round again, and writes the orderlist out
     `P` laps long so each lap carries its own `CMD_SETPULSEPTR`s
     (`_unroll_passes`). Where no period shows within the probe the voice is
-    anchored as before.
+    anchored as before. `whole_period` looks for a period up to the laps the
+    orderlist holds, not `PULSE_PASS_PERIOD_MAX`, and writes all of it out or
+    nothing: for `goatwriter.pulse_carry_stair`, whose later laps cost no
+    pattern.
 
     `tie_hold` (the bounds engine only; `PULSE_TIE_HOLD_ROWS` rows, 0 = off)
     is the one-frame hold of the original's sweep on a TIE. A free (bit-7)
@@ -7940,7 +7945,8 @@ def collect_pulse_phases(patterns: List[List[int]], tracks: List[List[int]],
         if not per_voice:
             _walk_triangle_group(g, patterns, tracks, max(1, tempos[g]), sims,
                                  calls_per_frame, tri_start, phases, writes,
-                                 log, event_rows, parity, unroll_passes)
+                                 log, event_rows, parity, unroll_passes,
+                                 laps, whole_period)
             continue
         # The bounds engine: a per-voice accumulator, so each voice is
         # walked on its own copy of every record and no voice can move
@@ -8125,7 +8131,8 @@ def _pass_signature(rows_by_pos: dict, restart: int) -> dict:
 
 def _unroll_passes(g: int, v: int, tracks: List[List[int]], per_pass: list,
                    restart: int, ends: list, phases: dict, writes: list,
-                   log) -> bool:
+                   log, period_max: int = PULSE_PASS_PERIOD_MAX,
+                   window: bool = True) -> bool:
     """Write one voice's loop out `P` laps long when its phases repeat every
     `P` passes, so each lap's notes carry the phase the original reaches
     there, and record every lap's phases as writes. False (nothing touched,
@@ -8153,7 +8160,7 @@ def _unroll_passes(g: int, v: int, tracks: List[List[int]], per_pass: list,
     if sigs[1] == sigs[0]:
         return False
     period = None
-    for p in range(1, PULSE_PASS_PERIOD_MAX + 1):
+    for p in range(1, period_max + 1):
         if all(sigs[k + p] == sigs[k] for k in range(1, len(sigs) - p)):
             period = p
             break
@@ -8163,7 +8170,7 @@ def _unroll_passes(g: int, v: int, tracks: List[List[int]], per_pass: list,
     # pass's after it -- no worse past the window than the anchored plan.
     reach = PULSE_PHASE_WINDOW_SECONDS * PULSE_PHASE_FRAMES_PER_SECOND
     need = next((k + 1 for k, t in enumerate(ends[:len(sigs)]) if t >= reach),
-                None)
+                None) if window else None
     if period is not None and (need is None or period <= need):
         # The first pass's body is the loop's own where it already agrees
         # with the pass a period on; otherwise the loop re-enters one lap
@@ -8460,7 +8467,9 @@ def _walk_triangle_group(g: int, patterns: List[List[int]],
                          phases: dict, writes: list, log,
                          event_rows: Optional[Dict[int, frozenset]] = None,
                          parity: frozenset = frozenset(),
-                         unroll: bool = False) -> None:
+                         unroll: bool = False,
+                         laps: Optional[list] = None,
+                         whole: bool = False) -> None:
     """The triangle engine's walk of one group: its three voices in
     LOCKSTEP, tick by tick, X = 2, 1, 0 within each tick -- the player's
     own loop order.
@@ -8542,6 +8551,16 @@ def _walk_triangle_group(g: int, patterns: List[List[int]],
                 sim.lead_dur[v] for sim in recs.values()
                 if getattr(sim, "VIB_CARRY", False)))
     npasses = PULSE_PASS_PROBE if unroll else 2
+    period_max = PULSE_PASS_PERIOD_MAX
+    if unroll and whole:
+        # The most laps any of the group's orderlists holds, and two periods
+        # of that to believe it by.
+        bodies = [(tracks[3 * g + v].index(GT_ORDER_RESTART), restarts[v])
+                  for v in planned]
+        period_max = max([period_max]
+                         + [(MAX_TRACK_LEN - 3 - end) // (end - at) + 1
+                            for end, at in bodies if end > at])
+        npasses = 2 * period_max + 1
     ends: list = [[], [], []]          # tick each voice's pass k ended at
     passes = {v: [{} for _ in range(npasses)] for v in planned}
     cur = [next(rows[x], None) for x in range(3)]
@@ -8637,11 +8656,16 @@ def _walk_triangle_group(g: int, patterns: List[List[int]],
         _close_hold(hold)
     for v in planned:
         if unroll and _unroll_passes(g, v, tracks, passes[v], restarts[v],
-                                     ends[v], phases, writes, log):
+                                     ends[v], phases, writes, log,
+                                     period_max, not whole):
             continue
         first, second = passes[v][:2]
         _anchor_first_pass(g, v, 3 * g + v, first, second, restarts[v],
                            phases, writes, log)
+        if laps is not None:
+            # The anchored voice's first two passes, for the finished-song
+            # pass that writes the second out (`goatwriter.pulse_lap`).
+            laps.append((3 * g + v, first, second))
 
 
 # Pattern slots `apply_pulse_phase` leaves unspent when it writes the tie

@@ -132,6 +132,8 @@ def _title(**kw):
         # v0.5.709: the preset now ships the key; these tests are about the
         # option's own default, so take it out before applying `kw`.
         opts.pop("pulse_phase_passes", None)
+        # pulse_carry_stair (five-title-tunes-later-loop-passes) replaces the plan of entries this test pins.
+        opts.pop("pulse_carry_stair", None)
         blob = convert_mod.convert(str(TITLE), log=lambda m: None,
                                    **{**opts, **kw})
     finally:

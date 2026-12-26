@@ -47,6 +47,8 @@ def _table_calls(name: str) -> list:
     import fidelity
     from h2g import convert as C
     kwargs = fidelity._preset_opts(doc, name)
+    # pulse_carry_stair (five-title-tunes-later-loop-passes) replaces the plan of entries this test pins.
+    kwargs.pop("pulse_carry_stair", None)
     kwargs["pulse_phase"] = True
     # v0.5.709: pulse_phase_passes (shipped on this song) unrolls the laps; this test pins the anchored plan.
     kwargs["pulse_phase_passes"] = False

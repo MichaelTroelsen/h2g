@@ -46,7 +46,10 @@ def _opts(name, **over):
         warnings.simplefilter("ignore")
         import fidelity
         doc = json.loads(presets.read_text())
-        return dict(fidelity._preset_opts(doc, name), **over)
+        # pulse_carry_stair (five-title-tunes-later-loop-passes) replaces the plan of entries this test pins.
+        opts = fidelity._preset_opts(doc, name)
+        opts.pop("pulse_carry_stair", None)
+        return dict(opts, **over)
 
 
 def _convert(cap=None, rung=True, **over):

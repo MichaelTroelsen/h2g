@@ -562,16 +562,29 @@ def replan(rows: List[TickRow], t: Track, first: int, row_calls: int,
         after = x
     until.reverse()
 
-    def off_under(prog: _Program, off: int, s: int, stop: int) -> Tuple[
-            int, int]:
-        """(sum, last) of how far the width is off over the calls."""
+    def off_under(prog: _Program, off: int, s: int, stop: int,
+                  limit: Optional[int] = None) -> Tuple[int, int]:
+        """(sum, last) of how far the width is off over the calls. Past
+        `limit` the way has lost already and the rest is not summed."""
+        lead, shape, start = prog.entry.lead, prog.shape, prog.start
+        led, speed = len(lead), t.speed.get
+        turn = prog.entry.phase - start - led
         total = 0
+        if s < stop and start == s + 1:
+            off = _signed(prog.entry.width - t.width[s])
+            total, s = abs(off), s + 1
         for c in range(s, stop):
-            if c == s and prog.start == s + 1:
-                off = _signed(prog.entry.width - t.width[s])
+            k = c - start
+            if k < 0:
+                v = 0
+            elif k < led:
+                v = lead[k]
             else:
-                off = _signed(off + prog.speed(c) - t.speed.get(c, 0))
+                v = 0 if shape is None else shape[(turn + c) % len(shape)]
+            off = (off + v - speed(c, 0) + 0x800) % 0x1000 - 0x800
             total += abs(off)
+            if limit is not None and total > limit:
+                break
         return total, off
 
     total = 0
@@ -598,7 +611,8 @@ def replan(rows: List[TickRow], t: Track, first: int, row_calls: int,
                          ours is not None and x.tick not in fixed)]
             best = None
             for way, m in ways:
-                far, last = off_under(way, off, s, stop)
+                far, last = off_under(way, off, s, stop,
+                                      None if best is None else best[0][0])
                 got = (far + abs(last) * (relief - stop), m is not None)
                 if best is None or got < best[0]:
                     best = (got, way, m)
@@ -902,11 +916,38 @@ def _silent_twins(records, voices: List[Tuple["_Order", List[tuple]]],
     return len(twin)
 
 
+def _furthest(blob: bytes, reading: DwellReading, multiplier: int,
+              reach: float) -> Optional[tuple]:
+    """(seconds, the song, what was done) at the longest horizon of whole
+    seconds behind the reading's, up to `reach`, whose plays still go in
+    GoatTracker's patterns; None where none does."""
+    low, high, best = int(reading.seconds), int(reach), None
+    while low < high:
+        seconds = (low + high + 1) // 2
+        got = _dwell_song(blob, reading, multiplier, seconds)
+        if isinstance(got, tuple):
+            low, best = seconds, (seconds,) + got
+        else:
+            high = seconds - 1
+    return best
+
+
 def dwell_song(blob: bytes, reading: DwellReading, multiplier: int,
-               log=None) -> Optional[bytes]:
+               log=None, reach: float = 0.0) -> Optional[bytes]:
     """`blob` with every sweeping record on loops that dwell as the player
     does, or None where that cannot be said. A song whose plays do not fit is
-    planned for one lap of each orderlist alone."""
+    planned for one lap of each orderlist alone.
+
+    `reach`, past the reading's seconds, asks for more than that: the width
+    runs free across the orderlist's end, so a later lap opens on other
+    phases, and a horizon of one lap replays the first one's. The plan then
+    runs as far towards `reach` as the patterns go."""
+    further = _furthest(blob, reading, multiplier, reach)
+    if further is not None:
+        if log:
+            log(f"Pulse dwell.............: planned for {further[0]} s")
+            log(f"Pulse dwell.............: {further[2]}")
+        return further[1]
     for seconds in (reading.seconds, 0.0):
         got = _dwell_song(blob, reading, multiplier, seconds)
         if isinstance(got, tuple):

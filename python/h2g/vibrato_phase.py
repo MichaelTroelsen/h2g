@@ -612,14 +612,19 @@ EARLY_MIN_MULTIPLIER = 2
 EARLY_VERIFIED = frozenset({"Zoolook", "Chain Reaction", "Deep Strike",
                             "Thanatos", "Dragon's Lair Part II",
                             "Knucklebusters", "Delta Mix-E-Load (loader)",
-                            "Delta", "Sanxion"})
+                            "Delta", "Sanxion", "Tarzan"})
 # The duration-gated files whose song packs at ONE call a frame, where an early
 # class's delay rows have no call: `vibrato_s1.phase_one_call` lays them. Sanxion's
 # counter and direction equal the watched cells (`$B000,X` / `$B006,X`, siddump
 # `-w`) on every frame of the lap on all three voices, once a row that only
 # names a record waits for the fetch (`RECORD_AT_FETCH`); without it voice 0 is
-# off from frame 10792 to the end of the lap.
-EARLY_ONE_CALL_VERIFIED = frozenset({"Sanxion"})
+# off from frame 10792 to the end of the lap. Tarzan keeps the counter and the
+# bound in zero page (`$49,X`, `$4C,X`; `unison_vibrato.counter_cells_zero_page`):
+# cells and direction equal the watched ones on all 4416 frames of the lap the
+# model holds, on all three voices (siddump `-w`, `calls=1`; 62 of 62 vibrating
+# notes; v0.5.750 + this change, historical;
+# C:/t/tarzan-duration-gated-vibrato-from-zero-page-counters).
+EARLY_ONE_CALL_VERIFIED = frozenset({"Sanxion", "Tarzan"})
 # The player loads a record at a fetch and nowhere else. Our rows may name one
 # ahead of it: a tie that changes the record is preceded by a row carrying the
 # new record's sustain/release and its number (Sanxion's frame 10791, `0D` with
@@ -857,7 +862,10 @@ def _counter_cells(sid: SidFile, det: Detection) -> Optional[Tuple[int, int]]:
     player, whose vibrato update is the three-voice one (`_digi_read`)."""
     if _digi_read(sid, det):
         det = dataclasses.replace(det, track_voices=3)
-    return _uv.counter_cells(sid, det)
+    cells = _uv.counter_cells(sid, det)
+    if cells is None and sid.name in EARLY_ONE_CALL_VERIFIED:
+        cells = _uv.counter_cells_zero_page(sid, det)
+    return cells
 
 
 def _init_run(sid: SidFile, subtune: int):
@@ -878,6 +886,10 @@ def _init_run(sid: SidFile, subtune: int):
         data[call:call + 3] = bytes([_NOP] * 3)
         return _arp._init_cells(dataclasses.replace(sid, data=bytes(data)),
                                 subtune, stack_ops=True)
+    # Tarzan's init masks the interrupts around its IRQ install (`$4017
+    # SEI`), which the narrow run refuses: the run with `SEI`/`CLI`.
+    if ran is None and sid.name in EARLY_ONE_CALL_VERIFIED:
+        return _arp._init_cells(sid, subtune, extra_ops=True)
     if ran is not None or not (READ_DIGI and sid.name in DIGI_VERIFIED):
         return ran
     data = bytearray(sid.data)

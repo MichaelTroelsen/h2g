@@ -50,6 +50,12 @@ notes and ties, 8615 of 8897 frames; `aud` .9460 -> .9490 (minutes 0-3 .9503 ->
 moves it was one over the original's on each and is equal on 89, and the
 surplus had stood against a deficit elsewhere.
 
+Tarzan is the second file (zero-page counters; whole song, `-t 600`, v0.5.750,
+historical): `aud` .9427 -> .9460, `bend` .64 -> .79, `travel` .87 -> 1.03,
+`depth` .80 -> 1.06, `cents` .924 -> .950. What the loop does not carry is the
+one-call hold of the counter at a REST's fetch: the swing through a long release
+after it (384 frames a lap) runs a frame out, worth `aud` .0003 by replay.
+
 A phased note at a row whose command column is taken (a tempo) keeps the
 record's own vibrato, and so does whatever the 255 wavetable rows have no room
 for: the programs go in by the swing they mend a row (`_Rows`).

@@ -360,6 +360,12 @@ def main(argv=None) -> int:
              "kept one, where the full plan would drop a record to a static "
              "width. Needs --pulse-phase. Per song. Off by default")
     parser.add_argument(
+        "--pulse-phase-spare-laps", action="store_true",
+        help="--pulse-phase with the second pass of the loop written out on "
+             "the finished song, in the pattern slots nothing else took: the "
+             "first pass is the one without it. Triangle engine only. Needs "
+             "--pulse-phase. Per song. Off by default")
+    parser.add_argument(
         "--pulse-carry", action="store_true",
         help="--pulse-phase laid as sweeps that run on across a record's "
              "notes: one loop of the pulse table a sweep, pulse pointer 0 on "
@@ -367,6 +373,12 @@ def main(argv=None) -> int:
              "does not serve, where an entry a phase does not fit the table. "
              "Triangle engine only. Needs --pulse-phase. Per song. Off by "
              "default")
+    parser.add_argument(
+        "--pulse-carry-stair", action="store_true",
+        help="--pulse-phase laid as the sweeps' own staircases, run on across "
+             "notes and over the loop, the orderlist written out for the whole "
+             "period (5_Title_Tunes: 11 laps). Triangle engine only, one call "
+             "a tick. Needs --pulse-phase. Per song. Off by default")
     parser.add_argument(
         "--pulse-dwell", action="store_true",
         help="--pulse-phase laid as sweeps that stand still where the "
@@ -377,6 +389,13 @@ def main(argv=None) -> int:
              "the patterns left over come; "
              "a song that does not fit is laid as without it. Triangle "
              "engine only. Needs --pulse-phase. Per song. Off by default")
+    parser.add_argument(
+        "--pulse-dwell-long", action="store_true",
+        help="--pulse-dwell planned past one lap of the orderlist, as far "
+             "towards ten minutes as the patterns go, for a width that runs "
+             "free across the loop. Reaches only a player of several ticks a "
+             "row or a step every few ticks. Needs --pulse-dwell. Per song. "
+             "Off by default")
     parser.add_argument(
         "--pulse-lo-phase", action="store_true",
         help="--pulse-phase for the plain accumulate pulse engine "
@@ -1201,8 +1220,12 @@ def main(argv=None) -> int:
                           ("--drum-alt-sweep", "drum_alt_sweep"),
                           ("--pulse-phase-passes", "pulse_phase_passes"),
                           ("--pulse-phase-thin", "pulse_phase_thin"),
+                          ("--pulse-phase-spare-laps",
+                           "pulse_phase_spare_laps"),
                           ("--pulse-carry", "pulse_carry"),
+                          ("--pulse-carry-stair", "pulse_carry_stair"),
                           ("--pulse-dwell", "pulse_dwell"),
+                          ("--pulse-dwell-long", "pulse_dwell_long"),
                           ("--pulse-lo-phase", "pulse_lo_phase"),
                           ("--filter-strike-lag", "filter_strike_lag"),
                           ("--filter-priority", "filter_priority"),
@@ -1371,8 +1394,11 @@ def main(argv=None) -> int:
                       drum_alt_sweep=args.drum_alt_sweep,
                       pulse_phase_passes=args.pulse_phase_passes,
                       pulse_phase_thin=args.pulse_phase_thin,
+                      pulse_phase_spare_laps=args.pulse_phase_spare_laps,
                       pulse_carry=args.pulse_carry,
+                      pulse_carry_stair=args.pulse_carry_stair,
                       pulse_dwell=args.pulse_dwell,
+                      pulse_dwell_long=args.pulse_dwell_long,
                       pulse_lo_phase=args.pulse_lo_phase,
                       filter_strike_lag=args.filter_strike_lag,
                       filter_priority=args.filter_priority,

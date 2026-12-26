@@ -143,6 +143,83 @@ def counter_cells(sid: SidFile, det: Detection) -> Optional[Tuple[int, int]]:
     return ctr, dirc
 
 
+def counter_cells_zero_page(sid: SidFile, det: Detection
+                            ) -> Optional[Tuple[int, int]]:
+    """`counter_cells`' update with the counter and the bound in zero page and
+    the direction absolute (Tarzan `$56E9`): the split ends `STA bound,X` in
+    zero page (`95 4C`), then `LDA dir,X / BPL / DEC ctr,X / BNE / INC dir,X /
+    BPL / INC ctr,X / LDA bound,X / CMP ctr,X / BCS / STA ctr,X / DEC dir,X /
+    DEC ctr,X`, every `ctr` and `bound` operand one byte, and the add loop
+    reads the same cell (`LDY ctr,X`). The fallback for that spelling alone:
+    `vibrato_phase._counter_cells` asks it where `counter_cells` read nothing.
+    """
+    if (det.vibrato_offset is None or det.triangle_vibrato is not None
+            or det.table_vibrato is not None or det.vibrato_dwell
+            or det.track_voices != 3):
+        return None
+    site = _find_vibrato_site(sid, det)
+    if site is None:
+        return None
+    d = sid.data
+    at = site[1] + 14                      # past `48 29 78 ... 95 ?? ...`
+    if d[site[1] + 6] != 0x95 or d[site[1] + 8] != 0x68 or d[site[1] + 11] != 0x8D:
+        return None
+    bound = d[site[1] + 7]
+    b = d[at:at + 29]
+    if len(b) < 29:
+        return None
+    if not (b[0] == 0xBD and b[3] == 0x10 and b[5] == 0xD6 and b[7] == 0xD0
+            and b[9] == 0xFE and b[12] == 0x10 and b[14] == 0xF6
+            and b[16] == 0xB5 and b[18] == 0xD5 and b[20] == 0xB0
+            and b[22] == 0x95 and b[24] == 0xDE and b[27] == 0xD6):
+        return None
+    dirc, ctr = b[1] | b[2] << 8, b[6]
+    if not (b[10] | b[11] << 8 == dirc and b[25] | b[26] << 8 == dirc
+            and b[15] == ctr and b[19] == ctr and b[23] == ctr
+            and b[28] == ctr and b[17] == bound):
+        return None
+    if d.find(bytes([0xB4, ctr, 0x88]), at + 29, at + 0x100) < 0:
+        return None                        # the add loop reads another cell
+    if (_other_writer(d, ctr, dirc, {at + i for i in (9, 24)})
+            or _other_zero_page_writer(
+                d, ctr, {at + i for i in (5, 14, 22, 27)})):
+        return None
+    return ctr, dirc
+
+
+# Zero-page writes: STA / STX / STY / INC / DEC zp, and the indexed forms.
+_ZP_WRITES = (0x85, 0x86, 0x84, 0x95, 0x94, 0x96, 0xC6, 0xD6, 0xE6, 0xF6)
+_ZP_INDEXED = (0x95, 0x94, 0x96, 0xD6, 0xF6)
+
+
+def _other_zero_page_writer(d: bytes, ctr: int, own: set) -> bool:
+    """`_other_writer`'s two shapes for a counter in zero page."""
+    cells = [ctr + v for v in range(3)]
+    for i in range(len(d) - 1):
+        op = d[i]
+        if op not in _ZP_WRITES or i in own:
+            continue
+        a = d[i + 1]
+        if a in cells:
+            return True
+        if op not in _ZP_INDEXED:
+            continue
+        step_at = _Y_STEPS if op == 0x96 else _X_STEPS
+        if not any(d[j] in step_at and d[j + 1] in _BRANCHES
+                   and j + 3 + (d[j + 2] - 0x100 if d[j + 2] & 0x80
+                                else d[j + 2]) <= i
+                   for j in range(i + 2, min(len(d) - 2, i + 18))):
+            continue
+        reach = _CLEAR_REACH
+        for j in range(i - 2, max(-1, i - 17), -1):
+            if d[j] in _LOAD_INDEX:
+                reach = d[j + 1]
+                break
+        if any(a < c <= a + reach for c in cells):
+            return True
+    return False
+
+
 # Absolute-operand writes: STA abs / abs,X / abs,Y, STX abs, STY abs, and
 # INC / DEC abs and abs,X.
 _ABS_WRITES = (0x8D, 0x9D, 0x99, 0x8E, 0x8C, 0xEE, 0xFE, 0xCE, 0xDE)

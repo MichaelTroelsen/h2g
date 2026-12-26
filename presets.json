@@ -107,7 +107,8 @@
       ],
       "hard_restart_frames": 3,
       "pulse_phase": true,
-      "pulse_phase_passes": true
+      "pulse_phase_passes": true,
+      "pulse_carry_stair": true
     },
     "ACE_II.sid": {
       "max_rows": 128,
@@ -1334,6 +1335,7 @@
       "drum_gate_off": true,
       "pulse_lo_phase": true,
       "pulse_phase": true,
+      "pulse_phase_spare_laps": true,
       "rest_late_keyoff": true
     },
     "Geoff_Capes_Strongman_Challenge.sid": {
@@ -1625,7 +1627,8 @@
       ],
       "hard_restart_frames": 3,
       "prev_class_firstwave": true,
-      "pulse_phase": true
+      "pulse_phase": true,
+      "pulse_phase_spare_laps": true
     },
     "Hunter_Patrol.sid": {
       "max_rows": 128,
@@ -4005,7 +4008,8 @@
         61,
         62
       ],
-      "vibrato_early_delay": true
+      "vibrato_early_delay": true,
+      "vibrato_phase": true
     },
     "Thanatos.sid": {
       "max_rows": 128,
@@ -4033,6 +4037,8 @@
       "bytes": 18578,
       "subtunes": 1,
       "rows": 17381,
+      "master_fade": true,
+      "pulse_dwell_long": true,
       "multiplier": 2,
       "drum_fall_loop": true,
       "drum_pre_onset": true,

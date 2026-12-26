@@ -178,7 +178,12 @@ def _convert(name):
 
 @needs_corpus
 def test_game_killers_voice_two_alternates_two_spellings():
-    s = songview.parse_sng(_convert("Game_Killer.sid"))
+    # Without `pulse_phase_spare_laps`, which writes voices 0 and 1 a second
+    # lap for their pulse pointers alone.
+    s = songview.parse_sng(bytes(convert(
+        str(CORPUS / "Game_Killer.sid"), log=lambda x: None,
+        **dict(fidelity._preset_opts(_presets(), "Game_Killer.sid"),
+               pulse_phase_spare_laps=False))))
     a, b, ff, restart = s.tracks[2]
     assert (ff, restart) == (0xFF, 0)
     rows_a = [s.patterns[a][i] for i in range(1, len(s.patterns[a]) - 3, 4)]

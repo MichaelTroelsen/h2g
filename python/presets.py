@@ -537,6 +537,10 @@ EXCLUDED_FROM_ALWAYS = {
     # sweep's phases take to come round (`patterns._unroll_passes`). Needs
     # `pulse_phase`. Proposed for 5_Title_Tunes.
     "pulse_phase_passes",
+    # Per song and never a default: the second pass of that engine's loop
+    # written out on the finished song, in the pattern slots nothing else took
+    # (`goatwriter.pulse_lap`). Needs `pulse_phase`. Human_Race.
+    "pulse_phase_spare_laps",
     # Per song and never a default: where the pulse table cannot hold every
     # planned phase, each record keeps the best few and every note enters at
     # the nearest (`phase_thin.thin_plan`). Needs `pulse_phase`. Mozart.
@@ -545,11 +549,20 @@ EXCLUDED_FROM_ALWAYS = {
     # that run on across a record's notes (`goatwriter.pulse_carry`), a command
     # only where the running loop is off. Needs `pulse_phase`. Mozart.
     "pulse_carry",
+    # Per song and never a default: those sweeps as the player's own
+    # staircase loops over every lap of their period
+    # (`goatwriter.pulse_carry_stair`). Needs `pulse_phase`. Proposed for
+    # 5_Title_Tunes.
+    "pulse_carry_stair",
     # Per song and never a default: those sweeps as loops that never turn and
     # stand still where the player does, a command at each turn
     # (`goatwriter.pulse_dwell`; `goatwriter.pulse_dwell_ticks` for a player
     # of several ticks a row or a step every few). Needs `pulse_phase`. Mozart.
     "pulse_dwell",
+    # Per song and never a default: `pulse_dwell_ticks`' loops planned past
+    # one lap, as far as the patterns go (the width runs free across the
+    # orderlist's end). Needs `pulse_dwell`. Thing_on_a_Spring.
+    "pulse_dwell_long",
     # Per song and never a default: the plain accumulate pulse engine's phase
     # planned like the triangle's (`goatwriter.lo_phase`), each note opening
     # on the width the record's never-reseeded low byte has reached. Needs
@@ -1156,7 +1169,9 @@ EXCLUDED_FROM_ALWAYS = {
     # the play routine enters": Proteus and Warhawk gain, five others trade).
     # Sanxion, duration-gated at -S1, is read since h2g.vibrato_s1 (whole
     # song, historical: `aud` .9460 -> .9490, `cents` .919 -> .956, `bend` .67
-    # -> 1.00; `pul` 28022 -> 27821 of 30380, its docstring).
+    # -> 1.00; `pul` 28022 -> 27821 of 30380, its docstring). Tarzan, the same
+    # update from zero-page counters (historical: `aud` .9422 -> .9467, `bend`
+    # .63 -> .79, `travel` .87 -> 1.03).
     "vibrato_phase",
     # `prev_class_firstwave`: the note-init frame shows the previous note's
     # last waveform, as the original's does (h2g.prev_class_firstwave). Per

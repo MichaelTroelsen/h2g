@@ -18205,3 +18205,29 @@ Moves the wrong way: Trans-Atlantic's 180 s aud reads .9597 -> .9582 with identi
 Moves the wrong way. Star_Paws at 180 s: bend .75 -> .71, travel .50 -> .42, slides 2498 -> 2425 (original 2550), tie 1.00 -> 1.04, vib 1.07 -> 1.11, adsr 98 -> 95%. Compared frame by frame inside matched notes its pitch error falls 5% on voice 1 and 85% on voice 2 in the first 8900 frames, 10% and 97% after them; the original's voice 2 has no travel and ours had 88576 units of it. Voice 1's own bend and slides are slightly further off. Auf_Wiedersehen_Monty: vib .99 -> .98 at 180 s, while the reversal error summed over notes falls 111 -> 81 sounding and 231 -> 222 at rest. Sanxion: pulse changes 28022 -> 27821 of 30380, while their error on the segments that moved falls 145 -> 56. Kings_of_the_Beach_ingame: loud .9743 -> .9730.
 
 Pinned by `tests/test_regrid_phase_park.py`, `test_regrid_budget.py`, `test_vibrato_s1.py` and `test_row_schedule.py`. (v0.5.750, historical.)
+
+### 7.NEW What a loop's second pass does not repeat
+
+Four songs lost most of their score after the first pass of their loop, with every attack on time: the player's state runs on over the loop and the file started it again.
+
+**The sweeps come round after 11 laps (5_Title_Tunes).** Three laps were written out, which is voice 0's period; voices 1 and 2 take 11, more than the pattern table holds. The width is now a running loop in the pulse table, so a lap costs nothing. Frames on the original's width, voice 2: .95 in minutes 0-2 and .09 after -> .97 in every minute.
+
+**One lap planned, a free-running width (Thing_on_a_Spring).** The dwelling loops are planned as far as the patterns go, 454 s. Frames on the original's width, voice 2, minutes 4-6: .05, .13, .30 -> 1.00.
+
+**A fade that comes back (Thing_on_a_Spring).** `LDA #$47 / SEC / SBC position / CMP #$0F / BCC / LDA #$0F / STA $D418` on every row fetch: the volume falls to 0 over voice 2's positions 57-71 and is 15 again at 72. Ours held 15. The fade without the return would have silenced every later pass.
+
+**Only the free patterns are left (Human_Race, Game_Killer).** The second lap gets its own pulse pointers in the slots nothing else took: 53 of Human_Race's 137 second-pass plays. Partial, by capacity.
+
+**Tarzan** steps Sanxion's duration-gated vibrato from counter cells in zero page (`DEC $49,X`, `STA $4C,X`), a spelling the reader did not have.
+
+| Song | aud, 180 s | aud, 600 s | aud, 180-600 s |
+|---|---|---|---|
+| 5_Title_Tunes | .9750 -> .9757 | .9489 -> .9755 | .9389 -> .9764 |
+| Thing_on_a_Spring | .9588 -> .9588 | .9364 -> .9516 | .9270 -> .9481 |
+| Human_Race | .9484 -> .9497 | .9301 -> .9348 | .9223 -> .9285 |
+| Game_Killer | .9423 -> .9423 | .9321 -> .9354 | .9277 -> .9327 |
+| Tarzan | .9422 -> .9468 | .9427 -> .9460 | .9427 -> .9455 |
+
+Moves the wrong way. `poff` takes a median per cell: 5_Title_Tunes 95 -> 94% at 180 s and Thing_on_a_Spring 99 -> 98% at 600 s, both while the share of frames on the original's width rises. Thing_on_a_Spring's pulse changes 18088 -> 18101 (original 18047). Human_Race's 16789 -> 16734 of 16950: one voice's surplus (65 -> 11) had hidden another's shortfall. Tarzan loud .9735 -> .9730.
+
+Pinned by `tests/test_pulse_carry_stair.py`, `test_pulse_spare_laps.py`, `test_master_fade_restore.py` and `test_vibrato_s1_zero_page.py`. (v0.5.751, historical.)

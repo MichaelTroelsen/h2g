@@ -110,6 +110,8 @@ def _five_title_tunes_parity():
     import fidelity
     from h2g import convert as C
     kwargs = fidelity._preset_opts(doc, "5_Title_Tunes.sid")
+    # pulse_carry_stair (five-title-tunes-later-loop-passes) replaces the plan of entries this test pins.
+    kwargs.pop("pulse_carry_stair", None)
     seen: list = []
     log: list = []
     real = C.parity_index

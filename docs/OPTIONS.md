@@ -3400,7 +3400,9 @@ so those two stay off. `tests/test_vibrato_phase_s1.py`.
 **The duration-gated vibrato at -S1** (v0.5.750; `h2g/vibrato_s1.py`). Sanxion
 ships it: its lead is mostly legato, so ties are written as notes on a legato
 clone of the record, which frees the command column for the program pointer.
-`tests/test_vibrato_s1.py`.
+`tests/test_vibrato_s1.py`. Tarzan ships it too (v0.5.751): its counter cells are
+in zero page, read by `unison_vibrato.counter_cells_zero_page` only where the
+absolute spelling matched nothing. `tests/test_vibrato_s1_zero_page.py`.
 
 **The digi dialect** (v0.5.699; `vibrato_phase.READ_DIGI`, `DIGI_VERIFIED`).
 Pygmies_Revenge's player drives a fourth, sampled voice (`track_voices` 4), but
@@ -4819,3 +4821,33 @@ gets its tempo written row by row instead of as an average, and each note's
 gate-off as a KEYOFF on its last row. Kings_of_the_Beach_ingame ships it. Forced
 on, the other files it reaches lose something, so it is per song and off by
 default (`goatwriter/row_schedule.py`, `tests/test_row_schedule.py`).
+
+## `--pulse-carry-stair` (every lap's pulse from one staircase loop)
+
+Each sweeping record's own staircase as a running pulse-table loop (a set row a
+step, a wait between), over every lap of the sweeps' period, so a later lap costs
+no pattern. A command is written only on a note the running loop gets wrong.
+Needs `--pulse-phase` and one play call a tick. 5_Title_Tunes ships it: its voices
+come round after 3, 11 and 11 laps, of which `--pulse-phase-passes` had room for 3
+(`goatwriter/pulse_carry_stair.py`, `tests/test_pulse_carry_stair.py`).
+
+## `--pulse-phase-spare-laps` (the second lap's pulse in the free patterns)
+
+On the finished song, writes the loop out once more and gives second-pass plays a
+copy carrying that pass's pulse pointers, while a pattern slot is free. Adds no
+pulse-table row and changes no first-pass pattern. Needs `--pulse-phase`.
+Human_Race and Game_Killer ship it. It moves the packed layout, so measure travel
+before keying a song whose wave steps read past the table (Commando: travel .96 ->
+2.63 with it on) (`goatwriter/pulse_lap.py`, `tests/test_pulse_spare_laps.py`).
+
+## `--pulse-dwell-long` (the same loops planned past one lap)
+
+`--pulse-dwell` planned as far towards ten minutes as 208 patterns go, instead of
+for one lap: the width runs free across the orderlist's end. Reaches only the
+finished-song spelling (`goatwriter/pulse_dwell_ticks.py`). Thing_on_a_Spring ships
+it, planned for 454 s; its conversion takes about 23 s instead of 1
+(`tests/test_master_fade_restore.py`).
+
+**`--master-fade` on a tune that loops** (v0.5.751). The volume comes back at the
+position past the fade, and where the write follows the status byte it counts on
+every row fetch (`detect.master_fade_every_fetch`). Thing_on_a_Spring ships it.

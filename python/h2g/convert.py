@@ -56,10 +56,13 @@ from .patterns import (DEFAULT_TRACK, GT_COMMAND_FLOOR, GT_DEFAULT_ROWS,
                        PULSE_PHASE_WINDOW_SECONDS, MAX_PATTERNS)
 from .goatwriter.phase_thin import note_span, thin_plan
 from .goatwriter.pulse_carry import lay_running_loops
+from .goatwriter.pulse_carry_stair import lay_stair_loops
 from .goatwriter.call_phase import (ONSET_CALL, STARTUP_RESET_CALLS,
                                     default_startup_calls)
-from .goatwriter.pulse_dwell import lay_dwelling_loops
+from .goatwriter.pulse_dwell import PULSE_DWELL_SECONDS, lay_dwelling_loops
 from .goatwriter.pulse_dwell_ticks import dwell_song, read_dwell
+from .goatwriter.pulse_lap import (lay_spare_laps, read_lap_plans,
+                                   window_rows)
 from .ilv_arp_default import ilv_default_arps
 from .master_fade import (park_end_wave as _mf_park_wave,
                           park_end_volume as _mf_park_end,
@@ -401,6 +404,14 @@ def _master_fade_positions(tracks: List[List[int]], fade: tuple,
             if (seen is not None and last >= 1 and base - last == 0
                     and (last - 1) in marks):
                 marks[last] = MASTER_FADE_TUNE_END
+            # The fetch spelling clamps with `CMP #$0F / BCC / LDA #$0F`, so
+            # past `base` the subtraction wraps and the next fetch writes $0F
+            # again (Thing_on_a_Spring, position $48; the list then loops).
+            # The per-frame spelling skips the store there and needs nothing.
+            if seen is not None and marks:
+                after = [at for at in seen if base < at <= last]
+                if after:
+                    marks[min(after)] = 0x0F
         out.append(marks)
     return out
 
@@ -527,9 +538,12 @@ def convert(sid_path: str, log: Logger = print,
             ilv_start_cutoff: bool = False,
             drum_alt_sweep: bool = False,
             pulse_phase_passes: bool = False,
+            pulse_phase_spare_laps: bool = False,
             pulse_phase_thin: bool = False,
             pulse_carry: bool = False,
+            pulse_carry_stair: bool = False,
             pulse_dwell: bool = False,
+            pulse_dwell_long: bool = False,
             pulse_lo_phase: bool = False,
             filter_strike_lag: bool = False,
             filter_priority: bool = False,
@@ -1185,6 +1199,25 @@ def convert(sid_path: str, log: Logger = print,
     phase the original reaches there. Needs `pulse_phase`. Per song and off
     by default (5_Title_Tunes).
 
+    pulse_carry_stair lays each of those loops as the player's own staircase
+    (a set row a step, a wait of `delay - 1` calls) over every lap of the
+    sweeps' period, so a later lap costs no pattern and the width runs on
+    over the orderlist's restart (`goatwriter.pulse_carry_stair`). Needs
+    `pulse_phase` and one play call a tick; where it cannot be laid the other
+    pulse options stand. Per song and off by default. Proposed for
+    5_Title_Tunes.
+
+    pulse_phase_spare_laps writes the second pass of the triangle engine's
+    loop out on the finished song (`goatwriter.pulse_lap`), in the pattern
+    slots nothing else took: a play gets a copy carrying the second pass's
+    pulse pointers while a slot is free (the start subtune first, then the
+    copies serving the most rows of the first 180 s at the tune's own call
+    rate, then the most rows), and keeps the first pass's pattern otherwise. No pointer is laid
+    that the first pass did not lay, so the pulse table and every first-pass
+    pattern are the ones without it. Needs `pulse_phase` and the shared-table
+    plan (not `pulse_carry`, `pulse_dwell` or a voice `pulse_phase_passes`
+    wrote out). Per song and off by default (Human_Race).
+
     pulse_carry lays the triangle engine's sweeps as loops that run on
     across the notes of a record (`goatwriter.pulse_carry`): the record's
     pulse pointer is 0 and only a note the running loop does not serve carries
@@ -1207,6 +1240,13 @@ def convert(sid_path: str, log: Logger = print,
     and off by default (Mozart; Monty_on_the_Run, Thing_on_a_Spring,
     Devils_Galop, Confuzion, Battle_of_Britain, Last_V8,
     Geoff_Capes_Strongman_Challenge).
+
+    pulse_dwell_long plans `pulse_dwell_ticks`' loops past one lap, as far
+    towards ten minutes (`pulse_dwell.PULSE_DWELL_SECONDS`) as GoatTracker's
+    patterns go: the width runs free across the orderlist's end, so a file
+    planned for one lap replays the first pass's phases on every later one
+    (Thing_on_a_Spring voice 2, from the second pass). Needs `pulse_dwell`;
+    only the finished-song spelling is reached. Per song, off by default.
 
     phase_split_over_passes lets bit $10's per-note phase clones
     (`arpeggio.pitch_seq_phase_split_plan`) run on a file where the
@@ -2115,6 +2155,9 @@ def convert(sid_path: str, log: Logger = print,
     # alone, exactly as before.
     pulse_plan = None
     dwell_reading = None
+    # What `pulse_phase_spare_laps` writes on the finished song, by voice.
+    lap_plans: dict = {}
+    lap_window: list = []
     set_lo_phase(bool(pulse_lo_phase and pulse_phase))
     set_fold_enabled(bool(pulse_lo_phase and pulse_phase))
     if ((pulse_phase or tie_hold_on) and pulse and group_tempos
@@ -2192,7 +2235,16 @@ def convert(sid_path: str, log: Logger = print,
                           if start is not None else None)
             tie_rows = PULSE_TIE_HOLD_ROWS if tie_hold_on and bounds_sims else 0
 
-            def walk(tie: int, skip: frozenset = frozenset()):
+            stair = bool(pulse_carry_stair and pulse_phase
+                         and not bounds_sims)
+
+            # The anchored voices' second pass, filled by each walk for
+            # `pulse_phase_spare_laps`.
+            second_passes: list = []
+
+            def walk(tie: int, skip: frozenset = frozenset(),
+                     whole: bool = stair):
+                second_passes.clear()
                 return collect_pulse_phases(
                     new_patterns, tracks, walk_tempos, sims, log,
                     free_rows=free_rows, calls_per_frame=calls_per_frame,
@@ -2200,8 +2252,12 @@ def convert(sid_path: str, log: Logger = print,
                     parity=(parity_records(sid, det, sims, multiplier, lead)
                             if start is not None else frozenset()),
                     tie_hold=tie, notes=bool(pulse_phase),
-                    unroll_passes=bool(pulse_phase and pulse_phase_passes),
-                    tie_skip=skip)
+                    unroll_passes=bool(pulse_phase
+                                       and (pulse_phase_passes or whole)),
+                    laps=(second_passes if pulse_phase
+                          and pulse_phase_spare_laps and not bounds_sims
+                          else None),
+                    tie_skip=skip, whole_period=whole)
 
             plan = walk(tie_rows)
             shed: frozenset = frozenset()
@@ -2266,6 +2322,18 @@ def convert(sid_path: str, log: Logger = print,
                     if ti not in written:
                         tracks[ti] = list(kept)
             table = None
+            if plan and stair:
+                pulse_plan = lay_stair_loops(
+                    sid, det, _instruments_used(det, None, lead), multiplier,
+                    plan, sims, tracks, new_patterns, walk_tempos, event_rows,
+                    start, lead, MAX_PATTERNS, log)
+                if pulse_plan is None:
+                    # The laps were written for loops that cost no pattern:
+                    # walk the orderlists again without them.
+                    tracks[:] = [list(t) for t in snapshot]
+                    plan = walk(tie_rows, shed, False)
+                else:
+                    plan = None
             if plan and pulse_dwell and pulse_phase and not bounds_sims:
                 begin = (startup_phase(sid, det, multiplier, group_tempos)
                          if skip_gate else None)
@@ -2435,6 +2503,18 @@ def convert(sid_path: str, log: Logger = print,
                 # A record laid with a lead-in row (`lead_in_records`) takes
                 # the pattern slots the other records and the later passes
                 # leave.
+                # Read as rows before the copies below renumber the
+                # positions.
+                lap_plans.update(read_lap_plans(
+                    second_passes, tracks, new_patterns, index,
+                    parity=bool(parity_to)))
+                if lap_plans:
+                    groups = len(tracks) // 3
+                    lap_window[:] = window_rows(
+                        walk_tempos,
+                        [sid.is_cia_timed(g if groups == subtunes_before
+                                          else 0) for g in range(groups)],
+                        PULSE_PHASE_WINDOW_SECONDS)
                 _apply_pulse_phase_late_last(
                     new_patterns, tracks, writes, index, log,
                     late=(lead_in_records(sid, det, lead, multiplier)
@@ -2793,7 +2873,9 @@ def convert(sid_path: str, log: Logger = print,
                 **({} if rests is None else {"rests": rests}))
         if dwell_reading is not None and not dwell_declined:
             # Last of the pulse passes, for the same reasons.
-            dwelt = dwell_song(sng, dwell_reading, multiplier, log)
+            dwelt = dwell_song(
+                sng, dwell_reading, multiplier, log,
+                reach=PULSE_DWELL_SECONDS if pulse_dwell_long else 0.0)
             if dwelt is None:
                 dwell_declined.append(True)
             sng = dwelt or sng
@@ -2822,6 +2904,13 @@ def convert(sid_path: str, log: Logger = print,
             # its rows mid-song stalls every voice whose gatetimer the new
             # row does not reach (goatwriter.row_gatetimer).
             sng = _fit_row_gatetimers(sng, multiplier, row_ticks, log)
+        if lap_plans:
+            # Last of all: it takes the pattern slots every other pass left.
+            sng = lay_spare_laps(
+                sng, lap_plans,
+                (max(0, getattr(sid, "start_song", 1) - 1)
+                 if len(tracks) // 3 == subtunes_before else 0),
+                lap_window, log)
         return sng
 
     dwell_declined: List[bool] = []

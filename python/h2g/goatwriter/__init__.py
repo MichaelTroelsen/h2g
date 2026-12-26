@@ -625,6 +625,10 @@ from .pulse_carry import (FALLING, MAX_RUN, _choose, _cycle,  # noqa: F401
                           _decide, _fit, _Note, _Play, _read_plays,
                           _running_loop_rows, _serve, _sim_at, _Sweep,
                           _Voices, _write, lay_running_loops)
+from .pulse_carry_stair import (READ_BACK_SECONDS, Stair,  # noqa: F401
+                                _play, _voice_rows, lay_stair_loops,
+                                stair_rows)
+from .pulse_carry_stair import _notes  # noqa: F401
 from .pulse_dwell import (GT_MAX_PATTERN_ROWS, MODULATION_MAX,  # noqa: F401
                           MODULATION_MIN, PULSE_DWELL_SECONDS, Clock, Entry,
                           Loop, _apart, _Block, _blocks_of, _choose_blocks,
@@ -637,13 +641,15 @@ from .pulse_dwell_ticks import (_join, ANCHORS, DwellReading,  # noqa: F401
                                 STILL, StepLoop, TickRow, Track, Use,
                                 _CMD_SETTEMPO, _RECORD_PULSE, _RECORD_VIBRATO,
                                 _carried_rows,
-                                _dwell_song, _entry_key, _free_rows,
+                                _dwell_song, _entry_key, _free_rows, _furthest,
                                 _keep_low_nibble, _miss, _Order, _packs,
                                 _Program, _reach, _reset_rows, _runs, _signed,
                                 _silent_twins, _slope, choose, dwell_song,
                                 entry_uses, fit_table, lay_leads, loop_shape,
                                 plan_rows, read_dwell, read_track, replan,
                                 spread, walk_group)
+from .pulse_lap import (CIA_HZ, LapPlan, VBI_HZ,  # noqa: F401
+                        lay_spare_laps, read_lap_plans, window_rows)
 from .build import (_arp_phase_distinct, _block_is_steady, _build_sng,
                     _build_sng_split, _heard_splits, _RetryDeadBlocks,
                     _note_split_displaces, _RetrySplit, build_sng,

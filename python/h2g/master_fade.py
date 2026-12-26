@@ -1,7 +1,9 @@
 """Which orderlist positions a position-driven master volume is ever written at.
 
-The row-fetch spelling of the volume (`detect.master_fade_is_fetch`; Confuzion
-`$0956`) writes `$D418` from inside the row fetch, and only for a row whose
+The row-fetch spelling of the volume (`detect.master_fade_is_fetch`) writes
+`$D418` from inside the row fetch -- on every row in most players
+(`detect.master_fade_every_fetch`), while Confuzion's
+`$0956` writes `$D418` from inside the row fetch, and only for a row whose
 status byte has bit 7 (the row that names an instrument). The level a
 position gives is therefore on the chip only if some voice fetches such a row
 while that position is current; Confuzion's last four positions hold one
@@ -15,7 +17,7 @@ from __future__ import annotations
 
 from typing import Dict, List
 
-from .detect import Detection
+from .detect import Detection, master_fade_every_fetch
 from .sidfile import SidFile
 
 MAX_TICKS = 1 << 20
@@ -31,6 +33,10 @@ def written_positions(sid: SidFile, det: Detection, tracks: List[List[int]],
     player looks one byte ahead for `$FF`), after that fetch's own write; the
     voices fetch in the order 2, 1, 0 within a tick. The walk ends when any
     voice reaches the orderlist's end: the player stops the tune there.
+
+    Where the write is behind the instrument byte (Confuzion) only such a
+    fetch counts; where it follows the status byte every fetch does
+    (`detect.master_fade_every_fetch`).
     """
     from .patterns import decode_entry
     cache: Dict[int, List[tuple]] = {}
@@ -44,6 +50,7 @@ def written_positions(sid: SidFile, det: Detection, tracks: List[List[int]],
             cache[entry] = ev
         return cache[entry]
 
+    every = master_fade_every_fetch(sid)
     bodies: List[List[int]] = []
     for v in range(3):
         body: List[int] = []
@@ -75,7 +82,7 @@ def written_positions(sid: SidFile, det: Detection, tracks: List[List[int]],
                 nxt[v] = MAX_TICKS
                 continue
             wait, rec, _note = evs[evi[v]]
-            if rec is not None:
+            if every or rec is not None:
                 seen.setdefault(pos[voice], t)
             evi[v] += 1
             if evi[v] >= len(evs):
