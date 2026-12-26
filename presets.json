@@ -1,5 +1,5 @@
 {
-  "generator": "h2g 0.5.749 presets.py",
+  "generator": "h2g 0.5.750 presets.py",
   "corpus": "..\\..\\c64server\\SIDM2\\SID\\Hubbard_Rob",
   "always": {
     "format": "gts5",
@@ -3842,10 +3842,10 @@
       "prev_class_firstwave": true,
       "regrid": true,
       "regrid_full_debt": true,
-      "regrid_phase": true,
       "regrid_park": true,
       "regrid_park_shift": 16,
-      "regrid_per_play": true
+      "regrid_per_play": true,
+      "regrid_phase": true
     },
     "Sun_Never_Shines.sid": {
       "max_rows": 94,
