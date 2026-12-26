@@ -1,5 +1,5 @@
 {
-  "generator": "h2g 0.5.750 presets.py",
+  "generator": "h2g 0.5.751 presets.py",
   "corpus": "..\\..\\c64server\\SIDM2\\SID\\Hubbard_Rob",
   "always": {
     "format": "gts5",
@@ -106,9 +106,9 @@
         62
       ],
       "hard_restart_frames": 3,
+      "pulse_carry_stair": true,
       "pulse_phase": true,
-      "pulse_phase_passes": true,
-      "pulse_carry_stair": true
+      "pulse_phase_passes": true
     },
     "ACE_II.sid": {
       "max_rows": 128,
@@ -4037,8 +4037,6 @@
       "bytes": 18578,
       "subtunes": 1,
       "rows": 17381,
-      "master_fade": true,
-      "pulse_dwell_long": true,
       "multiplier": 2,
       "drum_fall_loop": true,
       "drum_pre_onset": true,
@@ -4107,8 +4105,10 @@
         61,
         62
       ],
+      "master_fade": true,
       "prev_class_firstwave": true,
       "pulse_dwell": true,
+      "pulse_dwell_long": true,
       "pulse_phase": true,
       "triangle_loop": true
     },
