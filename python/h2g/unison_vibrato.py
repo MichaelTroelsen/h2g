@@ -101,14 +101,18 @@ MEASURED_START = {
 }
 
 
-def counter_cells(sid: SidFile, det: Detection) -> Optional[Tuple[int, int]]:
+def counter_cells(sid: SidFile, det: Detection,
+                  index_cells: Optional[Callable[[int], int]] = None
+                  ) -> Optional[Tuple[int, int]]:
     """(counter, direction) base addresses of the classic update, or None.
 
     Read where the update follows the split directly -- `LDA dir,X / BPL /
     DEC ctr,X ... INC dir,X / BPL / INC ctr,X / LDA bound,X / CMP ctr,X /
     BCS / STA ctr,X / DEC dir,X / DEC ctr,X` (the clamp-then-step-back top,
     period `2 * bound`), all absolute,X. Any other spelling is None: the
-    simulation below is this update's, and only this one's.
+    simulation below is this update's, and only this one's. `index_cells`
+    reads a cell the init run left, for a clear loop that loads its index from
+    one (`_other_writer`).
     """
     if (det.vibrato_offset is None or det.triangle_vibrato is not None
             or det.table_vibrato is not None or det.vibrato_dwell
@@ -138,7 +142,8 @@ def counter_cells(sid: SidFile, det: Detection) -> Optional[Tuple[int, int]]:
     if not (w(11) == dirc and w(16) == ctr and w(22) == ctr
             and w(27) == ctr and w(30) == dirc and w(33) == ctr):
         return None
-    if _other_writer(d, ctr, dirc, {at + i for i in (5, 10, 15, 26, 29, 32)}):
+    if _other_writer(d, ctr, dirc, {at + i for i in (5, 10, 15, 26, 29, 32)},
+                     index_cells):
         return None
     return ctr, dirc
 
@@ -229,6 +234,29 @@ _Y_STEPS = (0x88, 0xC8)                         # DEY INY
 _BRANCHES = (0x10, 0x30, 0x50, 0x70, 0x90, 0xB0, 0xD0, 0xF0)
 
 
+def _loop_index(d: bytes, i: int, op: int,
+                index_cells: Callable[[int], int]) -> Optional[int]:
+    """The start index of the loop the indexed store at `i` sits in, where the
+    instruction in front of the loop's head is `LDX abs` / `LDY abs`: the value
+    of that cell. W.A.R._Preview `$0824 LDX $0D21` (the voice count the init
+    stores) heads the new-song clear `STA $0CDB,X ... STA $0CED,X / DEX / BPL`,
+    which ends three voices up and never reaches the counters at `$0CFD`."""
+    steps, load = (_Y_STEPS, 0xAC) if op == 0x99 else (_X_STEPS, 0xAE)
+    for j in range(i + 3, min(len(d) - 2, i + 19)):
+        if d[j] in steps and d[j + 1] in _BRANCHES:
+            rel = d[j + 2] - 0x100 if d[j + 2] & 0x80 else d[j + 2]
+            head = j + 3 + rel
+            # The head is the loop body's first instruction: the load of the
+            # index sits in front of it, up to the body's own `LDA #imm`.
+            for k in (head - 3, head - 5):
+                if 0 <= k <= i and d[k] == load:
+                    try:
+                        return index_cells(d[k + 1] | d[k + 2] << 8)
+                    except LookupError:
+                        return None
+    return None
+
+
 def _loop_tail(d: bytes, i: int, op: int) -> bool:
     """The store at `i` is in a loop's body: within 16 bytes after it an
     index step is followed by a branch backward over the store (`STA base,X
@@ -246,7 +274,8 @@ _LOAD_INDEX = (0xA2, 0xA0)                      # LDX # / LDY #
 _CLEAR_REACH = 0x80
 
 
-def _other_writer(d: bytes, ctr: int, dirc: int, own: set) -> bool:
+def _other_writer(d: bytes, ctr: int, dirc: int, own: set,
+                  index_cells: Optional[Callable[[int], int]] = None) -> bool:
     """True where a byte triple outside the update spells a write that can
     land on a counter or direction cell -- an init-time clear, which makes
     the image's bytes the wrong start state (Shockway_Rider, Spellbound;
@@ -271,6 +300,9 @@ def _other_writer(d: bytes, ctr: int, dirc: int, own: set) -> bool:
             if d[j] in _LOAD_INDEX:
                 reach = d[j + 1]
                 break
+        if index_cells is not None:
+            start = _loop_index(d, i, op, index_cells)
+            reach = reach if start is None else start
         if any(a < c <= a + reach for c in cells):
             return True
     return False

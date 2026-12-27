@@ -22,6 +22,8 @@ import json
 import pathlib
 import sys
 
+import pytest
+
 from corpus import CORPUS, needs_corpus  # noqa: E402
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1]))
@@ -29,6 +31,7 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1]))
 import fidelity as F  # noqa: E402
 import songview  # noqa: E402
 from h2g.patterns import MAX_PATTERNS  # noqa: E402
+from preset_conversions import SONGS, preset_convert  # noqa: E402
 
 MAX_TABLELEN = 255          # gcommon.h
 POINTERS = {"WTBL": "wave_ptr", "PTBL": "pulse_ptr", "FTBL": "filt_ptr"}
@@ -192,8 +195,43 @@ def test_the_packed_size_charges_a_command_change_two_bytes():
     assert packed_pattern_size(rests) == 2 + 2
 
 
+# The corpus walks below are one case per tune, so that xdist workers share
+# them; `scope="module"` keeps one tune's cases together, so that the worker
+# holding them converts it once.
+per_song = pytest.mark.parametrize("name", SONGS, scope="module")
+
+
+def _presets():
+    return json.loads((pathlib.Path(__file__).resolve().parents[2]
+                       / "presets.json").read_text(encoding="utf-8"))
+
+
+def _packed_walk(name):
+    """`({(name, forced): over}, walked, worst)` for one tune, both arms."""
+    doc = _presets()
+    bad, worst, walked = {}, 0, 0
+    path = CORPUS / name
+    for forced in (False, True):
+        opts = F._preset_opts(doc, path.name)
+        if forced:
+            opts["pulse_phase"] = True
+        try:
+            blob = preset_convert(path, opts)
+        except Exception:                              # noqa: BLE001
+            continue                                   # SURVEY.md's business
+        walked += 1
+        song = songview.parse_sng(blob)
+        sizes = [packed_pattern_size(_pattern_rows(p)) for p in song.patterns]
+        worst = max(worst, max(sizes, default=0))
+        over = [(i, n) for i, n in enumerate(sizes) if n > PACKED_PATTERN_LIMIT]
+        if over:
+            bad[(path.name, forced)] = over
+    return bad, walked, worst
+
+
 @needs_corpus
-def test_no_corpus_conversion_packs_a_pattern_past_256_bytes():
+@per_song
+def test_no_corpus_conversion_packs_a_pattern_past_256_bytes(name):
     """The guard the Rasputin refusal was missing. Every shipped conversion's
     patterns pack inside greloc.c's limit; a writer that puts a command on
     most rows of a long pattern (CMD_SETPULSEPTR under `pulse_phase` did) is
@@ -201,44 +239,38 @@ def test_no_corpus_conversion_packs_a_pattern_past_256_bytes():
     the presets AND with `pulse_phase` forced on: the presets reach that
     writer on few files, and the forced arm is where the budget earns its
     keep (Rasputin at -S2 is in it)."""
-    doc = json.loads((pathlib.Path(__file__).resolve().parents[2]
-                      / "presets.json").read_text(encoding="utf-8"))
-    bad, worst, walked = {}, 0, 0
-    for path in sorted(CORPUS.glob("*.sid")):
-        for forced in (False, True):
-            opts = F._preset_opts(doc, path.name)
-            if forced:
-                opts["pulse_phase"] = True
-            try:
-                blob = F.convert(str(path), log=lambda m: None, **opts)
-            except Exception:                              # noqa: BLE001
-                continue                                   # SURVEY.md's business
-            walked += 1
-            song = songview.parse_sng(blob)
-            sizes = [packed_pattern_size(_pattern_rows(p)) for p in song.patterns]
-            worst = max(worst, max(sizes, default=0))
-            over = [(i, n) for i, n in enumerate(sizes) if n > PACKED_PATTERN_LIMIT]
-            if over:
-                bad[(path.name, forced)] = over
+    bad, _, _ = _packed_walk(name)
     assert not bad, bad
+
+
+@needs_corpus
+def test_the_packed_size_walk_is_not_vacuous():
+    """The per-tune cases above pass on a tune that does not convert, so the
+    number of conversions they measure is checked here. Both counts only grow,
+    so the walk stops once both hold; smallest files first, being quickest."""
+    worst, walked = 0, 0
+    for path in sorted(CORPUS.glob("*.sid"), key=lambda p: (p.stat().st_size, p.name)):
+        _, n, w = _packed_walk(path.name)
+        walked += n
+        worst = max(worst, w)
+        if walked > 100 and worst > 0:
+            break
     assert walked > 100, f"only {walked} conversions walked -- the walk is vacuous"
     assert worst > 0, "no pattern measured -- the walk is vacuous"
 
 
 @needs_corpus
-def test_no_corpus_conversion_builds_a_table_gt2reloc_would_refuse():
-    doc = json.loads((pathlib.Path(__file__).resolve().parents[2]
-                      / "presets.json").read_text(encoding="utf-8"))
+@per_song
+def test_no_corpus_conversion_builds_a_table_gt2reloc_would_refuse(name):
+    path = CORPUS / name
     bad = {}
-    for path in sorted(CORPUS.glob("*.sid")):
-        try:
-            blob = F.convert(str(path), log=lambda m: None,
-                             **F._preset_opts(doc, path.name))
-        except Exception:                              # noqa: BLE001
-            continue                                   # SURVEY.md's business
-        errs = table_errors(blob)
-        if errs:
-            bad[path.name] = errs
+    try:
+        blob = preset_convert(path, F._preset_opts(_presets(), path.name))
+    except Exception:                              # noqa: BLE001
+        return                                     # SURVEY.md's business
+    errs = table_errors(blob)
+    if errs:
+        bad[path.name] = errs
     assert not bad, bad
 
 
@@ -259,7 +291,8 @@ def test_the_three_files_with_command_range_opcodes_are_clean():
 
 
 @needs_corpus
-def test_no_corpus_conversion_emits_more_patterns_than_goattracker_holds():
+@per_song
+def test_no_corpus_conversion_emits_more_patterns_than_goattracker_holds(name):
     """W_A_R converted to 209 patterns against GoatTracker's MAX_PATT of 208
     (gcommon.h:30, mirrored as patterns.MAX_PATTERNS): gt2reloc packed it and
     returned SUCCESS, survey.py counted it converted, the byte-exact fixture
@@ -267,18 +300,15 @@ def test_no_corpus_conversion_emits_more_patterns_than_goattracker_holds():
     subtune 0 at its default tick. `tracks.legalise_restarts` now declines the
     silent park when the table is full, but nothing asserted the invariant
     itself. This does."""
-    doc = json.loads((pathlib.Path(__file__).resolve().parents[2]
-                      / "presets.json").read_text(encoding="utf-8"))
+    path = CORPUS / name
     bad = {}
-    for path in sorted(CORPUS.glob("*.sid")):
-        try:
-            blob = F.convert(str(path), log=lambda m: None,
-                             **F._preset_opts(doc, path.name))
-        except Exception:                              # noqa: BLE001
-            continue                                   # SURVEY.md's business
-        song = songview.parse_sng(blob)
-        if len(song.patterns) > MAX_PATTERNS:
-            bad[path.name] = len(song.patterns)
+    try:
+        blob = preset_convert(path, F._preset_opts(_presets(), path.name))
+    except Exception:                              # noqa: BLE001
+        return                                     # SURVEY.md's business
+    song = songview.parse_sng(blob)
+    if len(song.patterns) > MAX_PATTERNS:
+        bad[path.name] = len(song.patterns)
     assert not bad, bad
 
 

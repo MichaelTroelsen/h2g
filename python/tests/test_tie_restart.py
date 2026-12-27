@@ -34,6 +34,7 @@ from h2g.goatwriter import note_passes as GN
 from songview import parse_sng
 
 from corpus import CORPUS, needs_corpus
+from preset_conversions import SONGS, preset_convert
 
 REPO_ROOT = pathlib.Path(__file__).resolve().parents[2]
 REST = G.GT_REST
@@ -402,8 +403,14 @@ MOVERS = {
 }
 
 
+def _converting_songs():
+    return json.loads((REPO_ROOT / "presets.json").read_text(
+        encoding="utf-8"))["songs"]               # the 89 that convert
+
+
 @needs_corpus
-def test_the_option_moves_exactly_the_familys_heard_files():
+@pytest.mark.parametrize("name", SONGS, scope="module")
+def test_the_option_moves_exactly_the_familys_heard_files(name):
     """Under the shipped presets, forcing the option on moves these 26 and
     nothing else -- every one of them in the family (at 6e467ff + this
     change; a sibling merge re-takes the set). Action_Biker and
@@ -413,23 +420,33 @@ def test_the_option_moves_exactly_the_familys_heard_files():
     Action_Biker's 1 is then a quiet restart, so only the copy moves).
     Spellbound joined with `detect.GATE_HOLD_ZP_SHAPE`: until its player
     read as a gate-hold one it emitted no tie for the option to act on
-    (tests/test_gate_hold_zp.py)."""
+    (tests/test_gate_hold_zp.py).
+
+    One case per tune; that every member of MOVERS has a case that converts
+    it is `test_every_mover_is_among_the_tunes_the_option_is_tried_on`."""
     from h2g.detect import detect
     from h2g.sidfile import load_sid
-    songs = json.loads((REPO_ROOT / "presets.json").read_text(
-        encoding="utf-8"))["songs"]               # the 89 that convert
-    moved = set()
-    for path in sorted(CORPUS.glob("*.sid")):
-        if path.name not in songs:
-            continue
-        old, _ = _convert(path.name, tie_restart=False)
-        new, _ = _convert(path.name, tie_restart=True)
-        if new != old:
-            moved.add(path.name)
-            sid = load_sid(str(path))
-            assert G.classic_tie_restart_family(
-                sid, detect(sid, lambda *a, **k: None)), path.name
-    assert moved == MOVERS, (sorted(moved - MOVERS), sorted(MOVERS - moved))
+    if name not in _converting_songs():
+        return
+    path = CORPUS / name
+    opts = _preset_opts(name)
+    old = preset_convert(path, dict(opts, tie_restart=False))
+    new = preset_convert(path, dict(opts, tie_restart=True))
+    if new != old:
+        sid = load_sid(str(path))
+        assert G.classic_tie_restart_family(
+            sid, detect(sid, lambda *a, **k: None)), path.name
+    assert (new != old) == (name in MOVERS), (
+        name, "moved" if new != old else "did not move")
+
+
+@needs_corpus
+def test_every_mover_is_among_the_tunes_the_option_is_tried_on():
+    """The other half of the set equality: a MOVERS name that no case above
+    converts would be asserted about by nobody."""
+    songs = _converting_songs()
+    tried = {p.name for p in CORPUS.glob("*.sid") if p.name in songs}
+    assert MOVERS <= tried, sorted(MOVERS - tried)
 
 
 def test_the_option_is_in_the_always_block_and_the_cli(capsys):

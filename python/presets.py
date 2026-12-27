@@ -568,8 +568,9 @@ EXCLUDED_FROM_ALWAYS = {
     # of several ticks a row or a step every few). Needs `pulse_phase`. Mozart.
     "pulse_dwell",
     # Per song and never a default: `pulse_dwell_ticks`' loops planned past
-    # one lap, as far as the patterns go (the width runs free across the
-    # orderlist's end). Needs `pulse_dwell`. Thing_on_a_Spring.
+    # one lap, as far as the patterns and orderlists go (the width runs free
+    # across the orderlist's end). Needs `pulse_dwell`. Thing_on_a_Spring;
+    # proposed for Master_of_Magic beside `pulse_phase_lap_recut`.
     "pulse_dwell_long",
     # Per song and never a default: the plain accumulate pulse engine's phase
     # planned like the triangle's (`goatwriter.lo_phase`), each note opening

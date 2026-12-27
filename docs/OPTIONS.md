@@ -4789,7 +4789,9 @@ a turn is a `CMD_SETPULSEPTR` on its row, and a width is set only where the
 voice changes record. It costs patterns: the first three minutes are written
 step by step, and the rest of ten minutes plays, for each block, the stored one
 whose width is nearest the original's (v0.5.747; Mozart would need 427 patterns
-to be exact). A player that runs several ticks a row, or steps the width every
+to be exact). Since v0.5.753 those later laps are chosen pattern by pattern with
+the width carried from one to the next, never outside the range the original's
+voice itself covers (`goatwriter/pulse_dwell_laps.py`). A player that runs several ticks a row, or steps the width every
 few ticks, is laid on the finished song instead (`goatwriter/pulse_dwell_ticks.py`,
 v0.5.748): the step delay is part of the phase, and a turn inside a row is a lead
 into the other loop. Those loops are planned over three minutes or one lap of the
@@ -4846,7 +4848,12 @@ before keying a song whose wave steps read past the table (Commando: travel .96 
 for one lap: the width runs free across the orderlist's end. Reaches only the
 finished-song spelling (`goatwriter/pulse_dwell_ticks.py`). Thing_on_a_Spring ships
 it, planned for 454 s; its conversion takes about 23 s instead of 1
-(`tests/test_master_fade_restore.py`).
+(`tests/test_master_fade_restore.py`). Where a voice's orderlist would pass 254
+entries, the plays that make it too long are joined into longer patterns until
+the list holds them (v0.5.753); Master_of_Magic is then planned for 600 s and
+Commodore_64_Music_Examples for 561 s, and both ship it. With
+`--pulse-phase-lap-recut` beside it, later laps also name the pointers of a
+record that does not dwell (`tests/test_pulse_dwell_list_room.py`).
 
 **`--master-fade` on a tune that loops** (v0.5.751). The volume comes back at the
 position past the fade, and where the write follows the status byte it counts on
@@ -4860,7 +4867,8 @@ neighbours until the table holds them: up to 128 rows a pattern, 256 packed byte
 and 254 orderlist entries. The rows played do not change, only where a pattern
 ends; the orderlist loops to the lap whose widths the next one is nearest. Laps
 that start inside ten minutes are added while they fit. Needs `--pulse-phase`.
-Human_Race, Game_Killer, Ninja and Crazy_Comets ship it. Never key Commando
+Human_Race, Game_Killer, Ninja, Crazy_Comets and, since v0.5.753, Hunter_Patrol
+and Master_of_Magic ship it. Never key Commando
 (`goatwriter/pulse_recut.py`, `tests/test_pulse_lap_recut.py`).
 
 ## `--master-fade-fetch-row` (each fade step on the row the player writes it)

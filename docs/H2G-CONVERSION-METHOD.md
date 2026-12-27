@@ -18258,3 +18258,29 @@ Moves the wrong way, all at 600 s. Human_Race `poff` 83 -> 82% (one cell's media
 **A cached scan.** `find_freq_table` read the whole file again on every call, 379662 times in one conversion of Monty_on_the_Run; cached, that song converts in 7 s instead of 192.
 
 Pinned by `tests/test_pulse_lap_recut.py`, `test_master_fade_fetch_row.py` and `test_pulse_dwell_speed.py`. (v0.5.752, historical.)
+
+### 7.NEW The orderlist fills before the pattern table, and later laps carry their width
+
+**A list of 254 entries (Master_of_Magic, Commodore_64_Music_Examples).** `pulse_dwell_long` stopped at 337 s on Master_of_Magic with patterns to spare: ten minutes needs 178 patterns but 288 and 282 orderlist entries, and a list holds 254. Joining plays until the list fits plans the whole 600 s, and the planned record's width then equals the original's on every call.
+
+**The recut costs nothing in the first lap (Master_of_Magic, Hunter_Patrol).** An earlier note said it cost Master_of_Magic .0014 aud at 180 s. That is retracted: no register differs from the unkeyed song before 343 s (Hunter_Patrol 229 s), and re-measured the 180 s score does not fall. Storing the same song's patterns in another order moves only the player's cycle counts, and that alone spreads aud by about .0004 at 180 s and .003 at 600 s: use it as the noise floor of a late-song aud delta.
+
+**Later laps with the width carried (Mozart).** The original's width runs on across notes and laps and never comes back into phase inside a lap. Our later laps replayed stored blocks of up to 27 patterns, each with another lap's turns. They are now chosen pattern by pattern with the width carried across. Writing every lap out needs 435 patterns of 208, so most of the late loss remains.
+
+**A vibrato phase that had no room (Lightforce).** The counter model equals the original's cells on all 21728 frames of the lap, but the wavetable held phased programs for 6 of 234 notes. Writing its duplicate programs once gives 150.
+
+| Song | aud, 180 s | aud, 600 s | aud, 180-600 s |
+|---|---|---|---|
+| Master_of_Magic | .9584 -> .9585 | .9475 -> .9544 | .9443 -> .9543 |
+| Hunter_Patrol | .9535 -> .9534 | .9488 -> .9541 | .9470 -> .9544 |
+| Commodore_64_Music_Examples | .9692 -> .9687 | .9587 -> .9639 | .9542 -> .9616 |
+| Mozart | .9589 -> .9589 | .9453 -> .9465 | .9384 -> .9404 |
+| Lightforce | .9565 -> .9571 | .9475 -> .9485 | .9437 -> .9450 |
+
+Lightforce at 180 s: bend .78 -> .97, travel .94 -> .99, depth .82 -> 1.03, slides 1897 -> 2015 (original 2100).
+
+Moves the wrong way. Commodore_64_Music_Examples aud at 180 s, .0005, inside its pattern-order spread. Pulse changes at 600 s: Hunter_Patrol 45813 -> 45802 of 46394, Mozart 47039 -> 47036 of 47039, Master_of_Magic 33309 -> 33310 of 32888. Lightforce loud .9816 -> .9814 at 180 s, and its waveform agreement .99985 -> .99919. Mozart's mean width error in minute 4 rises on two voices (215 -> 240, 185 -> 193) and falls or holds in nearly every later minute.
+
+**Tests.** The corpus walks in `test_table_validation`, `test_pattern_budget`, `test_tie_restart`, `test_hard_restart_grid` and `test_instrument_bound` are one case per tune (or slice), so the suite's workers share them; conversions are cached per process on path and options (`tests/preset_conversions.py`).
+
+Pinned by `tests/test_pulse_dwell_list_room.py`, `test_pulse_dwell_laps.py` and `test_vibrato_phase_lightforce_preview.py`. (v0.5.753, historical.)

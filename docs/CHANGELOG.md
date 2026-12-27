@@ -4,6 +4,10 @@ Versioning: the single source of truth is `__version__` in
 `python/h2g/__init__.py`. Bump the patch on every commit with
 `python python/bump_version.py "short description"`.
 
+## 0.5.753 — 2026-12-27
+
+- Round 66: later passes' pulse, 600 s aud: Master_of_Magic .9475 -> .9544, Hunter_Patrol .9488 -> .9541, Commodore_64_Music_Examples .9587 -> .9639, Mozart .9453 -> .9465; Lightforce's vibrato phase (.9565 -> .9571 at 180 s)
+
 ## 0.5.752 — 2026-12-26
 
 - Round 65: later laps' pulse and volume fades, 600 s aud: Human_Race .9348 -> .9459, Master_of_Magic .9365 -> .9475, Ninja .9372 -> .9450, Zoids .9360 -> .9420, Game_Killer .9354 -> .9398, Spellbound .9399 -> .9424, Crazy_Comets .9266 -> .9290, Chain_Reaction .9366 -> .9381

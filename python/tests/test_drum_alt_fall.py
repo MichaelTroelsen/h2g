@@ -36,6 +36,10 @@ def _lightforce(**extra):
     doc = json.loads(PRESETS.read_text(encoding="utf-8"))
     opts = F._preset_opts(doc, "Lightforce.sid")
     opts.pop("drum_alt_fall", None)
+    # The phase classes are laid in the rows duplicate programs leave
+    # (`vibrato_phase.SHARE_EARLY_VERIFIED`), which writes the two records'
+    # identical fall once; the counts below are of the fall itself.
+    opts["vibrato_phase"] = False
     opts.update(extra)
     return convert(str(CORPUS / "Lightforce.sid"), log=lambda _m: None, **opts)
 

@@ -26,6 +26,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 import presets as P                                   # noqa: E402
 from corpus import CORPUS, needs_corpus               # noqa: E402
+from preset_conversions import SONGS                  # noqa: E402
 
 REPO = Path(__file__).resolve().parents[2]
 COMMANDO = REPO / "Commando.sid"
@@ -124,24 +125,54 @@ def test_it_costs_ten_conversions_and_no_emulation(monkeypatch):
     assert n["c"] == 10
 
 
+def _shipped():
+    import json
+    return json.loads((REPO / "presets.json").read_text(encoding="utf-8"))
+
+
+def _classify(name, e):
+    """The pre-check's answer for one shipped entry."""
+    base = {k: e[k] for k in ("max_rows", *P.TOGGLES) if k in e}
+    out = {k: v for k, v in e.items() if k in P.FIDELITY_TOGGLES and v}
+    key = (name, repr(sorted(base.items())), repr(sorted(out.items())))
+    if key not in _CLASSIFIED:
+        _CLASSIFIED[key] = P._hard_restart_grid_inert(CORPUS / name, base, out)
+    return _CLASSIFIED[key]
+
+
+_CLASSIFIED: dict = {}
+
+
+@needs_corpus
+@pytest.mark.parametrize("name", SONGS, scope="module")
+def test_the_corpus_census_classifies_every_shipped_song(name):
+    """One case per tune, so that xdist workers share the census: the pre-check
+    converts each shipped entry's grid, and what the answers have to add up to
+    is the test below."""
+    e = _shipped()["songs"].get(name)
+    if e is not None:
+        _classify(name, e)
+
+
 @needs_corpus
 def test_the_corpus_splits_and_the_split_is_not_all_one_way():
     """A pre-check that skipped everything, or nothing, would be a bug wearing
     a measurement. Kept as a range rather than a count so the corpus can grow
-    without the test lying; the exact figure is graded in the docstring."""
-    import json
-    doc = json.loads((REPO / "presets.json").read_text(encoding="utf-8"))
+    without the test lying; the exact figure is graded in the docstring.
+
+    Every shipped song is classified by the cases above; this one only has to
+    find one of each, and stops when it has (smallest files first)."""
+    present = [(name, e) for name, e in sorted(_shipped()["songs"].items())
+               if (CORPUS / name).exists()]
+    assert len(present) > 80, "the corpus census did not run"
     inert = live = 0
-    for name, e in sorted(doc["songs"].items()):
-        p = CORPUS / name
-        if not p.exists():
-            continue
-        base = {k: e[k] for k in ("max_rows", *P.TOGGLES) if k in e}
-        out = {k: v for k, v in e.items() if k in P.FIDELITY_TOGGLES and v}
-        if P._hard_restart_grid_inert(p, base, out):
+    for name, e in sorted(present,
+                          key=lambda t: ((CORPUS / t[0]).stat().st_size, t[0])):
+        if _classify(name, e):
             inert += 1
         else:
             live += 1
-    assert inert + live > 80, "the corpus census did not run"
+        if inert and live:
+            break
     assert inert > 0, "nothing is inert: the skip can never fire"
     assert live > 0, "everything is inert: the pass would never run at all"

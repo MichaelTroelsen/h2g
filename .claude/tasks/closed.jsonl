@@ -2253,3 +2253,7 @@
 {"id":"five-title-tunes-later-loop-passes","title":"5_Title_Tunes: the loss that starts at minute three","closed_by":"6012f55","reason":"Round 64 joined and landed as v0.5.751 (runs.jsonl)."}
 {"id":"human-race-late-loss","title":"Human_Race: why it falls from minute two on","closed_by":"6012f55","reason":"Round 64 joined and landed as v0.5.751 (runs.jsonl)."}
 {"id":"tarzan-duration-gated-vibrato-from-zero-page-counters","title":"Tarzan: the duration-gated vibrato at one call a frame","closed_by":"6012f55","reason":"Round 64 joined and landed as v0.5.751 (runs.jsonl)."}
+{"id":"master-fade-on-four-more-songs","title":"Master_of_Magic, Spellbound, Zoids, Chain_Reaction: the volume fade between passes","closed_by":"a0af66d","reason":"Round 65 joined and landed as v0.5.752 (runs.jsonl)."}
+{"id":"w-a-r-duration-gated-vibrato-at-four-calls-a-frame","title":"W_A_R: the duration-gated vibrato at four calls a frame","closed_by":"a0af66d","reason":"Round 65 joined and landed as v0.5.752 (runs.jsonl)."}
+{"id":"human-race-second-pass-pulse-without-free-patterns","title":"Human_Race: the second pass still replays the first pass pulse","closed_by":"a0af66d","reason":"Round 65 joined and landed as v0.5.752 (runs.jsonl)."}
+{"id":"pulse-dwell-long-on-three-more-songs","title":"Battle_of_Britain, Confuzion, Monty_on_the_Run: pulse_dwell_long, and faster planning","closed_by":"a0af66d","reason":"Round 65 joined and landed as v0.5.752 (runs.jsonl)."}

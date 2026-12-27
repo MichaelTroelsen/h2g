@@ -35,6 +35,7 @@ import fidelity as F  # noqa: E402
 import songview  # noqa: E402
 from h2g import goatwriter as G  # noqa: E402
 from h2g import patterns as P  # noqa: E402
+from preset_conversions import SONGS, preset_convert  # noqa: E402
 
 
 def _flat(rows):
@@ -139,23 +140,39 @@ def _presets():
                        / "presets.json").read_text(encoding="utf-8"))
 
 
+def _compare_readers(name):
+    """How many patterns of one tune's preset conversion the two readers were
+    compared on; 0 for a tune that does not convert."""
+    try:
+        blob = preset_convert(CORPUS / name, F._preset_opts(_presets(), name))
+    except Exception:                                  # noqa: BLE001
+        return 0
+    compared = 0
+    for flat in songview.parse_sng(blob).patterns:
+        rows = _pattern_rows(flat)
+        assert G.pattern_rows(flat) == rows
+        assert G.packed_pattern_size(rows) == packed_pattern_size(rows)
+        compared += 1
+    return compared
+
+
 @needs_corpus
-def test_the_two_readers_agree_on_the_corpus():
+@pytest.mark.parametrize("name", SONGS, scope="module")
+def test_the_two_readers_agree_on_the_corpus(name):
     """goatwriter's copy of the arithmetic against test_table_validation's,
     on every pattern of every preset conversion -- rows and size both."""
-    doc = _presets()
+    _compare_readers(name)
+
+
+@needs_corpus
+def test_the_two_readers_are_compared_on_enough_patterns():
+    """The per-tune cases above pass on a tune that does not convert. The
+    count only grows, so the walk stops once it is past the floor."""
     compared = 0
-    for path in sorted(CORPUS.glob("*.sid")):
-        try:
-            blob = F.convert(str(path), log=lambda m: None,
-                             **F._preset_opts(doc, path.name))
-        except Exception:                              # noqa: BLE001
-            continue
-        for flat in songview.parse_sng(blob).patterns:
-            rows = _pattern_rows(flat)
-            assert G.pattern_rows(flat) == rows
-            assert G.packed_pattern_size(rows) == packed_pattern_size(rows)
-            compared += 1
+    for path in sorted(CORPUS.glob("*.sid"), key=lambda p: (p.stat().st_size, p.name)):
+        compared += _compare_readers(path.name)
+        if compared > 1000:
+            break
     assert compared > 1000, compared
 
 

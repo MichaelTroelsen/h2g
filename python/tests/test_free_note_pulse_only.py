@@ -251,8 +251,10 @@ def lightforce():
     from h2g.goatwriter import filter_priority as fp
     with pytest.MonkeyPatch.context() as mp:
         mp.setattr(fp, "ENABLED", False)
-        old, _ = _convert("Lightforce.sid", pulse_only=False)
-        new, lines = _convert("Lightforce.sid")
+        # `vibrato_phase` adds clones after the variant too, so it is held off.
+        old, _ = _convert("Lightforce.sid", pulse_only=False,
+                          vibrato_phase=False)
+        new, lines = _convert("Lightforce.sid", vibrato_phase=False)
     return old, new, lines
 
 

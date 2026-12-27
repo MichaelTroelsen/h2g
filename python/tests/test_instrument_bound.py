@@ -21,12 +21,17 @@ argued from the recurring rows that the count had to be right.
 These tests pin the boundary against what the *music* asks for, which is the
 only check independent of the arithmetic that produced it.
 """
+import functools
+import itertools
 import pathlib
 from corpus import CORPUS as _CORPUS, needs_corpus  # noqa: E402
 import sys
 
+import pytest
+
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1]))
 
+import presets as P
 import songview
 from h2g.convert import _detect_tables, convert
 from h2g.detect import WAVEFORMS, detect
@@ -475,25 +480,38 @@ def test_no_record_overruns_a_budget_of_five():
     assert not over, over[:10]
 
 
+FULLEST = ("W_A_R.sid", "Mega_Apocalypse.sid", "Thundercats.sid",
+           "Kings_of_the_Beach_intro.sid")
+# Each tune's combinations are dealt into this many cases, every case taking
+# every SHARDS-th one, so the slices partition the list whatever its length.
+SHARDS = 8
+
+
+@functools.lru_cache(maxsize=None)
+def _searched_base(name) -> tuple:
+    """`best_options`' structure for one tune, frozen: every case gets a
+    dict of its own."""
+    found = P.best_options(CORPUS / name)
+    return tuple((k, found[k]) for k in ("max_rows", *P.TOGGLES))
+
+
 @needs_corpus
-def test_every_search_combination_of_the_fullest_files_converts():
+@pytest.mark.parametrize("shard", range(SHARDS))
+@pytest.mark.parametrize("fullest", FULLEST, scope="module")
+def test_every_search_combination_of_the_fullest_files_converts(fullest, shard):
     """The four corpus files whose wavetables come closest to the 255-row
-    ceiling, over all 31 combinations the preset search tries. W_A_R had four
+    ceiling, over every combination the preset search tries. W_A_R had four
     that raised, and a raising candidate cost it a measured setting until
     v0.5.235 made the search skip rather than abandon."""
-    import itertools
-    import presets as P
     from h2g.convert import convert
 
-    for name in ("W_A_R.sid", "Mega_Apocalypse.sid", "Thundercats.sid",
-                 "Kings_of_the_Beach_intro.sid"):
-        path = CORPUS / name
-        found = P.best_options(path)
-        base = {k: found[k] for k in ("max_rows", *P.TOGGLES)}
-        for r in range(len(P.FIDELITY_TOGGLES) + 1):
-            for combo in itertools.combinations(P.FIDELITY_TOGGLES, r):
-                convert(str(path), log=lambda m: None, **base, **P.FIXED,
-                        **{k: True for k in combo})
+    path = CORPUS / fullest
+    base = dict(_searched_base(fullest))
+    combos = [combo for r in range(len(P.FIDELITY_TOGGLES) + 1)
+              for combo in itertools.combinations(P.FIDELITY_TOGGLES, r)]
+    for combo in combos[shard::SHARDS]:
+        convert(str(path), log=lambda m: None, **base, **P.FIXED,
+                **{k: True for k in combo})
 
 
 def test_the_warning_says_whether_an_orderlist_reaches_the_dangling_instrument():

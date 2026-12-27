@@ -43,6 +43,9 @@ def _instruments(**override):
     from h2g.convert import convert
 
     opts = dict(fidelity._preset_opts(_presets(), NAME))
+    # The records counted here are the writer's own: `vibrato_phase` clones
+    # them per phase class.
+    opts["vibrato_phase"] = False
     opts.update(override)
     song = songview.parse_sng(
         convert(str(CORPUS / NAME), log=lambda m: None, **opts))

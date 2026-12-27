@@ -705,6 +705,7 @@
       ],
       "hard_restart_frames": 3,
       "pulse_dwell": true,
+      "pulse_dwell_long": true,
       "pulse_phase": true
     },
     "Confuzion.sid": {
@@ -1715,6 +1716,7 @@
       "prev_class_firstwave": true,
       "pulse_lo_phase": true,
       "pulse_phase": true,
+      "pulse_phase_lap_recut": true,
       "triangle_swing": true
     },
     "I_Ball.sid": {
@@ -2505,7 +2507,8 @@
       "hard_restart_frames": 3,
       "phase_split_over_passes": true,
       "prev_class_firstwave": true,
-      "pulse_tie_hold": true
+      "pulse_tie_hold": true,
+      "vibrato_phase": true
     },
     "Lion_Heart.sid": {
       "max_rows": 94,
@@ -2605,8 +2608,10 @@
       "master_fade_fetch_row": true,
       "pre_note_wave": true,
       "pulse_dwell": true,
+      "pulse_dwell_long": true,
       "pulse_lo_phase": true,
       "pulse_phase": true,
+      "pulse_phase_lap_recut": true,
       "triangle_swing": true
     },
     "Mega_Apocalypse.sid": {

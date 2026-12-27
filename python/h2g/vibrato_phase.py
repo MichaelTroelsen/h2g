@@ -239,6 +239,23 @@ call); the pointer on the row after the tie with the instant portamento (the
 reset runs under the chain: nothing shows for the segment).
 (tests/test_vibrato_phase_tie_chain.py).
 
+**Lightforce (-S2) and W_A_R_Preview (-S4)** are the duration-gated update
+too, and the model's counter and direction equal the traced cells on every
+frame of each lap on all three voices (`$F0B0/$F0B6`, `$0CFD/$0D37`; 21728 and
+8928 frames). Lightforce's writer leaves room for two classes (6 of 234 notes):
+its duplicate programs written once (`SHARE_EARLY_VERIFIED`) leave room for 20,
+150 notes, the other 84 being 20 whose next fetch is a tie and 64 with no class
+laid (offsets of three depths, or no wavetable row). The Preview's counter read
+was declined by its `LDX $0D21` clear loop (`CELL_INDEX_VERIFIED`); 23 of 48,
+12 tied, 13 with no class. `-t 180 --presets --sound`, forced on (historical,
+C:/t/vibrato-phase-lightforce-w-a-r-preview): Lightforce `aud` .9565 -> .9571,
+`bend` .78 -> .97, `depth` .82 -> 1.03, `travel` .94 -> .99, `wave` .9998 ->
+.9992 (20 classes leave `prev_class_firstwave` 4 of its 8 clones;
+`RESERVE_VERIFIED` would return them and cost the classes four); at `-t 600`
+`aud` .9475 -> .9485. The Preview is a trade: `travel` .87 -> .91, `bend` 1.14
+-> 1.11, `tie` .97 -> .98, `aud` .9615 -> .9588, and its later laps swing in
+the first lap's phases (the counter state never repeats a lap apart).
+
 **The length gate** (`_min_wait`): the update writes its swing only while the
 row's stored length (`wait`, rows - 1) is at least the gate's operand (`$C253
 LDA $C4A3,X / AND #$1F / CMP #$03 / BCC` skips the multiply that fills the
@@ -612,7 +629,17 @@ EARLY_MIN_MULTIPLIER = 2
 EARLY_VERIFIED = frozenset({"Zoolook", "Chain Reaction", "Deep Strike",
                             "Thanatos", "Dragon's Lair Part II",
                             "Knucklebusters", "Delta Mix-E-Load (loader)",
-                            "Delta", "Sanxion", "Tarzan"})
+                            "Delta", "Sanxion", "Tarzan", "Lightforce",
+                            "W.A.R. Preview"})
+# The files whose new-song clear loop loads its index from a cell (`LDX
+# $0D21`), which the counter search read as a clear that may reach the
+# counters (`unison_vibrato._loop_index`): the init run says how far it goes.
+CELL_INDEX_VERIFIED = frozenset({"W.A.R. Preview"})
+# The early-class files whose classes are laid in the rows the song's own
+# duplicate programs leave (`share_programs`, which plays nothing
+# differently): Lightforce's writer leaves room for two classes and 6 of its
+# 234 vibrating notes.
+SHARE_EARLY_VERIFIED = frozenset({"Lightforce"})
 # The duration-gated files whose song packs at ONE call a frame, where an early
 # class's delay rows have no call: `vibrato_s1.phase_one_call` lays them. Sanxion's
 # counter and direction equal the watched cells (`$B000,X` / `$B006,X`, siddump
@@ -863,6 +890,10 @@ def _counter_cells(sid: SidFile, det: Detection) -> Optional[Tuple[int, int]]:
     if _digi_read(sid, det):
         det = dataclasses.replace(det, track_voices=3)
     cells = _uv.counter_cells(sid, det)
+    if cells is None and sid.name in CELL_INDEX_VERIFIED:
+        ran = _init_run(sid, max(0, sid.start_song - 1))
+        if ran is not None:
+            cells = _uv.counter_cells(sid, det, ran[1])
     if cells is None and sid.name in EARLY_ONE_CALL_VERIFIED:
         cells = _uv.counter_cells_zero_page(sid, det)
     return cells
@@ -3281,7 +3312,8 @@ def _phase_with_joins(blob: bytes, sid: SidFile, det: Detection,
     from .goatwriter.pulse_resync import _rs_read
     from .goatwriter.vibrato_resync import _vr_join
     given = blob
-    if multiplier == 1 and SHARE_S1 and sid.name in SHARE_S1_VERIFIED:
+    if (multiplier == 1 and SHARE_S1 and sid.name in SHARE_S1_VERIFIED
+            or sid.name in SHARE_EARLY_VERIFIED):
         blob = share_programs(blob, getattr(det, "drums_own", False))
     out, most, said, joined = blob, 0.0, [], 0
     song = _rs_read(blob) if JOIN_PATTERNS else None

@@ -39,7 +39,10 @@ all of 600 s is 427 patterns and 205 widths of two table rows, against 208 and
   sets its width, so any lap's block can stand in for any other's;
 * each later block is played by the stored one whose width stands nearest the
   original's, summed over its ticks, and the spare patterns go to the blocks
-  that take the most of that distance away per pattern (`_choose_blocks`).
+  that take the most of that distance away per pattern (`_choose_blocks`);
+* from there the later laps go pattern by pattern, the width carried from one
+  to the next, and patterns are exchanged while that brings it nearer
+  (`pulse_dwell_laps.carry_laps`).
 
 The distance is between the original's own register and ours; no scored column
 enters it. A cut that no longer falls inside a note also gives that note its
@@ -56,16 +59,18 @@ common period of the row and the frame.
 One tick a row and a step a tick only: a turn inside a row cannot be commanded.
 """
 from collections import Counter
-from math import ceil, gcd
+from math import ceil, gcd, lcm
 from typing import Callable, Dict, List, NamedTuple, Optional, Tuple
 
 from . import constants as _gw_constants
 from .call_phase import (ONSET_CALL, STARTUP_RESET_CALLS,
                          default_startup_calls)
-from .constants import CMD_TONEPORTA, GT_KEYOFF
+from .constants import (CMD_TONEPORTA, GT_FIRST_NOTE, GT_KEYOFF,
+                        GT_LAST_NOTE)
 from .pulse import (PACKED_PATTERN_LIMIT, _pulse_program, _setrow, is_hold,
                     packed_pattern_size)
 from .pulse_carry import _sim_at
+from .pulse_dwell_laps import LapVoice, Tick, carry_laps
 
 GT_MAX_PATTERN_ROWS = 128          # gcommon.h MAX_PATTROWS
 MODULATION_MAX = 0x7F              # a modulation row's signed speed, up
@@ -424,14 +429,25 @@ class _Block:
         return self.known[id(other)]
 
 
+def _song_of(v: _Voice, index: Dict[Entry, int], default: dict
+             ) -> List[List[int]]:
+    """The voice's laps written out, each entry named on its row."""
+    from ..patterns import CMD_SETPULSEPTR
+    song = [list(row) for row in v.source * v.laps]
+    for x in v.rows:
+        if x.entry is not None and not (x.note and x.entry == default[x.num]):
+            song[x.tick][2:] = [CMD_SETPULSEPTR, index[x.entry]]
+    return song
+
+
 def _ways_of(v: _Voice, index: Dict[Entry, int], default: dict
              ) -> List[Tuple[List[_Block], List[_Block]]]:
     """The voice's laps with their commands, each way a lap can be cut: its
     blocks and what else they can play (`_first_lap_again`). `default` is the
     entry a record's own pointer names."""
-    from ..patterns import CMD_SETPULSEPTR, MAX_TRACK_LEN
+    from ..patterns import MAX_TRACK_LEN
     lap, total = v.lap, v.lap * v.laps
-    song = [list(row) for row in v.source * v.laps]
+    song = _song_of(v, index, default)
     theirs: list = [None] * total
     ours: list = [None] * total
     sets: List[set] = [set() for _ in range(v.laps)]
@@ -441,8 +457,6 @@ def _ways_of(v: _Voice, index: Dict[Entry, int], default: dict
             if x.entry.width is not None:
                 off = x.entry.width - x.width
                 sets[x.tick // lap].add(x.tick % lap)
-            if not (x.note and x.entry == default[x.num]):
-                song[x.tick][2:] = [CMD_SETPULSEPTR, index[x.entry]]
         theirs[x.tick] = x.width
         ours[x.tick] = x.width + off
     # Where every lap sets its width, any lap's rows can go on from any
@@ -553,6 +567,32 @@ def _choose_blocks(blocks: List[_Block], others: List[_Block], window: float,
     if None in takes:
         return None
     return [every[t] for t in takes]
+
+
+def _lap_voice(v: _Voice, blocks: List[_Block], index: Dict[Entry, int],
+               default: dict, period: int, window: float) -> LapVoice:
+    """The voice for `carry_laps`, cut as `blocks` cut it."""
+    cuts, at = [0], 0
+    for p in (p for b in blocks if b.voice == v.ti for p in b.plays):
+        at += len(p) // 4
+        if at <= v.lap:
+            cuts.append(at)
+    ticks: List[Optional[Tick]] = [None] * (v.lap * v.laps)
+    for x in v.rows:
+        # A note whose command column is taken starts on its record's own
+        # pointer.
+        e = x.entry or (default[x.num] if x.note else None)
+        ticks[x.tick] = Tick(e.loop.sign if e else None,
+                             x.loop.step if x.moves else 0,
+                             x.entry.width if x.entry else None, x.width)
+    plain, live = [], 0             # the rows, and what each note plays on
+    for row in v.source * v.laps:
+        live = row[1] or live
+        plain.append((bytes(row), GT_FIRST_NOTE <= row[0] <= GT_LAST_NOTE
+                      and live))
+    return LapVoice(v.ti, cuts, v.laps, ticks,
+                    [bytes(r) for r in _song_of(v, index, default)],
+                    plain, period, window)
 
 
 def lay_dwelling_loops(sid, det, instr_used: int, multiplier: int, plan: tuple,
@@ -746,6 +786,16 @@ def lay_dwelling_loops(sid, det, instr_used: int, multiplier: int, plan: tuple,
     laid: List[List[bytes]] = [
         [p for b, by in zip(blocks, takes) if b.voice == v.ti
          for p in by.plays[:len(b.plays)]] for v in voices]
+    # Rows in the longest loop's period: where a pattern is on it is part of
+    # what the pattern plays.
+    period = lcm(*(len(speeds[e.loop]) // clocks[e.loop.group].row_calls
+                   for e in index))
+    laps = [_lap_voice(v, blocks, index, default, period, window[v.ti])
+            for v in voices]
+    carried = carry_laps(laps, frozenset(p for voice in laid for p in voice),
+                         room)
+    if carried is not None:
+        laid = carried[1]
 
     # Each pattern in a slot nothing else plays, its source's own if it can.
     slot: Dict[bytes, int] = {}
@@ -780,6 +830,10 @@ def lay_dwelling_loops(sid, det, instr_used: int, multiplier: int, plan: tuple,
                 held = [(b, by) for b, by in part if b.voice == v.ti]
                 far.append(sum(b.off(by) for b, by in held) // max(1, sum(
                     w is not None for b, _ in held for w in b.theirs)))
+        if carried is not None:
+            far[len(voices):] = [d // max(1, sum(
+                x.tick >= window[v.ti] for x in v.rows))
+                for d, v in zip(carried[0], voices)]
         log(f"Pulse dwell.............: {len(live)} sweeping record(s) on "
             f"{len({e.loop for e in index})} endless loop(s), {len(entries)} "
             f"table row(s); {count['note']} note(s) run on, {count['turn']} "
@@ -787,8 +841,9 @@ def lay_dwelling_loops(sid, det, instr_used: int, multiplier: int, plan: tuple,
             f"width(s) set in {exact_seconds:g} s ({shared} shared with a "
             f"neighbour); {len(slot)} pattern(s) for "
             f"{max(v.laps for v in voices)} lap(s), {len(patterns)} in all, "
-            f"{sum(by is b for b, by in late)} of {len(late)} later block(s) "
-            "their own; the width off by "
+            f"{sum(p == q for v, voice in zip(laps, laid) for p, q in zip(voice[v.first:], v.own[v.first:]))} of "
+            f"{sum(len(v.own) - v.first for v in laps)} later play(s) their "
+            "own; the width off by "
             + ", ".join(f"${d:X}" for d in far[:len(voices)]) + " a tick, "
             + ", ".join(f"${d:X}" for d in far[len(voices):]) + " later")
     return entries, starts

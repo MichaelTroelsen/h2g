@@ -633,16 +633,21 @@ from .pulse_dwell import (GT_MAX_PATTERN_ROWS, MODULATION_MAX,  # noqa: F401
                           MODULATION_MIN, PULSE_DWELL_SECONDS, Clock, Entry,
                           Loop, _apart, _Block, _blocks_of, _choose_blocks,
                           _cut_lap, _enter, _first_lap_again, _lap_of,
+                          _lap_voice,
                           _plan_voice, _read_voice, _Row, _rows_of,
-                          _share_widths, _Voice, _ways_of,
+                          _share_widths, _song_of, _Voice, _ways_of,
                           lay_dwelling_loops, lay_loop, loop_calls, step_calls)
+from .pulse_dwell_laps import (OUTSIDE, STATES, STRETCHES,  # noqa: F401
+                               UNHEARD, WIDTHS, LapVoice, Parse, Tick,
+                               _so_far, _Way, _way, carry_laps)
 from .pulse_dwell_ticks import (_join, ANCHORS, DwellReading,  # noqa: F401
                                 Lead,
                                 STILL, StepLoop, TickRow, Track, Use,
                                 _CMD_SETTEMPO, _RECORD_PULSE, _RECORD_VIBRATO,
                                 _carried_rows,
                                 _dwell_song, _entry_key, _free_rows, _furthest,
-                                _keep_low_nibble, _miss, _Order, _packs,
+                                _keep_low_nibble, _miss, _Order,
+                                _orderlist, _packs,
                                 _Program, _reach, _reset_rows, _runs, _signed,
                                 _silent_twins, _slope, choose, dwell_song,
                                 entry_uses, fit_table, lay_leads, loop_shape,

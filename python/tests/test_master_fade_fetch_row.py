@@ -89,8 +89,12 @@ def test_each_level_lands_on_the_row_the_original_wrote_it(name):
     """SABOTAGE TARGET: `fetch_places` returning {} (every level back on row 0
     of its pattern), or the version-9 gate in `convert`."""
     per_row, trace = TRACE[name]
+    # One pass a list: the options that write the later ones out write its
+    # fades again as well.
     song = parse_sng(_convert(name, master_fade=True,
-                              master_fade_fetch_row=True))
+                              master_fade_fetch_row=True,
+                              pulse_dwell_long=False,
+                              pulse_phase_lap_recut=False))
     late = ONE_ROW_LATE.get(name, set())
     assert _writes(song, 2) == [(int(f // per_row) + (lv in late), lv)
                                 for f, lv in trace]

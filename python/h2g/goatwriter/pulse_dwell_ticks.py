@@ -974,7 +974,7 @@ def _furthest(blob: bytes, reading: DwellReading, multiplier: int,
     low, high, best = int(reading.seconds), int(reach), None
     while low < high:
         seconds = (low + high + 1) // 2
-        got = _dwell_song(blob, reading, multiplier, seconds)
+        got = _dwell_song(blob, reading, multiplier, seconds, shorten=True)
         if isinstance(got, tuple):
             low, best = seconds, (seconds,) + got
         else:
@@ -991,7 +991,9 @@ def dwell_song(blob: bytes, reading: DwellReading, multiplier: int,
     `reach`, past the reading's seconds, asks for more than that: the width
     runs free across the orderlist's end, so a later lap opens on other
     phases, and a horizon of one lap replays the first one's. The plan then
-    runs as far towards `reach` as the patterns go."""
+    runs as far towards `reach` as the patterns go, and the orderlists: two
+    laps of Master_of_Magic are 178 patterns, but 288 and 282 entries of the
+    254 a list holds (`_join`)."""
     further = _furthest(blob, reading, multiplier, reach)
     if further is not None:
         if log:
@@ -1013,40 +1015,90 @@ def dwell_song(blob: bytes, reading: DwellReading, multiplier: int,
 
 
 def _join(plays: List[List[List[int]]], cuts: List[set], room: int,
-          size_limit: int) -> Optional[List[List[int]]]:
+          size_limit: int,
+          holds: Callable[[int, List[int]], bool] = lambda v, starts: True
+          ) -> Optional[List[List[int]]]:
     """Join neighbouring plays of a voice, the shortest pairs first, until
     their distinct patterns fit in `room`: the play each joined pattern starts
     at, per voice, or None where they never do. `plays[v]` is a voice's
     patterns as flat rows, joined in place; `cuts[v]` the plays a pattern must
-    start at. A pattern played twice is not joined: it is one already."""
+    start at. A pattern played twice is not joined: it is one already.
+
+    Then the voices whose orderlist does not hold its plays (`holds(v, starts
+    of its patterns)`) are joined on, a pair that takes the fewest patterns
+    first; there one that is played elsewhere too may go into a joined one, as
+    far as `room` lets both stand. Where nothing is left to join a list stays
+    too long, for the caller to refuse."""
     starts = [list(range(len(voice))) for voice in plays]
     while True:
         uses = Counter(bytes(p) for voice in plays for p in voice)
-        if len(uses) <= room:
+        fits = len(uses) <= room
+        long = [v for v in range(len(plays)) if not holds(v, starts[v])
+                ] if fits else []
+        if fits and not long:
             return starts
         pairs = []
         for v, voice in enumerate(plays):
+            if fits and v not in long:
+                continue
             for i, (a, b) in enumerate(zip(voice, voice[1:])):
                 rows = (len(a) + len(b)) // 4
-                if (starts[v][i + 1] in cuts[v] or rows > GT_MAX_PATTERN_ROWS
-                        or uses[bytes(a)] > 1 or uses[bytes(b)] > 1):
+                if starts[v][i + 1] in cuts[v] or rows > GT_MAX_PATTERN_ROWS:
                     continue
-                both = a + b
-                if packed_pattern_size([tuple(both[k:k + 4]) for k in
-                                        range(0, len(both), 4)]) <= size_limit:
-                    pairs.append((rows, v, i))
-        if not pairs:
-            return None
-        _, v, i = min(pairs)
+                left = Counter((bytes(a), bytes(b)))
+                gone = sum(uses[p] == n for p, n in left.items())
+                more = (bytes(a + b) not in uses) - gone
+                if len(uses) + more > room if fits else gone < 2:
+                    continue
+                pairs.append((more if fits else 0, rows, v, i))
+        for _, _, v, i in sorted(pairs):
+            both = plays[v][i] + plays[v][i + 1]
+            if packed_pattern_size([tuple(both[k:k + 4]) for k in
+                                    range(0, len(both), 4)]) <= size_limit:
+                break
+        else:
+            return starts if fits else None
         plays[v][i:i + 2] = [plays[v][i] + plays[v][i + 1]]
         del starts[v][i + 1]
 
 
+def _orderlist(order: _Order, starts: Dict[int, int], pieces: List[int],
+               slots: List[int]) -> Tuple[List[int], int]:
+    """(the entries before the restart marker, the one it goes back to) of
+    `order` played as joined patterns: pattern `slots[k]` from piece
+    `pieces[k]` on. `starts` is the piece each play starts at."""
+    from ..patterns import GT_TRANSPOSE_UP
+    shift_at = {starts[i]: play[1] for i, play in enumerate(order.plays)}
+    moves = len({play[1] for play in order.plays}) > 1 or (
+        order.plays[0][1] != GT_TRANSPOSE_UP)
+    entries = []
+    for piece, b in zip(pieces, slots):
+        shift = next(shift_at[p] for p in range(piece, -1, -1)
+                     if p in shift_at)
+        entries.append((piece, shift, b))
+    if order.rejoin is not None and order.loop_to is None:
+        lo, hi = starts[order.rejoin], starts.get(order.lap)
+        entries += [e for e in entries
+                    if e[0] >= lo and (hi is None or e[0] < hi)]
+    track: List[int] = []
+    back, was = 0, None
+    loop_to = order.restart if order.loop_to is None else order.loop_to
+    goes_to = starts[loop_to]
+    for piece, shift, b in entries:
+        if piece == goes_to and not back and loop_to:
+            back, was = len(track), None
+        if moves and shift != was:
+            track.append(shift)
+            was = shift
+        track.append(b)
+    return track, back
+
+
 def _dwell_song(blob: bytes, reading: DwellReading, multiplier: int,
-                seconds: float):
-    """(the song, what was done) or why not, planned for `seconds`."""
-    from ..patterns import (GT_END_PATTERN, GT_ORDER_RESTART, GT_TRANSPOSE_UP,
-                            MAX_PATTERNS)
+                seconds: float, shorten: bool = False):
+    """(the song, what was done) or why not, planned for `seconds`. `shorten`:
+    an orderlist too long for its plays has them joined until it is not."""
+    from ..patterns import GT_END_PATTERN, GT_ORDER_RESTART, MAX_PATTERNS
     from ..vibrato_phase import GT_MAX_SONG_LEN
     from .pulse import pattern_rows
     from .pulse_resync import _rs_read
@@ -1253,8 +1305,11 @@ def _dwell_song(blob: bytes, reading: DwellReading, multiplier: int,
     kept = {b for ti, t in enumerate(song.tracks) if ti not in mine
             for b in t[:t.index(GT_ORDER_RESTART)] if b < MAX_PATTERNS}
     before = len({bytes(p) for voice in laid for p in voice})
-    at_piece = _join(laid, cuts, MAX_PATTERNS - len(kept),
-                     PACKED_PATTERN_LIMIT)
+    at_piece = _join(
+        laid, cuts, MAX_PATTERNS - len(kept), PACKED_PATTERN_LIMIT,
+        (lambda v, pieces: len(_orderlist(
+            voices[v][1], begins[v], pieces, [0] * len(pieces))[0])
+         <= GT_MAX_SONG_LEN) if shorten else lambda v, pieces: True)
     if at_piece is None:
         return (f"{before} patterns of its own beside {len(kept)}, more "
                   f"than {MAX_PATTERNS} even joined")
@@ -1275,29 +1330,8 @@ def _dwell_song(blob: bytes, reading: DwellReading, multiplier: int,
             slot[key] = at
     for (ti, order, *_), voice, pieces, starts in zip(voices, laid, at_piece,
                                                       begins):
-        shift_at = {starts[i]: play[1] for i, play in enumerate(order.plays)}
-        moves = len({play[1] for play in order.plays}) > 1 or (
-            order.plays[0][1] != GT_TRANSPOSE_UP)
-        entries = []
-        for piece, body in zip(pieces, voice):
-            shift = next(shift_at[p] for p in range(piece, -1, -1)
-                         if p in shift_at)
-            entries.append((piece, shift, slot[bytes(body)]))
-        if order.rejoin is not None and order.loop_to is None:
-            lo, hi = starts[order.rejoin], starts.get(order.lap)
-            entries += [e for e in entries
-                        if e[0] >= lo and (hi is None or e[0] < hi)]
-        track: List[int] = []
-        back, was = 0, None
-        loop_to = order.restart if order.loop_to is None else order.loop_to
-        goes_to = starts[loop_to]
-        for n, (piece, shift, b) in enumerate(entries):
-            if piece == goes_to and not back and loop_to:
-                back, was = len(track), None
-            if moves and shift != was:
-                track.append(shift)
-                was = shift
-            track.append(b)
+        track, back = _orderlist(order, starts, pieces,
+                                 [slot[bytes(body)] for body in voice])
         if len(track) > GT_MAX_SONG_LEN:
             return f"orderlist {ti} would hold {len(track)} entries"
         song.tracks[ti] = bytes(track + [GT_ORDER_RESTART, back])

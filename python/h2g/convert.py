@@ -1270,9 +1270,12 @@ def convert(sid_path: str, log: Logger = print,
 
     pulse_dwell_long plans `pulse_dwell_ticks`' loops past one lap, as far
     towards ten minutes (`pulse_dwell.PULSE_DWELL_SECONDS`) as GoatTracker's
-    patterns go: the width runs free across the orderlist's end, so a file
-    planned for one lap replays the first pass's phases on every later one
-    (Thing_on_a_Spring voice 2, from the second pass). Needs `pulse_dwell`;
+    patterns and orderlists go: the width runs free across the orderlist's
+    end, so a file planned for one lap replays the first pass's phases on
+    every later one (Thing_on_a_Spring voice 2, from the second pass). A list
+    too long for its plays has them joined (Master_of_Magic: 288 entries of
+    254). With `pulse_phase_lap_recut` the passes it writes also name the
+    pointers of a swept record that does not dwell. Needs `pulse_dwell`;
     only the finished-song spelling is reached. Per song, off by default.
 
     phase_split_over_passes lets bit $10's per-note phase clones
@@ -1458,7 +1461,12 @@ def convert(sid_path: str, log: Logger = print,
         # rows past it lost their pinned copy (pitch 100% -> 96%, two A-7
         # notes sounding G#7). W_A_R_Preview leaves 114.
         plain_opts = dict(opts, drum_alt_sweep=False)
-        plain = convert(sid_path, log=lambda _m: None, **plain_opts)
+        # The room is read without the phase classes: that pass runs on the
+        # finished file and takes only what is left, so counting its rows
+        # declined the sweep on W_A_R_Preview (251 of 255 with them) and
+        # flattened its drum's `$F2` slide.
+        plain = convert(sid_path, log=lambda _m: None,
+                        **dict(plain_opts, vibrato_phase=False))
         if GT_MAX_TABLELEN - len(_parse_song(plain).tables[0]) \
                 < DRUM_ALT_SWEEP_ROOM:
             log(f"Drum alt sweep..........: declined, the plain wavetable "
