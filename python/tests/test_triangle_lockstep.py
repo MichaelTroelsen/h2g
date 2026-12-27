@@ -522,6 +522,8 @@ def _reach(name: str, seconds: int = 180) -> dict:
     # table counts is then not what holds a voice back (Human_Race subtune 2
     # voice 1 reaches 120 of 120).
     kwargs.pop("pulse_phase_lap_recut", None)
+    if name == "Chimera.sid":       # its sweeps on loops, no phase a note
+        kwargs.update(pulse_dwell=False, pulse_lo_run=False)
     # The reading pairs a row's CMD_SETPULSEPTR operand with the captured
     # table's entry NUMBER; the finished file's drop of unnamed records also
     # removes the pulse rows only they reached and renumbers the rest

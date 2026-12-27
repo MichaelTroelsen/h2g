@@ -60,6 +60,9 @@ def _convert(**override):
     """(bytes, log lines) under the shipped options with the three keys forced
     on, so the mechanism tests do not depend on `presets.json`."""
     opts = {**fidelity._preset_opts(_doc(), NAME), **{k: True for k in KEYS}}
+    # `pulse_lo_run` (aud-gap-chimera-r2) takes `pulse_lo_phase`'s place on
+    # the same records; what that key lays is pinned here without it.
+    opts["pulse_lo_run"] = False
     opts.update(override)
     lines: list = []
     return convert(str(GEOFF), log=lines.append, **opts), lines

@@ -644,8 +644,14 @@ from .pulse_dwell_laps import (OUTSIDE, STATES, STRETCHES,  # noqa: F401
                                _so_far, _Way, _way, carry_laps)
 from .pulse_dwell_cover import (Ask, Cover, clone_notes,  # noqa: F401
                                 cover_table, name_rows, tie_rows,
-                                _asking_rows, _build,
+                                _asking_rows, _build, _COVERED,
                                 _holds_note, _StringTable)
+from .tie_landing import (_AD, _GATETIMER, _SR, _WAVE,  # noqa: F401
+                          _legato_firstwave, strike_landings)
+from .lo_run import (LEAD, LoRunSim, MOST_LAPS, RunLoop,  # noqa: F401
+                     RunReading, Span, lattice, lay_lo_run, read_lo_run,
+                     run_sims, _best, _lay, _loops, _off, _plan, _read_notes,
+                     _run_score, _share_room, _shut_notes, _write_run)
 from .pulse_dwell_ticks import (_join, ANCHORS, DwellReading,  # noqa: F401
                                 Lead,
                                 STILL, StepLoop, TickRow, Track, Use,

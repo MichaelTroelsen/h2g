@@ -61,6 +61,8 @@ from .goatwriter.call_phase import (ONSET_CALL, STARTUP_RESET_CALLS,
                                     default_startup_calls)
 from .goatwriter.pulse_dwell import PULSE_DWELL_SECONDS, lay_dwelling_loops
 from .goatwriter.pulse_dwell_ticks import dwell_song, read_dwell
+from .goatwriter.lo_run import lay_lo_run, read_lo_run
+from .goatwriter.tie_landing import strike_landings
 from .goatwriter.pulse_lap import (lay_spare_laps, read_lap_plans,
                                    window_rows)
 from .goatwriter.pulse_recut import (LAP_REACH_TICKS, lay_recut_laps,
@@ -497,6 +499,7 @@ def convert(sid_path: str, log: Logger = print,
             regrid_park_shift: int = 0,
             regrid_phase: bool = False,
             regrid_phase_passes: bool = False,
+            regrid_passes_first: bool = False,
             regrid_floored: bool = False,
             first_rows: bool = False,
             aligned_firstwave: bool = False,
@@ -560,6 +563,8 @@ def convert(sid_path: str, log: Logger = print,
             pulse_dwell_cover: bool = False,
             pulse_dwell_tail: bool = False,
             pulse_lo_phase: bool = False,
+            pulse_lo_run: bool = False,
+            tie_landing: bool = False,
             filter_strike_lag: bool = False,
             filter_priority: bool = False,
             row_schedule: bool = False) -> bytes:
@@ -1304,6 +1309,20 @@ def convert(sid_path: str, log: Logger = print,
     song, off by default (proposed for Battle_of_Britain and
     Thing_on_a_Spring).
 
+    pulse_lo_run lays the accumulate pulse engine's sweeps as loops that run
+    on across the notes (`goatwriter.lo_run`): its low byte lives in the
+    instrument record and nothing reseeds it, folded by an `ORA` or not, so
+    the records get pulse pointer 0 and a command stands only on a note behind
+    another program's, or where the loop has drifted. Planned on the finished
+    song for up to ten minutes of its orderlists. Where the player can be read
+    it takes `pulse_lo_phase`'s place. Per song, off by default (Chimera).
+
+    tie_landing writes a tie that lands on another record's envelope as a
+    note on a legato clone (`goatwriter.tie_landing`), per orderlist play and
+    on the finished song: the ones `tie_restart` left because the same
+    pattern row is entered on its own record elsewhere, or because a
+    row-locked arpeggio needs no restart. Per song, off by default (Chimera).
+
     phase_split_over_passes lets bit $10's per-note phase clones
     (`arpeggio.pitch_seq_phase_split_plan`) run on a file where the
     entry-instrument split or the free-note respell has work. By default the
@@ -1454,6 +1473,13 @@ def convert(sid_path: str, log: Logger = print,
     often as the orderlist and pattern budget take (`regrid_passes`; Pandora).
     On the finished GTS5 bytes, so the first pass is unchanged. Needs
     `regrid_phase`; inert with `regrid_park`. Off by default, per song.
+
+    regrid_passes_first writes those passes before `vibrato_phase` reads the
+    rows, not after every pass. The original's vibrato counter runs free, so a
+    later pass's notes start at their own phases; written last, the passes
+    copy the first pass's phased rows and replay its phases. Every pass after
+    `vibrato_phase` then sees the passes too. Inert without
+    `regrid_phase_passes`. Off by default, per song (Pandora).
 
     regrid_unshare_rest gives voice 0 its own copy of every rest-only pattern
     it shares with another voice, before the budget runs. The compensation is
@@ -2247,6 +2273,24 @@ def convert(sid_path: str, log: Logger = print,
     lap_plans: dict = {}
     lap_window: list = []
     lap_widths: dict = {}
+    # `pulse_lo_run`'s reading of the original, laid on the finished song.
+    lo_reading = None
+    if pulse_lo_run and pulse and group_tempos:
+        speeds = find_song_speeds(sid, det)
+        groups = len(tracks) // 3
+        frames = ([speeds.frames_for(s if groups == subtunes_before else 0)
+                   for s in range(groups)] if speeds is not None else [None])
+        read = ("the row clock cannot be read" if None in frames else
+                read_lo_run(sid, det, multiplier, tracks, new_patterns,
+                            frames, group_tempos, inherit_event_rows(
+                                new_patterns, track_index.event_rows, None),
+                            phase_lead, max(0, getattr(
+                                sid, "start_song", 1) - 1)
+                            if groups == subtunes_before else 0))
+        if isinstance(read, str):
+            log(f"Pulse lo run............: {read}; not laid")
+        else:
+            lo_reading, pulse_lo_phase = read, False
     set_lo_phase(bool(pulse_lo_phase and pulse_phase))
     set_fold_enabled(bool(pulse_lo_phase and pulse_phase))
     if ((pulse_phase or tie_hold_on) and pulse and group_tempos
@@ -2803,6 +2847,13 @@ def convert(sid_path: str, log: Logger = print,
             multiplier, row_calls, wide_hard_restart, max_hard_restart,
             hard_restart_frames) & 0x3F) - (1 if aligned_firstwave else 0))
 
+    def _write_passes(sng, log):
+        # The loop's later passes (`regrid_passes`).
+        return write_regrid_passes(
+            sng, lambda k, rows: (step_durations(sid, rows)
+                                  if k == 0 else None),
+            pass_bases, multiplier, log, short=passes_short)
+
     def _assemble(tracks, new_patterns, gate_off, log):
         # Every pass that settles which instrument a row plays walks the
         # orderlists from the instrument the ORIGINAL starts a voice on
@@ -2879,6 +2930,11 @@ def convert(sid_path: str, log: Logger = print,
             # the ones that clone a record as every other pass left it
             # (goatwriter.slide_command).
             sng = _slide_command_pass(sng, sid, det, multiplier, log)
+        if pass_bases and regrid_passes_first:
+            # Before the phase classes, which follow the vibrato counter
+            # through every pass written out: a pass copied after them
+            # replays the first pass's phases.
+            sng = _write_passes(sng, log)
         if vibrato_phase:
             # On the finished rows and records, before the held program
             # (which turns every record's vibrato into rows this reads as
@@ -2966,6 +3022,9 @@ def convert(sid_path: str, log: Logger = print,
             # After every pass that reads a row's vibrato command or clones a
             # record: it takes both away (goatwriter.tri_loop).
             sng = _triangle_loop_pass(sng, sid, det, multiplier, log)
+        if tie_landing:
+            # Before the pulse passes, which read what a note starts.
+            sng = strike_landings(sng, log)
         if pulse_resync and pulse:
             # Last: it takes command columns nobody else wanted, pattern
             # slots nobody else filled, and renumbers the pulse table.
@@ -3018,13 +3077,13 @@ def convert(sid_path: str, log: Logger = print,
                 left = {t: p for t, p in left.items() if t not in laid}
             if left and pulse_phase_spare_laps:
                 sng = lay_spare_laps(sng, left, first_group, lap_window, log)
-        if pass_bases:
+        if lo_reading is not None:
+            # Behind them too: it reads what the orderlists play, all passes.
+            sng = lay_lo_run(sng, lo_reading, multiplier, log)
+        if pass_bases and not regrid_passes_first:
             # Last: every planner that counts what the orderlists play has
             # seen one pass, and the first pass keeps its bytes.
-            sng = write_regrid_passes(
-                sng, lambda k, rows: (step_durations(sid, rows)
-                                      if k == 0 else None),
-                pass_bases, multiplier, log, short=passes_short)
+            sng = _write_passes(sng, log)
         return sng
 
     dwell_declined: List[bool] = []

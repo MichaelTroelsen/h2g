@@ -426,6 +426,11 @@ EXCLUDED_FROM_ALWAYS = {
     # written out once a pass of the original's free-running schedule
     # (convert's `regrid_phase_passes`; Pandora). Inert without `regrid_phase`.
     "regrid_phase_passes",
+    # Per song: those passes are written before `vibrato_phase`, which then
+    # phases every pass's notes and not the first pass's alone (convert's
+    # `regrid_passes_first`; Pandora. Nineteen trades travel for it). Inert
+    # without `regrid_phase_passes`.
+    "regrid_passes_first",
     # Per song: also pays an exact row the multiplier does not carry and the
     # tempo floored (convert's `regrid_floored`; Knucklebusters subtune 2).
     # Inert without `regrid`.
@@ -592,6 +597,15 @@ EXCLUDED_FROM_ALWAYS = {
     # on the width the record's never-reseeded low byte has reached. Needs
     # `pulse_phase`. Proposed for Master_of_Magic.
     "pulse_lo_phase",
+    # Per song and never a default: the accumulate engine's sweeps, folded or
+    # not, as loops that run on across the notes (`goatwriter.lo_run`), a
+    # command only behind another program's note. Takes `pulse_lo_phase`'s
+    # place where the player is read. Proposed for Chimera.
+    "pulse_lo_run",
+    # Per song and never a default: the ties into another record's envelope
+    # that `tie_restart` left, struck on a legato clone at the plays that
+    # land so (`goatwriter.tie_landing`). Proposed for Chimera.
+    "tie_landing",
     # Per song and never a default: a classic filter record's resonance/routing
     # byte written a frame after the strike, where the player's own store runs
     # (`goatwriter.filters._strike_lag_head`). Proposed for Saboteur_II.

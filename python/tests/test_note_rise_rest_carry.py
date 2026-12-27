@@ -285,7 +285,9 @@ def test_chimeras_carried_on_stores_take_the_keyoff_row_and_the_rows_after_it():
     back on its note."""
     import songview
     from test_note_rise_rows import _pointer_programs
-    sng, _lines, _ = _converted("Chimera")
+    # One pass of its orderlists: the pulse loops write out every pass.
+    sng, _lines, _ = _converted("Chimera", pulse_dwell=False,
+                                pulse_lo_run=False)
     song = songview.parse_sng(sng)
     notes = _pointer_programs(song, {10, 11})
     carried = [hits for hits in notes if any(j >= 22 for j, _p in hits)]

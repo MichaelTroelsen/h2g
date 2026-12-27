@@ -155,7 +155,11 @@ class _StringTable:
         self.before: List[Optional[int]] = []
         self.jumps = 0
         self._said: List[tuple] = []
-        self._at: Dict[tuple, List[int]] = {}      # string -> rows it is said
+        # The strings said, each from its beginning, as a tree: by number, what
+        # may come next and the rows it is said from. `_ends`: a row's own.
+        self._next: List[dict] = [{}]
+        self._from: List[List[int]] = [[]]
+        self._ends: List[int] = []
 
     def __len__(self) -> int:
         return len(self.cell) + self.jumps
@@ -165,6 +169,7 @@ class _StringTable:
         self.to.append(None)
         self.before.append(None)
         self._said.append(())
+        self._ends.append(0)
         return len(self.cell) - 1
 
     def _say(self, i: int) -> tuple:
@@ -189,8 +194,16 @@ class _StringTable:
                 continue
             seen.add(i)
             said, was = self._say(i), self._said[i]
-            for n in range(len(was) + 1, len(said) + 1):
-                self._at.setdefault(said[:n], []).append(i)
+            at = self._ends[i]
+            for v in said[len(was):]:
+                on = self._next[at].get(v)
+                if on is None:
+                    on = self._next[at][v] = len(self._next)
+                    self._next.append({})
+                    self._from.append([])
+                at = on
+                self._from[at].append(i)
+            self._ends[i] = at
             self._said[i] = said
             todo += [j for j, n in enumerate(self.to)
                      if n == i and len(self._said[j]) < self.longest]
@@ -222,16 +235,23 @@ class _StringTable:
         """(rows it takes to have `string` said behind a new row, how)."""
         if string in known:
             return known[string]
-        rows = self._at.get(string)
-        if rows:
+        begun: List[List[int]] = []       # the rows its first n calls are said
+        at: Optional[int] = 0
+        for v in string:
+            at = self._next[at].get(v)
+            if at is None:
+                break
+            begun.append(self._from[at])
+        if len(begun) == len(string):
+            rows = begun[-1]
             free = next((i for i in rows if self.before[i] is None), None)
             best = (1, ("at", rows[0])) if free is None else (0, ("at", free))
             known[string] = best
             return best
         best = (float("inf"), None)
         # Behind a row nothing follows yet, which says how it begins.
-        for n in range(len(string) - 1, 0, -1):
-            for i in self._at.get(string[:n], ()):
+        for n in range(len(begun), 0, -1):
+            for i in begun[n - 1]:
                 if len(self._said[i]) != n:
                     continue
                 end = i
@@ -322,12 +342,17 @@ class _StringTable:
         return out, sorted(at.values())
 
 
-def _build(loops: List[List[int]], strings: List[tuple]) -> _StringTable:
+def _build(loops: List[List[int]], strings: List[tuple],
+           under: float = float("inf")) -> Optional[_StringTable]:
+    """The table of `loops` and then `strings`, or None as soon as it has not
+    stayed `under` that many rows: a table never gives one back."""
     table = _StringTable(max(map(len, strings), default=1))
     for shape in loops:
         table.loop(shape)
     for string in strings:
         table.add(string)
+        if len(table) >= under:
+            return None
     return table
 
 
@@ -372,6 +397,11 @@ class Cover:
             want, self.says(e, len(want)))) if a != b), len(want))
 
 
+# What `cover_table` found, by all it looks at: Chimera's is a long search, and a song
+# is converted many times in a process that searches or tests its presets.
+_COVERED: Dict[tuple, Optional[Cover]] = {}
+
+
 def cover_table(voices: List[tuple], multiplier: int, room: int
                 ) -> Optional[Cover]:
     """A table of at most `room` rows that says every ask, or None where none
@@ -396,9 +426,13 @@ def cover_table(voices: List[tuple], multiplier: int, room: int
     order = sorted(known)
     # One that steps too rarely to be asked for whole is not worth its rows.
     loops = [k for k in order if len(known[k]) <= max(map(len, strings))]
+    asked = tuple(strings), tuple((k, tuple(known[k])) for k in order), room
+    if asked in _COVERED:
+        return _COVERED[asked]
 
-    def build(some: List[StepLoop], these: List[tuple]) -> _StringTable:
-        return _build([known[k] for k in some], these)
+    def build(some: List[StepLoop], these: List[tuple],
+              under: float = float("inf")) -> Optional[_StringTable]:
+        return _build([known[k] for k in some], these, under)
 
     best = build(loops, strings)
     better = True
@@ -408,8 +442,8 @@ def cover_table(voices: List[tuple], multiplier: int, room: int
             if loop == STILL:
                 continue
             some = sorted(set(loops) ^ {loop})
-            other = build(some, strings)
-            if len(other) < len(best):
+            other = build(some, strings, len(best))
+            if other is not None:
                 loops, best, better = some, other, True
     last, saved = True, len(best)
     while room < len(best) <= room + saved:
@@ -417,13 +451,14 @@ def cover_table(voices: List[tuple], multiplier: int, room: int
         for string in list(strings):
             rest = [s for s in strings if s != string]
             these = rest + [string] if last else [string] + rest
-            other = build(loops, these)
-            if len(other) < len(best):
+            other = build(loops, these, len(best))
+            if other is not None:
                 strings, best = these, other
             if len(best) <= room:
                 break
         saved = was - len(best)
-    return Cover(best, len(loops)) if len(best) <= room else None
+    _COVERED[asked] = Cover(best, len(loops)) if len(best) <= room else None
+    return _COVERED[asked]
 
 
 def name_rows(rows: List[TickRow], t: Track, first: int, row_calls: int,

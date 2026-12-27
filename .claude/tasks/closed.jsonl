@@ -2265,3 +2265,7 @@
 {"id":"devils-galop-pulse-table-room-for-pulse-dwell-long","title":"Devils_Galop: pulse_dwell_long is held because the pulse table is full","closed_by":"1cccb6e","reason":"Round 67 joined and landed as v0.5.754 (runs.jsonl)."}
 {"id":"pandora-late-loss","title":"Pandora: minutes 3-10 are well below minutes 0-3","closed_by":"1cccb6e","reason":"Round 67 joined and landed as v0.5.754 (runs.jsonl)."}
 {"id":"star-paws-voice-0-pitch-sequence-phase","title":"Star_Paws: the pitch-sequence phase on voice 0","closed_by":"1cccb6e","reason":"Round 67 joined and landed as v0.5.754 (runs.jsonl)."}
+{"id":"instrument-numbers-for-chain-reaction-and-lightforce","title":"Chain_Reaction and Lightforce: free instrument numbers so the pitch pair can ship","closed_by":"2601537","reason":"Round 68 joined and landed as v0.5.755 (runs.jsonl)."}
+{"id":"pitch-pair-on-trans-atlantic-and-pandora-after-regrid-phase-passes","title":"Trans-Atlantic and Pandora: the pitch pair, re-measured beside regrid_phase_passes","closed_by":"2601537","reason":"Round 68 joined and landed as v0.5.755 (runs.jsonl)."}
+{"id":"thing-on-a-spring-late-loss-r2","title":"Thing_on_a_Spring: the largest late loss that is not the measuring floor","closed_by":"2601537","reason":"Round 68 joined and landed as v0.5.755 (runs.jsonl)."}
+{"id":"aud-gap-chimera-r2","title":"Chimera, second attempt: the pulse that is never reseeded","closed_by":"measured:2026-12-27","reason":"Done in runs.jsonl; merged in C:/t/rq31/ab70 for the landing after v0.5.755."}

@@ -288,7 +288,10 @@ def test_a_table_with_no_room_keeps_the_old_spelling():
 def test_chimeras_row_locked_ties_stay_on_the_old_spelling(
         pulse_phase, row_locked):
     _sng, lines, seen, _real = _convert_capturing(
-        "Chimera.sid", pulse_phase=pulse_phase)
+        "Chimera.sid", pulse_phase=pulse_phase,
+        # The song's own dwelling and running loops leave the notes without
+        # the phases whose copies are counted here.
+        pulse_dwell=False, pulse_lo_run=False)
     assert any(f"({row_locked} row-locked arpeggio)" in line
                for line in lines), lines
     assert not any("restart the block of the residue" in line

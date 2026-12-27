@@ -7290,7 +7290,7 @@ _VIB_STORES = (0x8D, 0x8E, 0x8C, 0x9D, 0x99, 0xCE, 0xDE, 0xFE, 0x6E, 0x4E,
                0x0E, 0x2E, 0x7E, 0x3E, 0x1E, 0x5E)
 
 
-def _pulse_lo_vib_carry(sid: SidFile, det: Detection) -> tuple:
+def _pulse_lo_vib_carry(sid: SidFile, det: Detection, base=None) -> tuple:
     """`Detection.pulse_lo_carry`, or () where the player is not this shape.
 
     A record whose +5 (vibrato) byte is non-zero runs the vibrato block
@@ -7307,6 +7307,10 @@ def _pulse_lo_vib_carry(sid: SidFile, det: Detection) -> tuple:
     is 0 and the voice's note byte `& $1F` reaches the threshold. The frame
     counter must be the player's own call counter: one `INC` and no other
     store, the INC being the first instruction of the play routine.
+
+    `base(address)` reads a counter that is stored to as well: what it holds
+    on frame `k`, less `k`, or None (`goatwriter.arpeggio.frame_counter_base`:
+    Chimera's `$C661`, cleared by the first call's new-song path at `$C212`).
     """
     d = sid.data
     skip = re.search(rb"\x0A\x0A\x0A\xA8\x8C..\xB9(..)\x8D(..)\xB9..\x8D..\xB9(..)\x8D..\xF0(.)",
@@ -7331,19 +7335,23 @@ def _pulse_lo_vib_carry(sid: SidFile, det: Detection) -> tuple:
     if not (0 <= target < len(d) and d[target] == 0xAC):
         return ()
     frame = fold.group(1)
-    if d.count(b"\xEE" + frame) != 1 or any(
-            d.count(bytes([op]) + frame) for op in _VIB_STORES):
-        return ()
-    inc = d.find(b"\xEE" + frame)
-    if sid.to_address(inc) != sid.play_addr:
-        return ()
     at = sid.to_offset(frame[0] | frame[1] << 8)
+    if not 0 <= at < len(d):
+        return ()
+    image = d[at]
+    if d.count(b"\xEE" + frame) != 1 or any(
+            d.count(bytes([op]) + frame) for op in _VIB_STORES) or (
+            sid.to_address(d.find(b"\xEE" + frame)) != sid.play_addr):
+        reads = base(frame[0] | frame[1] << 8) if base is not None else None
+        if reads is None:
+            return ()
+        image = (reads - 1) & 0xFF
     dur = gate.group(1)[0] | gate.group(1)[1] << 8
     durs = [sid.to_offset(dur + x) for x in range(3)]
     if not 0 <= at < len(d) or not all(0 <= o < len(d) for o in durs):
         return ()
     mask = fold.group(2)[0]
-    return (d[at], mask, fold.group(3)[0], gate.group(2)[0],
+    return (image, mask, fold.group(3)[0], gate.group(2)[0],
             tuple(d[o] & 0x1F for o in durs))
 
 

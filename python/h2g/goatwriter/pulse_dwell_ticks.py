@@ -48,6 +48,7 @@ Such an orderlist holds those rows a second time as the second pass plays them,
 and goes back to the row after them instead (`_carried_rows`).
 """
 from collections import Counter
+from heapq import heappop, heappush
 from itertools import accumulate, repeat
 from operator import and_, sub
 from typing import Callable, Dict, List, NamedTuple, Optional, Tuple
@@ -144,21 +145,28 @@ def loop_shape(loop: StepLoop, multiplier: int) -> Optional[List[int]]:
 
 
 def walk_group(g: int, tracks, patterns, sims: dict, ticks: int, start: tuple,
-               event_rows: Optional[dict], rows: int) -> List[list]:
+               event_rows: Optional[dict], rows: int,
+               carries: bool = False) -> List[list]:
     """[voice][row] of the group's first `rows` rows, each (pass, position,
     pattern row, kind, instrument, [(width on the chip or None, step or
     None)] a tick): `patterns._walk_triangle_group`'s loop with the reading it
-    throws away. `step` is (size, delay) of the record on a tick it steps."""
-    from ..patterns import GT_ORDER_RESTART, _triangle_rows
+    throws away. `step` is (size, delay) of the record on a tick it steps.
+    `carries`: a record's sweep is handed the carry its add meets
+    (`lo_phase.PulseLoSim.carry_for`), as that loop does."""
+    from ..patterns import GT_ORDER_RESTART, _NoteDur, _triangle_rows
     prefetch, voices = start
     cells = [PulseVoiceCell(*v[1:]) for v in voices]
     first = [v[0] for v in voices]
     recs = {n: s.clone() for n, s in sims.items()}
-    for _ in range(prefetch):
+    carried = [s for s in recs.values()
+               if carries and getattr(s, "VIB_CARRY", False)]
+    for n in range(prefetch):
         for x in (2, 1, 0):
             sim = recs.get(first[x])
             if sim is not None:
                 sim.cell = cells[x]
+                if sim in carried:
+                    sim.pending_carry = sim.carry_for(n, sim.lead_dur[x])
                 sim.advance(1)
     its = []
     for x in range(3):
@@ -167,9 +175,11 @@ def walk_group(g: int, tracks, patterns, sims: dict, ticks: int, start: tuple,
         its.append(_triangle_rows(
             track, end, track[end + 1] if end + 1 < len(track) else 0,
             patterns, event_rows))
+        if carried:
+            its[x] = _NoteDur(its[x], carried[0].lead_dur[x])
     out: List[list] = [[], [], []]
     chip: List[Optional[int]] = [None] * 3
-    for _ in range(rows):
+    for at_row in range(rows):
         cur = [next(it, None) for it in its]
         read: List[list] = [[], [], []]
         for k in range(ticks):
@@ -187,6 +197,9 @@ def walk_group(g: int, tracks, patterns, sims: dict, ticks: int, start: tuple,
                 else:
                     sim.cell = cells[x]
                     before, sign = sim.width, sim.direction
+                    if sim in carried:
+                        sim.pending_carry = sim.carry_for(
+                            prefetch + at_row * ticks + k, its[x].last_dur)
                     sim.advance(1)
                     if sim.width != before:
                         chip[x] = sim.width
@@ -1059,37 +1072,93 @@ def _join(plays: List[List[List[int]]], cuts: List[set], room: int,
     first; there one that is played elsewhere too may go into a joined one, as
     far as `room` lets both stand. Where nothing is left to join a list stays
     too long, for the caller to refuse."""
-    starts = [list(range(len(voice))) for voice in plays]
-    while True:
-        uses = Counter(bytes(p) for voice in plays for p in voice)
-        fits = len(uses) <= room
-        long = [v for v in range(len(plays)) if not holds(v, starts[v])
-                ] if fits else []
-        if fits and not long:
-            return starts
-        pairs = []
-        for v, voice in enumerate(plays):
-            if fits and v not in long:
+    # Counted as it goes: a short tune parked for ten minutes is thousands of
+    # plays of a few patterns.
+    at = [dict(enumerate(bytes(p) for p in voice)) for voice in plays]
+    after = [{i: i + 1 for i in range(len(voice) - 1)} for voice in plays]
+    before = [{i + 1: i for i in range(len(voice) - 1)} for voice in plays]
+    uses = Counter(p for voice in at for p in voice.values())
+    # {(a pattern, the one behind it): the (voice, play)s it may be joined at}
+    spots: Dict[Tuple[bytes, bytes], List[Tuple[int, int]]] = {}
+    singles: List[Tuple[int, int, int, bytes, bytes]] = []
+    never: set = set()
+
+    def offer(v: int, i: int) -> None:
+        j = after[v].get(i)
+        if j is None or j in cuts[v]:
+            return
+        a, b = at[v][i], at[v][j]
+        rows = (len(a) + len(b)) // 4
+        if rows > GT_MAX_PATTERN_ROWS or (a, b) in never:
+            return
+        heappush(spots.setdefault((a, b), []), (v, i))
+        if len(uses) > room:
+            heappush(singles, (rows, v, i, a, b))
+
+    def stands(v: int, i: int, a: bytes, b: bytes) -> bool:
+        return at[v].get(i) == a and i in after[v] and at[v][after[v][i]] == b
+
+    def packs(a: bytes, b: bytes) -> bool:
+        both = a + b
+        if packed_pattern_size([tuple(both[k:k + 4]) for k in
+                                range(0, len(both), 4)]) <= size_limit:
+            return True
+        never.add((a, b))
+        spots.pop((a, b), None)
+        return False
+
+    def join(v: int, i: int) -> None:
+        j = after[v].pop(i)
+        a, b = at[v][i], at[v].pop(j)
+        for p in (a, b):
+            uses[p] -= 1
+            if not uses[p]:
+                del uses[p]
+        at[v][i] = a + b
+        uses[a + b] += 1
+        del before[v][j]
+        if j in after[v]:
+            k = after[v].pop(j)
+            after[v][i], before[v][k] = k, i
+        offer(v, i)
+        if i in before[v]:
+            offer(v, before[v][i])
+
+    for v, voice in enumerate(plays):
+        for i in range(len(voice)):
+            offer(v, i)
+    # A join makes a pattern played once one played twice, never the reverse:
+    # a pair that is passed over here stays so.
+    while len(uses) > room and singles:
+        _, v, i, a, b = heappop(singles)
+        if (stands(v, i, a, b) and a != b and uses[a] == uses[b] == 1
+                and (a, b) not in never and packs(a, b)):
+            join(v, i)
+    fits = len(uses) <= room
+    held = [not fits or holds(v, sorted(at[v])) for v in range(len(plays))]
+    while not all(held):
+        best = None
+        for (a, b), where in list(spots.items()):
+            while where and (held[where[0][0]] or not stands(*where[0], a, b)):
+                heappop(where)
+            if not where:
+                del spots[a, b]
                 continue
-            for i, (a, b) in enumerate(zip(voice, voice[1:])):
-                rows = (len(a) + len(b)) // 4
-                if starts[v][i + 1] in cuts[v] or rows > GT_MAX_PATTERN_ROWS:
-                    continue
-                left = Counter((bytes(a), bytes(b)))
-                gone = sum(uses[p] == n for p, n in left.items())
-                more = (bytes(a + b) not in uses) - gone
-                if len(uses) + more > room if fits else gone < 2:
-                    continue
-                pairs.append((more if fits else 0, rows, v, i))
-        for _, _, v, i in sorted(pairs):
-            both = plays[v][i] + plays[v][i + 1]
-            if packed_pattern_size([tuple(both[k:k + 4]) for k in
-                                    range(0, len(both), 4)]) <= size_limit:
-                break
-        else:
-            return starts if fits else None
-        plays[v][i:i + 2] = [plays[v][i] + plays[v][i + 1]]
-        del starts[v][i + 1]
+            gone = uses[a] == 2 if a == b else (uses[a] == 1) + (uses[b] == 1)
+            more = (a + b not in uses) - gone
+            key = more, (len(a) + len(b)) // 4, where[0]
+            if len(uses) + more <= room and (best is None or key < best[0]):
+                best = key, a, b
+        if best is None:
+            break
+        (_, _, (v, i)), a, b = best
+        if packs(a, b):
+            join(v, i)
+            held[v] = holds(v, sorted(at[v]))
+    starts = [sorted(voice) for voice in at]
+    for voice, first, patterns in zip(plays, starts, at):
+        voice[:] = [list(patterns[i]) for i in first]
+    return starts if fits else None
 
 
 def _orderlist(order: _Order, starts: Dict[int, int], pieces: List[int],
@@ -1374,7 +1443,7 @@ def _dwell_song(blob: bytes, reading: DwellReading, multiplier: int,
     before = len({bytes(p) for voice in laid for p in voice})
     at_piece = _join(
         laid, cuts, MAX_PATTERNS - len(kept), PACKED_PATTERN_LIMIT,
-        (lambda v, pieces: len(_orderlist(
+        (lambda v, pieces: len(pieces) <= GT_MAX_SONG_LEN and len(_orderlist(
             voices[v][1], begins[v], pieces, [0] * len(pieces))[0])
          <= GT_MAX_SONG_LEN) if shorten else lambda v, pieces: True)
     if at_piece is None:

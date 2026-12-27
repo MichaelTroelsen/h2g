@@ -359,7 +359,8 @@ def test_the_phase_locked_ties_keep_the_old_spelling():
     # presets.json carries (HISTORICAL, 0.5.676; tests/test_tie_phase_blocks.py).
     for pulse_phase, row_locked in ((False, 501), (True, 549)):
         _, lines = _convert("Chimera.sid", tie_restart=True,
-                            pulse_phase=pulse_phase)
+                            pulse_phase=pulse_phase,
+                            pulse_dwell=False, pulse_lo_run=False)
         assert any(f"({row_locked} row-locked arpeggio)" in line
                    for line in lines), (pulse_phase, lines)
     # The nibble dialect's counter (`nibble_arp_phases`' walk), and its

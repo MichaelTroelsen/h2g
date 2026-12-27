@@ -4,6 +4,10 @@ Versioning: the single source of truth is `__version__` in
 `python/h2g/__init__.py`. Bump the patch on every commit with
 `python python/bump_version.py "short description"`.
 
+## 0.5.756 — 2026-12-27
+
+- A pulse sweep nothing reseeds, 600 s aud: Chimera .9346 -> .9494 (.9404 -> .9520 at 180 s), One_Man_and_his_Droid .9395 -> .9440, Geoff_Capes .9457 -> .9480, Pandora .9469 -> .9489
+
 ## 0.5.755 — 2026-12-27
 
 - Round 68: numbers no row plays and laps past the last pattern, 600 s aud: Nineteen .9315 -> .9399, Chain_Reaction .9381 -> .9428, Lightforce .9485 -> .9509, Pandora .9452 -> .9469, Thing_on_a_Spring .9516 -> .9531, Battle_of_Britain .9544 -> .9549, Zoolook .9401 -> .9405

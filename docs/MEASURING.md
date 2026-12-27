@@ -1598,3 +1598,11 @@ was already ruled out. `docs/QUEUE.md` is a `/whattask` source beside
 `todo.md`, and `build/queue.json` carries `first_seen`/`last_seen` per entry
 plus a `closed since last run` list once a prior run exists to compare against.
 
+## table_ledger: who asked for room, and who was refused
+
+`python table_ledger.py <sid_dir> --jobs 3 -o ../build/table_ledger.md --json ../build/table_ledger.json`
+converts each song with its shipped presets and lists, per pass and table, what was granted
+and what was refused for lack of room. It changes no output. `--audit` checks its hand-kept
+lists against the source, `--sites` prints every comparison it watches. Run it before
+giving a pass room it "needs": a refusal is a request, not a gain, and the `aud` columns are
+hand-entered from earlier runs. What it cannot see is printed at the end of the report.

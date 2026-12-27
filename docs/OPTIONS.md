@@ -4942,3 +4942,31 @@ This puts it on the row of the original's write, and reads the orderlist of
 Chain_Reaction's player too. Needs `--master-fade`. Master_of_Magic, Spellbound,
 Zoids, Chain_Reaction, Confuzion and Zoolook ship it; Thing_on_a_Spring does not
 (aud .9588 -> .9586 at 180 s) (`tests/test_master_fade_fetch_row.py`).
+
+## `--pulse-lo-run` (a pulse sweep nothing reseeds)
+
+The accumulate pulse engine keeps its low byte in the instrument record, so a new note
+goes on where the last one on that record stopped. This lays each sweep as one loop of
+the pulse table that runs on across the notes: its records get pulse pointer 0, and a
+`CMD_SETPULSEPTR` stands only behind another record's note, or where the loop has
+drifted (`goatwriter/lo_run.py`). Planned for ten minutes of the start subtune. Takes
+`--pulse-lo-phase`'s place where the player can be read. Chimera (beside
+`--pulse-dwell`, `-long` and `-cover`), Geoff_Capes_Strongman_Challenge and
+One_Man_and_his_Droid ship it. Not on Zoids, Phantoms_of_the_Asteroid,
+Last_V8_C128_version or Game_Killer, where a pulse column or the ten-minute `aud`
+falls (`tests/test_lo_run.py`).
+
+## `--tie-landing` (a tie onto another record's envelope)
+
+`--tie-restart` respells such a tie where the pattern is written, so it leaves one that
+is heard at only some of the pattern's plays. This gives those plays their own copy, in
+which the row is a note on a legato clone (`goatwriter/tie_landing.py`). Chimera ships
+it. Not on Flash_Gordon (`aud` -.0053) (`tests/test_tie_landing.py`).
+
+## `--regrid-passes-first` (each pass on the original's vibrato phase)
+
+With `--regrid-phase-passes`: writes the passes before `--vibrato-phase`, not after it, so
+a later pass's notes start in the phase the original's free-running vibrato counter has
+there, and not in the first pass's. Per song; Pandora ships it. Not on Nineteen (travel and
+bend fall) or Trans-Atlantic (`aud` flat, `loud` a little lower)
+(`tests/test_regrid_passes_first.py`).

@@ -230,6 +230,7 @@ def _song(name, swing, record_depth=False):
     doc = json.loads((ROOT / "presets.json").read_text(encoding="utf-8"))
     opts = fidelity._preset_opts(doc, name)
     opts["pulse_dwell"] = False     # its twins carry no vibrato and no swing
+    opts["pulse_lo_run"] = False    # nor do its, and it cuts patterns anew
     opts["triangle_swing"] = swing
     opts["swing_record_depth"] = record_depth
     log = []

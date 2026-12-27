@@ -116,8 +116,12 @@ def _off_the_originals_frame(rows):
 
 @needs_corpus
 def test_pandora_later_passes_take_the_originals_long_rows():
-    off, _, _ = _convert("Pandora", regrid_phase_passes=False)
-    on, logs, _ = _convert("Pandora", regrid_phase_passes=True)
+    # With the passes written last: `regrid_passes_first` puts them before
+    # `vibrato_phase`, which then changes the records and the other voices.
+    off, _, _ = _convert("Pandora", regrid_phase_passes=False,
+                         regrid_passes_first=False)
+    on, logs, _ = _convert("Pandora", regrid_phase_passes=True,
+                           regrid_passes_first=False)
     assert any(f"loop written {LAPS} time(s), {LOOP} rows each" in x
                for x in logs)
     # The first pass, the other voices and every table are the same song.

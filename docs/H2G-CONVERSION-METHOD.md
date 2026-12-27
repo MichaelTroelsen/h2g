@@ -18331,3 +18331,27 @@ Moves the wrong way. aud at 180 s: Nineteen .0004 and Thing_on_a_Spring .0003, b
 **A fall inside the noise is not a fall.** Four stored orders of Nineteen's patterns, with every register identical, give an aud from .94207 to .94308. A change is therefore judged on 600 s, and an aud fall that such a reordering also gives does not hold it back. A fall in a register column still does, unless a frame-by-frame comparison with the original shows the count was matched by events on the wrong frames.
 
 Pinned by `tests/test_prev_class_reuse_emptied.py`, `test_pulse_dwell_tail.py`, `test_pitch_pair_beside_regrid_passes.py` and `test_regrid_phase_passes.py`. (v0.5.755, historical.)
+
+### 7.NEW A low byte that lives in the instrument record (Chimera)
+
+Chimera's player steps the pulse's low byte in the record itself (`$C40C LDA $C662,Y / ADC $C646 / ORA #$40 / STA $C662,Y`); a note fetch only copies it out (`$C31E`). Nothing reseeds it, so the sweep runs on from note to note and from pass to pass. A Goattracker instrument with a pulse program starts it again at every note. An instrument with pulse pointer 0 leaves the running program alone, so each sweep is now one shared loop, and a command stands only where another record came between or the loop has drifted.
+
+The same song had a tie into another record that is silent at two plays of its pattern and heard at a third, so it had been left a tie: for 571 frames of every pass voice 1 played the lead's envelope and pulse. That play now has its own copy of the pattern.
+
+| Song | aud, 180 s | aud, 600 s | aud, 180-600 s | pulse changes, 600 s (original) |
+|---|---|---|---|---|
+| Chimera | .9404 -> .9520 | .9346 -> .9494 | .9320 -> .9484 | 61412 -> 51760 (51105) |
+| One_Man_and_his_Droid | .9481 -> .9491 | .9395 -> .9440 | .9392 -> .9428 | 31958 -> 31988 (30658) |
+| Geoff_Capes_Strongman_Challenge | .9457 -> .9480 | .9457 -> .9480 | (ends earlier) | 2016 -> 2016 (2074) |
+
+Moves the wrong way: Chimera's `travel` .81 -> .65 at 180 s and .86 -> .75 at 600 s, and One_Man's pulse-change count by 18 and 30. The first is a lost compensating error: in frames 7480-8075 of voice 1 the original travels 32494 units, ours travelled 148408 and now 7357. What is still short there is the row-locked octave, whose every eighth frame should return to the base note; its program is 24 frames long and the wavetable is full.
+
+**The table search is indexed by what strings have in common.** `pulse_dwell_cover` lays Chimera's strings of up to 1154 calls. Its index held every beginning of every string as a copy; it is now a tree, and a trial table is given up as soon as it is no smaller than the best. The bytes of all 95 corpus files are the same, and one trial takes a third of the time.
+
+**A parked tune is thousands of plays.** Geoff_Capes ends after 15 s, so ten minutes of its orderlists are 4844 plays a voice, nearly all of one silent pattern, and `_join` recounted every pattern after each join: over five minutes for one conversion, and every test that converts the song waited for it. It now keeps its counts and groups equal pairs; the conversion takes 11 s. The bytes are the same on all 95 files, and the joins on 37889 random inputs.
+
+**Pandora's later passes had the first pass's vibrato.** `regrid_phase_passes` copied pass 1 after `vibrato_phase` had written its phases, and the original's vibrato counter runs free. With the passes written first: aud at 600 s .9469 -> .9489 (180-600 s .9446 -> .9478, 0-180 s unchanged), cents 88 -> 91%, tied-note pitch 73 -> 78%; `wave` falls .00005. Two packs with other data layouts can differ by about .002 aud at 600 s from write timing inside a call alone, so the agent also averaged five entry delays: .9467 -> .9481.
+
+**Which pass is refused room, per song.** `table_ledger.py` converts the corpus with a copy of the converter that reports every comparison against a format limit. At v0.5.755, 61 of 89 songs were refused something: the wavetable in 44, pulse 26, patterns 16, orderlist 11, filter 9, instruments 6. Its totals equal the finished files' on all 89.
+
+Pinned by `tests/test_lo_run.py`, `tests/test_tie_landing.py`, `tests/test_regrid_passes_first.py` and `tests/test_table_ledger.py`. (v0.5.756, historical.)
