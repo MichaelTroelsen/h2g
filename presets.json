@@ -1,5 +1,5 @@
 {
-  "generator": "h2g 0.5.754 presets.py",
+  "generator": "h2g 0.5.755 presets.py",
   "corpus": "..\\..\\c64server\\SIDM2\\SID\\Hubbard_Rob",
   "always": {
     "format": "gts5",
@@ -475,9 +475,9 @@
       "pulse_dwell": true,
       "pulse_dwell_cover": true,
       "pulse_dwell_long": true,
+      "pulse_dwell_tail": true,
       "pulse_phase": true,
-      "triangle_loop": true,
-      "pulse_dwell_tail": true
+      "triangle_loop": true
     },
     "BMX_Kidz.sid": {
       "max_rows": 94,
@@ -586,10 +586,10 @@
       "hard_restart_frames": 3,
       "master_fade": true,
       "master_fade_fetch_row": true,
-      "prev_class_firstwave": true,
-      "vibrato_phase": true,
       "phase_split_over_passes": true,
-      "pitch_tie_phase": true
+      "pitch_tie_phase": true,
+      "prev_class_firstwave": true,
+      "vibrato_phase": true
     },
     "Chicken_Song.sid": {
       "max_rows": 128,
@@ -2513,10 +2513,10 @@
       ],
       "hard_restart_frames": 3,
       "phase_split_over_passes": true,
+      "pitch_tie_phase": true,
       "prev_class_firstwave": true,
       "pulse_tie_hold": true,
-      "vibrato_phase": true,
-      "pitch_tie_phase": true
+      "vibrato_phase": true
     },
     "Lion_Heart.sid": {
       "max_rows": 94,
@@ -3044,12 +3044,12 @@
       "regrid_full_debt": true,
       "regrid_per_play": true,
       "regrid_phase": true,
+      "regrid_phase_passes": true,
       "regrid_unshare_rest": true,
       "rest_envelope_silence": true,
       "sfx_bandpass_share": true,
       "sfx_drum_bandpass": true,
-      "vibrato_phase": true,
-      "regrid_phase_passes": true
+      "vibrato_phase": true
     },
     "Ninja.sid": {
       "max_rows": 128,
@@ -3274,6 +3274,8 @@
         61,
         62
       ],
+      "phase_split_over_passes": true,
+      "pitch_tie_phase": true,
       "prev_class_firstwave": true,
       "regrid": true,
       "regrid_full_debt": true,
@@ -3282,9 +3284,7 @@
       "rest_program_stop": true,
       "row_hard_restart": true,
       "sfx_drum_bandpass": true,
-      "vibrato_phase": true,
-      "phase_split_over_passes": true,
-      "pitch_tie_phase": true
+      "vibrato_phase": true
     },
     "Phantoms_of_the_Asteroid.sid": {
       "max_rows": 94,
@@ -4139,9 +4139,9 @@
       "prev_class_firstwave": true,
       "pulse_dwell": true,
       "pulse_dwell_long": true,
+      "pulse_dwell_tail": true,
       "pulse_phase": true,
-      "triangle_loop": true,
-      "pulse_dwell_tail": true
+      "triangle_loop": true
     },
     "Thrust.sid": {
       "max_rows": 94,
