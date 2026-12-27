@@ -1,5 +1,5 @@
 {
-  "generator": "h2g 0.5.755 presets.py",
+  "generator": "h2g 0.5.756 presets.py",
   "corpus": "..\\..\\c64server\\SIDM2\\SID\\Hubbard_Rob",
   "always": {
     "format": "gts5",
@@ -616,13 +616,13 @@
       "multiplier": 1,
       "drum_gate_off": true,
       "pre_note_wave": true,
-      "pulse_phase": true,
-      "triangle_swing": true,
       "pulse_dwell": true,
-      "pulse_dwell_long": true,
       "pulse_dwell_cover": true,
+      "pulse_dwell_long": true,
       "pulse_lo_run": true,
-      "tie_landing": true
+      "pulse_phase": true,
+      "tie_landing": true,
+      "triangle_swing": true
     },
     "Commando.sid": {
       "max_rows": 128,
@@ -1436,9 +1436,9 @@
       "prev_class_firstwave": true,
       "pulse_dwell": true,
       "pulse_lo_phase": true,
+      "pulse_lo_run": true,
       "pulse_phase": true,
-      "triangle_swing": true,
-      "pulse_lo_run": true
+      "triangle_swing": true
     },
     "Gerry_the_Germ.sid": {
       "max_rows": 128,
@@ -3166,8 +3166,8 @@
         62
       ],
       "prev_class_firstwave": true,
-      "triangle_swing": true,
-      "pulse_lo_run": true
+      "pulse_lo_run": true,
+      "triangle_swing": true
     },
     "One_on_One_Jordan_vs_Bird.sid": {
       "max_rows": 128,
@@ -3286,8 +3286,8 @@
       "prev_class_firstwave": true,
       "regrid": true,
       "regrid_full_debt": true,
-      "regrid_phase": true,
       "regrid_passes_first": true,
+      "regrid_phase": true,
       "regrid_phase_passes": true,
       "rest_program_stop": true,
       "row_hard_restart": true,
