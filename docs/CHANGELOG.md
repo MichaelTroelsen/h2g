@@ -4,6 +4,10 @@ Versioning: the single source of truth is `__version__` in
 `python/h2g/__init__.py`. Bump the patch on every commit with
 `python python/bump_version.py "short description"`.
 
+## 0.5.757 — 2026-12-27
+
+- Thing_on_a_Spring's rising notes and long drums, 600 s aud .9531 -> .9564 (.9585 -> .9617 at 180 s)
+
 ## 0.5.756 — 2026-12-27
 
 - A pulse sweep nothing reseeds, 600 s aud: Chimera .9346 -> .9494 (.9404 -> .9520 at 180 s), One_Man_and_his_Droid .9395 -> .9440, Geoff_Capes .9457 -> .9480, Pandora .9469 -> .9489

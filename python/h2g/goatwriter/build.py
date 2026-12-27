@@ -1806,6 +1806,7 @@ def _build_sng(sid: SidFile, det: Detection, tracks: List[List[int]],
     # whose fall a record that does carry a sweep cannot finish.
     if (effects and det.effect_drum and not det.drum_fall_step
             and (getattr(det, "drum_long", False)
+                 or getattr(det, "drum_long_outlast", False)
                  or getattr(det, "drum_fall_loop", False))):
         from . import drum_long as _gw_drum_long
 
@@ -1817,7 +1818,8 @@ def _build_sng(sid: SidFile, det: Detection, tracks: List[List[int]],
                 loop=getattr(det, "drum_fall_loop", False),
                 wave_entries=entries, wave_starts=starts,
                 play_groups=getattr(instr_row_calls, "play_groups", None),
-                instr_row_calls=instr_row_calls)
+                instr_row_calls=instr_row_calls,
+                outlast=getattr(det, "drum_long_outlast", False))
 
         dlong = _long_plan(patterns, wave_entries, wave_starts)
         if dlong is None:

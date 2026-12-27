@@ -544,6 +544,7 @@ def convert(sid_path: str, log: Logger = print,
             release_held_stored_wave: bool = False,
             stored_wave_steps: bool = False,
             drum_long: bool = False,
+            drum_long_outlast: bool = False,
             drum_fall_loop: bool = False,
             drum_held: bool = False,
             drum_split_tick: bool = False,
@@ -1135,6 +1136,14 @@ def convert(sid_path: str, log: Logger = print,
     (`goatwriter/shared_blocks.py`) and the plan is asked again; a plan that
     fits is not touched.
 
+    drum_long_outlast is `drum_long`'s fall on every drum note that lasts
+    past the record's own sweep, whatever the record's median. The player's
+    block falls the high byte once a frame until the note's last unit, and
+    `_drum_entries` writes one depth per record, the median note's:
+    Thing_on_a_Spring's records 6 and 9 are played at three rows (one step)
+    and six (seven), and the six-row notes stopped after one. Off by default:
+    it moves the bytes of every file with such a note.
+
     drum_fall_loop carries the bit-$01 drum's high-byte fall on a note whose
     fall is longer than the record's own program can hold
     (`_drum_max_steps`' `DRUM_MAX_SWEEP_STEPS` frames), where the record is
@@ -1556,6 +1565,7 @@ def convert(sid_path: str, log: Logger = print,
     det.release_held_stored_wave = release_held_stored_wave
     det.stored_wave_steps = stored_wave_steps
     det.drum_long = drum_long
+    det.drum_long_outlast = drum_long_outlast
     det.drum_fall_loop = drum_fall_loop
     det.drum_held = drum_held
     det.drum_split_tick = drum_split_tick

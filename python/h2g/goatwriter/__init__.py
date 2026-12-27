@@ -473,7 +473,7 @@ from .wavetable import (DRUM_SWEEP_UNCAP_S1, DRUM_RISE_FIRST_FRAME, DRUM_RISE_ST
                         _drum_speed_index, _drum_sweep_hold, _drum_tick_noise,
                         _entered_record_block, _loop_of,
                         _noise_tick_frames, _real_unit_frames,
-                        _record_row_calls, _record_voice, _rise_speed_index,
+                        _record_row_calls, _record_voice, _rise_speed_index, _frame_rise_entries,
                         _same_wave_stream,
                         _shared_loop_block, _wave_follow,
                         _wavetable_entries, _wavetable_layout,

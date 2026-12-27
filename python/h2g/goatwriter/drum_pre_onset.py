@@ -53,7 +53,9 @@ Placed on the FINISHED song, like `pre_note_hr`, so no layout pass has to know.
 
 * a record some pattern row's `CMD_SETWAVEPTR` can reach while the record is
   the playing instrument: its note's program is not this record's block, so
-  the restore would never run and the note would play release 0 whole;
+  the restore would never run and the note would play release 0 whole (under
+  `drum_long_outlast` only a note row's command counts: one on a later row of
+  the note comes after the `$F6`);
 * a block shared by records with different pairs, or by one that is not
   eligible: the `$F6` row would write the wrong pair for the other;
 * a block entered from outside at or before the replaced row (a pattern's
@@ -65,7 +67,8 @@ from __future__ import annotations
 
 from typing import Dict, List, Optional, Tuple
 
-from .constants import CMD_SETWAVEPTR, EFFECT_PER_FRAME, GT_MAX_TABLELEN
+from .constants import (CMD_SETWAVEPTR, EFFECT_PER_FRAME, GT_FIRST_NOTE,
+                        GT_LAST_NOTE, GT_MAX_TABLELEN)
 from .instruments import record_envelope
 from .pre_note_hr import _RECORD_LEN, WAVE_CMD_SETSR
 
@@ -91,11 +94,16 @@ def drum_record_index(name: bytes) -> Optional[int]:
 
 
 def pointed_instruments(tracks: List[List[int]],
-                        patterns: List[List[int]]) -> set:
+                        patterns: List[List[int]],
+                        note_rows_only: bool = False) -> set:
     """The instruments a `CMD_SETWAVEPTR` row can be played under: the one the
     row names, else the one the voice carries (instrument 1 before any row,
     the restart lapped once, a repeat that many visits -- the walk
-    `release_row_plan` takes)."""
+    `release_row_plan` takes).
+
+    `note_rows_only` counts a `SETWAVEPTR` only where the same row starts a
+    note: on a later row of the note its own program has already run past the
+    `$F6`, which sits one to two calls after the gate opens."""
     out: set = set()
     for track in tracks:
         end = track.index(0xFF) if 0xFF in track else len(track)
@@ -119,10 +127,12 @@ def pointed_instruments(tracks: List[List[int]],
                 pat = patterns[b]
                 for _ in range(repeat):
                     for r in range(len(pat) // 4):
-                        _note, named, cmd, _data = pat[4 * r:4 * r + 4]
+                        note, named, cmd, _data = pat[4 * r:4 * r + 4]
                         if named:
                             instr = named
-                        if cmd == CMD_SETWAVEPTR:
+                        if cmd == CMD_SETWAVEPTR and (
+                                not note_rows_only
+                                or GT_FIRST_NOTE <= note <= GT_LAST_NOTE):
                             out.add(instr)
                 repeat = 1
     return out
@@ -173,7 +183,10 @@ def write_drum_pre_onset(blob: bytes, sid, det, sustain_exact: bool = False,
     recs = instr_at + 1
     data = sid.data
     count = blob[instr_at]
-    pointed = pointed_instruments(tracks, patterns)
+    # `drum_long_outlast` names its heads on the rows after a drum's note row,
+    # which would otherwise cost those records their restore.
+    pointed = pointed_instruments(
+        tracks, patterns, getattr(det, "drum_long_outlast", False))
     rows = list(wtbl)
     # Instruments grouped by the row their program starts at: a program shared
     # by records with different pairs, or by one that is not eligible, cannot

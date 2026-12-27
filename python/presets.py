@@ -506,6 +506,11 @@ EXCLUDED_FROM_ALWAYS = {
     # ship it (A/B at v0.5.653: Monty bend .88 -> 1.09 alone, Devils .78 ->
     # .97), International_Karate moved within noise and stays off.
     "drum_long",
+    # Per song and never a default: that fall on every drum note lasting past
+    # its record's own sweep, sized on the median note
+    # (`goatwriter/drum_long.py`, `outlast`). Thing_on_a_Spring's six-row
+    # drums fall seven frames where one was written.
+    "drum_long_outlast",
     # Per song and never a default: the bit-$01 drum's fall on a note that
     # outlasts the record's own sweep, as a loop stopped on a row
     # (`goatwriter/drum_long.py::_long_fall`). Reaches the files whose drum

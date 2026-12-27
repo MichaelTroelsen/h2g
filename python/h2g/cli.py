@@ -288,6 +288,12 @@ def main(argv=None) -> int:
              "program cannot (Monty_on_the_Run's G-5). -S2 and above. Per "
              "song. Off by default")
     parser.add_argument(
+        "--drum-long-outlast", action="store_true",
+        help="carry the bit-$01 drum's high-byte fall on every drum note that "
+             "lasts past the record's own sweep, which is sized on the "
+             "record's median note (Thing_on_a_Spring's six-row drums). Per "
+             "song. Off by default")
+    parser.add_argument(
         "--drum-fall-loop", action="store_true",
         help="carry the bit-$01 drum's high-byte fall on a note that falls "
              "for longer than the record's own program holds, as a two-entry "
@@ -1266,6 +1272,7 @@ def main(argv=None) -> int:
                            "release_held_stored_wave"),
                           ("--stored-wave-steps", "stored_wave_steps"),
                           ("--drum-long", "drum_long"),
+                          ("--drum-long-outlast", "drum_long_outlast"),
                           ("--drum-fall-loop", "drum_fall_loop"),
                           ("--drum-held", "drum_held"),
                           ("--drum-split-tick", "drum_split_tick"),
@@ -1450,6 +1457,7 @@ def main(argv=None) -> int:
                       release_held_stored_wave=args.release_held_stored_wave,
                       stored_wave_steps=args.stored_wave_steps,
                       drum_long=args.drum_long,
+                      drum_long_outlast=args.drum_long_outlast,
                       drum_fall_loop=args.drum_fall_loop,
                       drum_held=args.drum_held,
                       drum_split_tick=args.drum_split_tick,

@@ -34,12 +34,22 @@ PY = ROOT / "python"
 CORPUS = r"..\..\c64server\SIDM2\SID\Hubbard_Rob"
 LOG = ROOT / "build" / "land.log"
 # Paths commit 1 may stage NEW files from; modified tracked files come via -u.
-NEW_FILE_ROOTS = ["python/h2g", "python/tests", "python/land.py", "docs", "presets.json",
+NEW_FILE_ROOTS = ["python/h2g", "python/tests", ":(glob)python/*.py", "docs", "presets.json",
                   ".claude/tasks", ".gitignore"]
 NEVER_STAGE = re.compile(r"(^|/)\.playwright-mcp(/|$)")
 SUMMARY_RE = re.compile(r"(?:(\d+) failed, )?(\d+) passed")
 
 t0 = time.time()
+
+
+def left_out(cwd: Path = ROOT) -> list[str]:
+    """New files commit 1 would not stage. The suites run in this checkout and
+    see them, so only a fresh clone would fail (v0.5.756, table_ledger.py)."""
+    def new(*spec: str) -> set[str]:
+        out = subprocess.run(["git", "ls-files", "--others", "--exclude-standard", "--", *spec],
+                             cwd=cwd, capture_output=True, text=True, check=True).stdout
+        return set(out.splitlines())
+    return sorted(f for f in new() - new(*NEW_FILE_ROOTS) if not NEVER_STAGE.search(f))
 
 
 def say(msg: str) -> None:
@@ -159,6 +169,8 @@ def main() -> int:
         sys.exit("preflight: the index already has staged changes; unstage or commit them first")
     if not git("status", "--porcelain", "--untracked-files=no"):
         sys.exit("preflight: no modified tracked files; nothing to land")
+    if missed := left_out():
+        sys.exit("preflight: new files no commit would stage: " + ", ".join(missed))
     head0 = git("rev-parse", "--short", "HEAD")
     say(f"landing on {head0}: {description}")
 

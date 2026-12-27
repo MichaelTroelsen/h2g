@@ -4076,6 +4076,7 @@
       "subtunes": 1,
       "rows": 17381,
       "multiplier": 2,
+      "drum_long_outlast": true,
       "drum_fall_loop": true,
       "drum_pre_onset": true,
       "drum_sustain_gate_off": true,

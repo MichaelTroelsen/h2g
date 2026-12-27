@@ -260,6 +260,16 @@ def _wavetable_entries(sid: SidFile, det: Detection, i: int, effects: bool,
             log(f"LFO wave program........: record {i} does not fit its "
                 f"{budget}-entry budget; it keeps the plain shape")
 
+    # Bit $02's every-frame rise (`detect._find_frame_rise`): the record's
+    # waveform for the frames that sound the note's own high byte, then one
+    # portamento step looped for as long as the voice is on this program.
+    if (effects and det.frame_rise and (arp_style & 0x07) == 0x02
+            and fmt == FORMAT_GTS5 and start is not None):
+        rise = _frame_rise_entries(wave, fmt, speed_table, multiplier,
+                                   gate_skip, start, budget)
+        if rise is not None:
+            return rise
+
     # The byte-code wave program is the whole instrument where it applies: the
     # player's interpreter writes $D404 and $D401 itself and returns, so no
     # other shape in this function is reached for such a record.
@@ -2368,6 +2378,43 @@ def _drum_speed_index(fmt: str, speed_table: List[tuple],
             return 0
         speed_table.append(entry)
     return speed_table.index(entry) + 1
+
+
+def _frame_rise_entries(wave: int, fmt: str, speed_table: List[tuple],
+                        multiplier: int, gate_skip: Optional[int],
+                        start: int, budget: int) -> Optional[tuple]:
+    """(left, right) for a record whose high byte rises $01 every frame
+    (`detect.FRAME_RISE_SHAPE`), or None where it does not fit.
+
+    The first effect frame stores the byte BEFORE the step, so the note's
+    first two frames read its own pitch and the climb starts on the third.
+    Our attack frame opens on the call the wavetable first runs on, so entry 0
+    and the `2 * multiplier - 1` calls after it hold the waveform for those two
+    frames; then a portamento of `$0100` a frame (the drum's step upward)
+    loops onto itself. The row is
+    never past the frequency table's end in the files that run this, so the
+    player's `BEQ` on a wrapped byte is not reproduced.
+    """
+    index = _drum_speed_index(fmt, speed_table, multiplier, gate_skip)
+    if not index:
+        return None
+    hold = 2 * max(1, multiplier) - 1          # calls after entry 0
+    left, right = [wave], [0x00]
+    if hold == 1:
+        left.append(wave)
+        right.append(0x00)
+    elif hold > 1:
+        left.append(min(hold - 1, WAVE_MAX_DELAY))
+        right.append(0x80)
+    at = start + len(left)
+    left += [WAVECMD_PORTAUP, WAVE_JUMP]
+    right += [index, at]
+    if len(left) > budget:
+        return None
+    while len(left) < WAVE_ENTRIES_PER_INSTR:
+        left.append(0xFF)
+        right.append(0x00)
+    return left, right
 
 
 def _rise_speed_index(fmt: str, speed_table: List[tuple],

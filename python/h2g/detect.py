@@ -177,6 +177,9 @@ class Detection:
     # down (`DEC`). Consulted only where neither reading above matched --
     # see _find_note_rise().
     note_rise: Optional["NoteRise"] = None
+    # Bit $02 as the frequency HIGH byte rising $01 on every frame the
+    # effects run -- see _find_frame_rise().
+    frame_rise: bool = False
     # Bit $02 read a FOURTH way, Rasputin $C35A: the voice's stored waveform
     # EORed with a mask on a free-running per-voice counter -- see
     # _find_wave_eor(). Emitted with a per-note phase split
@@ -2458,6 +2461,10 @@ def detect(sid: SidFile, log: Logger, engine: int = 0) -> Detection:
                     + " every other "
                     f"tick of notes of length >= {nr.min_length}, on "
                     f"${nr.counter:04X}")
+            det.frame_rise = _find_frame_rise(sid, det)
+            if det.frame_rise:
+                log("Effect bit $02..........: high byte up a step every "
+                    "frame of the note")
     if det.effect_arp and not det.arp_fixed_up:
         det.arp_nibble_period = nibble_arp_period(sid, det)
     if any((det.effect_rise, det.effect_arp, det.effect_drum,
@@ -6518,6 +6525,53 @@ def _note_rise_block(data: bytes, load: str) -> Tuple[int, int]:
         if at >= 1:
             return at, count
     return -1, 0
+
+
+# Bit $02 with NO test but the stepped byte's own: no duration, no ticks left,
+# no counter. Thing_on_a_Spring $C2CA. A byte scan of the 95 files also finds
+# Devils_Galop, whose init writes `DEC` over the `INC`: it falls there, and is
+# not matched (the shape names `INC`, and `sid.data` has the write applied).
+#
+#     C2CA  AD 9B C4  LDA effect
+#           29 02     AND #$02 / BEQ out
+#           BD 98 C4  LDA savehi,X / BEQ out   ; the fetch writes it, $C103
+#           FE 98 C4  INC savehi,X
+#           AC 6C C4  LDY voiceofs
+#           99 01 D4  STA $D401,Y    ; A holds the value BEFORE the step
+#
+# So from the note's second effect frame the high byte reads one more every
+# frame, over whatever low byte the record's vibrato left, until the next
+# fetch. Thing_on_a_Spring's record 13 (`80 08 41 90 f0 01 e8 02`) on both
+# voices that play it: `041B 0439 0548 0648 0739 082A ... 1A1B` over one
+# 24-frame note, and the model above matches all 1152 frames of its 44 notes
+# in 600 s once a 36-frame note's second fetch (which runs no effects) is
+# taken out.
+FRAME_RISE_SHAPE = "29 02 F0 ?? BD ?? ?? F0 ?? FE ?? ?? AC ?? ?? 99 01 D4"
+FRAME_RISE_AT_SAVE = 5
+FRAME_RISE_AT_STEP = 10
+
+
+def _find_frame_rise(sid: SidFile, det: Detection) -> bool:
+    """Whether the player runs FRAME_RISE_SHAPE.
+
+    A fallback: False wherever another reading of bit $02 matched. Keyed on
+    the resolved +7 address, and the `INC` must name the cell the `LDA` read.
+    """
+    if (det.effect_rise or det.effect_fall is not None
+            or det.skydive is not None or det.note_rise is not None):
+        return False
+    found = _effect_byte_address(sid, det)
+    if not found:
+        return False
+    addr, zp = found
+    load = f"A5 {addr:02X}" if zp else f"AD {addr & 0xFF:02X} {addr >> 8:02X}"
+    data = sid.data
+    at = search_file(data, f"{load} {FRAME_RISE_SHAPE}")
+    if at < 1:
+        return False
+    b = at + (2 if zp else 3)
+    return (data[b + FRAME_RISE_AT_SAVE:b + FRAME_RISE_AT_SAVE + 2]
+            == data[b + FRAME_RISE_AT_STEP:b + FRAME_RISE_AT_STEP + 2])
 
 
 @dataclass(frozen=True)

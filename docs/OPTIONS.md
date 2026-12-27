@@ -4970,3 +4970,12 @@ a later pass's notes start in the phase the original's free-running vibrato coun
 there, and not in the first pass's. Per song; Pandora ships it. Not on Nineteen (travel and
 bend fall) or Trans-Atlantic (`aud` flat, `loud` a little lower)
 (`tests/test_regrid_passes_first.py`).
+
+## `--drum-long-outlast` (a drum note longer than its record's median)
+
+`--drum-long` sizes a bit-$01 record's high-byte fall on the median length of its notes, so
+a longer note stopped falling early. This writes the fall for each note's own length. Per
+song; Thing_on_a_Spring ships it. Not on the other songs with that drum: at 180 s Monty_on_the_Run
+loses .0017 `aud`, Gremlins and Hunter_Patrol .0007, Crazy_Comets .0005, and eight more
+lose a column for nothing; Human_Race gains .0009 at 180 s and loses .0021 at 600 s
+(`tests/test_thing_frame_rise.py`).

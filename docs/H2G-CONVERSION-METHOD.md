@@ -18355,3 +18355,19 @@ Moves the wrong way: Chimera's `travel` .81 -> .65 at 180 s and .86 -> .75 at 60
 **Which pass is refused room, per song.** `table_ledger.py` converts the corpus with a copy of the converter that reports every comparison against a format limit. At v0.5.755, 61 of 89 songs were refused something: the wavetable in 44, pulse 26, patterns 16, orderlist 11, filter 9, instruments 6. Its totals equal the finished files' on all 89.
 
 Pinned by `tests/test_lo_run.py`, `tests/test_tie_landing.py`, `tests/test_regrid_passes_first.py` and `tests/test_table_ledger.py`. (v0.5.756, historical.)
+
+### 7.NEW A note that rises a high byte a frame (Thing_on_a_Spring)
+
+Thing_on_a_Spring's effect bit $02 (`$C2CA AND #$02 / BEQ / INC $C498,X / STA $D401,Y`) raises the frequency's high byte every frame, with no duration or counter test. Nothing detected it. `detect.FRAME_RISE_SHAPE` reads it now, as a PORTAUP loop of the wavetable; the model matches the original on 1152 of 1152 frames over ten minutes. Devils_Galop has the same block, but its init writes `DEC` over the `INC`: it falls there, and is not laid yet.
+
+Its bit-$01 drum falls for `2 * (rows - 2) - 1` frames, and `drum_long` gave every note of a record the median note's fall. `drum_long_outlast` gives each note its own.
+
+| Song | aud, 180 s | aud, 600 s | aud, 180-600 s | travel, 600 s | tied-note pitch |
+|---|---|---|---|---|---|
+| Thing_on_a_Spring | .9585 -> .9617 | .9531 -> .9564 | .9506 -> .9540 | .76 -> .98 | 81 -> 91% |
+
+Moves the wrong way: pulse changes 18107 -> 18125 (original 18047) at 600 s.
+
+**Three minutes said yes, ten said no.** Forced on the 13 other songs with that drum, Human_Race gains .0009 at 180 s with no printed column falling, and at 600 s goes .9459 -> .9438 (180-600 s .9440 -> .9408). It is not keyed.
+
+Pinned by `tests/test_thing_frame_rise.py`. (v0.5.757, historical.)

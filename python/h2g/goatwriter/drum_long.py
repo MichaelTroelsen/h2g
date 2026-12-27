@@ -128,7 +128,8 @@ def drum_long_plan(sid: SidFile, det: Detection, tracks, patterns, lead: int,
                    wave_entries: Optional[List[tuple]] = None,
                    wave_starts: Optional[List[int]] = None,
                    play_groups: Optional[dict] = None,
-                   instr_row_calls: Optional[dict] = None
+                   instr_row_calls: Optional[dict] = None,
+                   outlast: bool = False
                    ) -> Optional[DrumLongPlan]:
     # -S1 needs the record's own program (`own_sweep`), so it is planned only
     # where the caller hands the table over, and without the loop half.
@@ -173,9 +174,13 @@ def drum_long_plan(sid: SidFile, det: Detection, tracks, patterns, lead: int,
             tick = _noise_tick_frames(sid, det, (play_groups or {}).get(g))
             lead_noise[gate_off[g]] = max(
                 0, min(tick - (row_calls - 2), m + HOLD_EXTRA - 1))
+    # `outlast`: the calls each record's own program sweeps, at any -S.
+    if (multiplier < 2 or outlast) and wave_starts is not None:
+        for g in numbers:
             own[g] = (own_sweep(wave_entries, wave_starts[g - 1])
                       if 0 < g <= len(wave_starts) else 0)
-    asks: List[Tuple[int, int, int, int]] = []   # (pattern, row, wave, steps)
+    # (pattern, row, wave, steps, head calls still on the noise tick)
+    asks: List[Tuple[int, int, int, int, int]] = []
     # (pattern, head row, stop row or None, calls, wave): a note the record's
     # own program cannot carry the whole fall of (`_long_fall`).
     loops: List[Tuple[int, int, Optional[int], int, int]] = []
@@ -212,8 +217,13 @@ def drum_long_plan(sid: SidFile, det: Detection, tracks, patterns, lead: int,
                                  step, gate_skip, no)
                 if ask is not None:
                     loops.append((p,) + ask + (gate_off[cur],))
-                continue
-            if not plain:
+                    continue
+                if not outlast:
+                    continue
+            # A note the record's own sweep ends inside of: its depth is the
+            # median note's, and the player sweeps for as long as this one.
+            over = bool(outlast and own.get(cur))
+            if not (plain or over):
                 continue
             if end >= len(rows) or rows[end][0] == GT_END_PATTERN:
                 no("length runs off the pattern")
@@ -223,7 +233,8 @@ def drum_long_plan(sid: SidFile, det: Detection, tracks, patterns, lead: int,
                 no("shorter than three rows")
                 continue
             if multiplier >= 2:
-                if med is None or med >= MIN_UNITS or length <= med:
+                if not over and (med is None or med >= MIN_UNITS
+                                 or length <= med):
                     no("the record's own program already sweeps")
                     continue
             elif med is None:
@@ -251,10 +262,18 @@ def drum_long_plan(sid: SidFile, det: Detection, tracks, patterns, lead: int,
             if calls < 1:
                 no("no fall at this pitch")
                 continue
-            if multiplier < 2 and calls <= own.get(cur, 0):
+            if (multiplier < 2 or over) and calls <= own.get(cur, 0):
                 no("the record's own program already sweeps")
                 continue
-            asks.append((p, r + 1, gate_off[cur], calls))
+            # Above -S1 a note the record's own program already sweeps still
+            # has its noise on this row's first call: the row opens where the
+            # note's first duration unit ends, and that call is the last of
+            # the unit's last frame. A head without it put the gate-off
+            # waveform over the noise frame (Thing_on_a_Spring's records 6
+            # and 9: noise 4118 -> 4026 frames, wave .997 -> .994).
+            ln = (lead_noise.get(gate_off[cur], 0) if multiplier < 2
+                  else 1 if over else 0)
+            asks.append((p, r + 1, gate_off[cur], calls, ln))
     if not asks and not loops:
         if log and declined:
             log(f"Drum long sweep.........: 0 rows ({declined})")
@@ -265,8 +284,8 @@ def drum_long_plan(sid: SidFile, det: Detection, tracks, patterns, lead: int,
     at_head: Dict[Tuple[int, int], int] = {}
     chain = 0
     if asks:
-        heads = sorted({(w, k) for _p, _r, w, k in asks})
-        chain = max(k for _w, k in heads)
+        heads = sorted({(w, k, ln) for _p, _r, w, k, ln in asks})
+        chain = max(k for _w, k, _ln in heads)
         room = (GT_MAX_TABLELEN - wave_used
                 - (m + 1 + HOLD_EXTRA) * len(heads) - 1)
         if room < 0:
@@ -275,17 +294,16 @@ def drum_long_plan(sid: SidFile, det: Detection, tracks, patterns, lead: int,
         stop = first + chain
         entries = ([(WAVECMD_PORTADOWN, index)] * chain
                    + [(GT_WAVE_JUMP, 0x00)])
-        for w, k in heads:
-            at_head[(w, k)] = first + len(entries)
-            ln = lead_noise.get(w, 0)
+        for w, k, ln in heads:
+            at_head[(w, k, ln)] = first + len(entries)
             entries += [(noise_of.get(w, w), GT_WAVE_NO_NOTE)] * ln
             entries += [(w, GT_WAVE_NO_NOTE)] * (m + HOLD_EXTRA - ln)
             entries += [(GT_WAVE_JUMP, stop - min(k, chain))]
     out = [list(pat) for pat in patterns]
-    for p, row, w, k in asks:
+    for p, row, w, k, ln in asks:
         at = row * 4
         out[p][at + 2] = CMD_SETWAVEPTR
-        out[p][at + 3] = at_head[(w, k)]
+        out[p][at + 3] = at_head[(w, k, ln)]
     placed_loops = 0
     if loops:
         # One shared two-entry loop (a PORTADOWN that jumps back to itself:
