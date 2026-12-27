@@ -422,6 +422,10 @@ EXCLUDED_FROM_ALWAYS = {
     # from its file (`goatwriter.step_durations`; verified on IK_plus alone);
     # inert without `regrid`.
     "regrid_phase",
+    # Per song: `regrid_phase` carried past the restart marker, voice 0's loop
+    # written out once a pass of the original's free-running schedule
+    # (convert's `regrid_phase_passes`; Pandora). Inert without `regrid_phase`.
+    "regrid_phase_passes",
     # Per song: also pays an exact row the multiplier does not carry and the
     # tempo floored (convert's `regrid_floored`; Knucklebusters subtune 2).
     # Inert without `regrid`.
@@ -517,8 +521,9 @@ EXCLUDED_FROM_ALWAYS = {
     # Per song and never a default: bit $10's per-note phase clones on a file
     # where the entry-instrument split or the free-note respell would stand
     # down beside them (`build._phase_split_displaces_passes`); the entry
-    # split then does not run (Star_Paws), the free-note respell runs on the
-    # split's clones (Shockway_Rider, Saboteur_II, Pandora). Reaches I_Ball, Shockway_Rider, Lightforce,
+    # split then does not run (it does with `pitch_tie_phase` set as well:
+    # Star_Paws, which wants the two together), the free-note respell runs on
+    # the split's clones (Shockway_Rider, Saboteur_II, Pandora). Reaches I_Ball, Shockway_Rider, Lightforce,
     # Nineteen, Pandora, Saboteur_II and Star_Paws. A trade (instr up on all
     # seven, a pulse/loudness column down on some): adopt it per song.
     "phase_split_over_passes",
@@ -572,6 +577,11 @@ EXCLUDED_FROM_ALWAYS = {
     # across the orderlist's end). Needs `pulse_dwell`. Thing_on_a_Spring;
     # proposed for Master_of_Magic beside `pulse_phase_lap_recut`.
     "pulse_dwell_long",
+    # Per song and never a default: that plan from the fewest pulse rows that
+    # say every width, where its own do not fit the table
+    # (`goatwriter.pulse_dwell_cover`). Needs `pulse_dwell`. Proposed for
+    # Devils_Galop and Battle_of_Britain beside `pulse_dwell_long`.
+    "pulse_dwell_cover",
     # Per song and never a default: the plain accumulate pulse engine's phase
     # planned like the triangle's (`goatwriter.lo_phase`), each note opening
     # on the width the record's never-reseeded low byte has reached. Needs
@@ -1010,7 +1020,9 @@ EXCLUDED_FROM_ALWAYS = {
     # moves bytes on every file whose legato ties land on a bit-$10 record,
     # and its measured effect is one file's so far (Star_Paws). Not in
     # FIDELITY_TOGGLES, as `named_firstwave` is not. A song entry
-    # `"pitch_tie_phase": true`.
+    # `"pitch_tie_phase": true`. With `phase_split_over_passes` beside it the
+    # notes' clones, the ties' blocks and the orderlist's later laps are
+    # planned together (`arpeggio.pitch_seq_lap_tracks`).
     "pitch_tie_phase",
     # `pitch_lead_tie`: the bare rest row before a gated-firstwave note ties
     # to that note, so its init call sounds its own pitch (h2g.pitch_lead).

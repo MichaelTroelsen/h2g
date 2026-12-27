@@ -1534,6 +1534,170 @@ def pitch_seq_tie_plan(sid: SidFile, det: Detection,
     return PitchTiePlan(new_tracks, new_patterns, copies, tags)
 
 
+def carry_copies(patterns: Optional[List[List[int]]], split: ArpPhaseSplit,
+                 copies: dict) -> Optional[List[List[int]]]:
+    """Give each pattern copy made after `split` was planned its source's
+    instrument edits -- a split's edits are keyed by pattern number and
+    written last (`apply_tempo_duty_edits`), so an uncarried copy would play
+    the records where its source plays the clones. `patterns`, where given,
+    is returned with each copy appended as its source's bytes."""
+    out = None if patterns is None else [list(p) for p in patterns]
+    for copy, source in copies.items():
+        if out is not None:
+            assert copy == len(out)
+            out.append(list(out[source]))
+        if source in split.edits:
+            split.edits[copy] = dict(split.edits[source])
+    return out
+
+
+def pitch_seq_records(sid: SidFile, det: Detection, lead: int,
+                      instr_used: int) -> set:
+    """The GT numbers of the records carrying effect bit $10."""
+    out = set()
+    for i in range(max(instr_used - lead, 0)):
+        at = det.instr_start + i * det.instr_stride + 7
+        if at < len(sid.data) and sid.data[at] & EFFECT_PITCH_SEQ_MASK:
+            out.add(i + lead + 1)
+    return out
+
+
+def pitch_seq_lap_tracks(sid: SidFile, det: Detection,
+                         tracks: List[List[int]], patterns: List[List[int]],
+                         lead: int, instr_used: int, log=None,
+                         limit: int = 208) -> List[List[int]]:
+    """`tracks` with each looping orderlist whose laps fetch their bit-$10
+    rows on different phases written out for as many laps as fit
+    (`fixed_arp_unrolled_tracks` for bit $10).
+
+    The phase cell and the row clock run on over an orderlist's restart
+    while the plans below spell one lap, which then repeats for ever:
+    Star_Paws' voice 0 loops after 4608 rows, 9289 calls, so its second lap
+    fetches every row one step of the 3-step cell further on. A lap's phases
+    recur only when the outer gate, the speed gate and the cell all do, 381
+    rows there, so the laps it would take to come round (127) do not fit and
+    the orderlist holds what it can: laps are added while the track, every
+    repeat of it written out (`_expand_repeats` may), stays within
+    `ORDERLIST_MAX`, and the pattern copies the spellings need within
+    `limit` (patterns.MAX_PATTERNS); it stops short where the next lap
+    would be the first one again."""
+    records = pitch_seq_records(sid, det, lead, instr_used)
+    if not records or not pitch_seq_note_phases(sid, det, tracks, patterns):
+        return tracks
+
+    def spelled(tks):
+        """{(track, position, play): (pattern, ((row, phase), ...))} over the
+        rows a bit-$10 record is fetched on."""
+        phases = pitch_seq_note_phases(sid, det, tks, patterns) or {}
+        out = {}
+        for ti, track in enumerate(tks):
+            cur, seen = 0, Counter()
+            for pos, p in _orderlist_occurrences(track):
+                if p >= len(patterns):
+                    continue
+                key = (ti, pos, seen[pos])
+                seen[pos] += 1
+                res, rows = phases.get(key, {}), []
+                for k in range(len(patterns[p]) // 4):
+                    if patterns[p][4 * k] == 0xFF:
+                        break
+                    cur = patterns[p][4 * k + 1] or cur
+                    if k in res and cur in records:
+                        rows.append((k, res[k]))
+                out[key] = (p, tuple(rows))
+        return out
+
+    def patterns_needed(tks):
+        kinds: dict = {}
+        for p, rows in spelled(tks).values():
+            kinds.setdefault(p, set()).add(rows)
+        return len(patterns) + sum(len(k) - 1 for k in kinds.values())
+
+    out = list(tracks)
+    for ti, track in enumerate(tracks):
+        end = next((i for i, b in enumerate(track) if b == 0xFF), None)
+        if end is None or end + 1 >= len(track):
+            continue
+        start = track[end + 1]
+        if not 0 <= start < end or (start
+                                    and 0xD0 <= track[start - 1] < 0xE0):
+            continue
+        body = track[start:end]
+        wide = sum(b - 0xD0 - 1 for b in track[:end] if 0xD0 <= b < 0xE0)
+        fit = (ORDERLIST_MAX - (len(track) + max(wide, 0))) // (
+            len(body) + max(sum(b - 0xD0 - 1 for b in body
+                                if 0xD0 <= b < 0xE0), 0)) + 1
+        if fit < 2:
+            continue
+
+        def lapped(n):
+            return track[:end] + body * (n - 1) + track[end:]
+        trial = list(out)
+        trial[ti] = lapped(fit)
+        by_lap: dict = {}
+        for (t, pos, play), (_p, rows) in spelled(trial).items():
+            if t == ti and pos >= start:
+                lap, at = divmod(pos - start, len(body))
+                by_lap.setdefault(lap, {})[(at, play)] = rows
+        if not any(any(lap.values()) for lap in by_lap.values()):
+            continue                         # no bit-$10 row on this voice
+        laps = next((n for n in range(1, fit)
+                     if by_lap[n] == by_lap[0]), fit)
+        while laps > 1:
+            trial[ti] = lapped(laps)
+            if patterns_needed(trial) <= limit:
+                break
+            laps -= 1
+        if laps < 2:
+            continue
+        out[ti] = lapped(laps)
+        if log:
+            log(f"Pitch phase laps........: track {ti:02X} written out for "
+                f"{laps} laps ({len(track)} -> {len(out[ti])} bytes)")
+    return out
+
+
+def pitch_tie_starts(tracks: List[List[int]], patterns: List[List[int]],
+                     rows: set, tags: dict, record_of: dict, lead: int,
+                     own: dict, wave_starts: List[int], laid: dict,
+                     starts: dict) -> dict:
+    """{(pattern, row index): wavetable start} for each tie row of `rows`
+    whose phase tuple is not the one of the instrument the channel holds,
+    beside a phase split (`pitch_tie_phase` with `phase_split_over_passes`).
+
+    `tags` is `pitch_seq_tie_plan`'s: a tie it did not tag is fetched on its
+    record's `own` tuple. Without a split the channel then holds the record,
+    whose block is that tuple's; beside one it may hold a clone's, so every
+    tie of a record with a block in `laid` ({(record, tuple): start}, the
+    clones' and the ties') is compared with the block it would restart
+    (`starts`, {GT number: start})."""
+    records = {rec for rec, _t in laid}
+    entry = _entry_instruments(tracks, patterns)
+    out: dict = {}
+    for pn in sorted({p for p, _r in rows}):
+        pat, held = patterns[pn], entry.get(pn, set())
+        live = next(iter(held)) if len(held) == 1 else 0
+        for r in range(len(pat) // 4):
+            if pat[4 * r] == 0xFF:
+                break
+            live = pat[4 * r + 1] or live
+            i = record_of.get(live)
+            if (pn, r) not in rows or i is None or i < 0:
+                continue
+            g = i + lead + 1
+            if g not in records:
+                continue
+            tag = tags.get((pn, r), (g, own.get(g)))
+            if tag[0] != g:
+                continue
+            start = laid.get(tag) or (
+                wave_starts[g - 1] if tag[1] == own.get(g)
+                and g <= len(wave_starts) else 0)
+            if start and start != starts.get(live):
+                out[(pn, r)] = start
+    return out
+
+
 def pitch_seq_outer_gated(sid: SidFile, det: Detection) -> bool:
     """Whether bit $10's clock is a classic outer-gated flat one
     (`_pitch_seq_outer_flat_clock`'s family) -- the files whose per-note
@@ -1549,8 +1713,9 @@ def pitch_seq_phase_split_plan(sid: SidFile, det: Detection,
                                tracks: List[List[int]],
                                patterns: List[List[int]], lead: int,
                                instr_used: int, first_clone: int,
-                               distinct=None, displaces=None,
-                               log=None) -> Optional[ArpPhaseSplit]:
+                               distinct=None, displaces=None, log=None,
+                               factor: Optional[int] = FIXED_ARP_SPLIT_FACTOR
+                               ) -> Optional[ArpPhaseSplit]:
     """Clone each bit-$10 record whose notes attack in more than one state
     of the divided phase counter, one clone per minority state within
     `FIXED_ARP_SPLIT_FACTOR` of the majority, and rename each such note to
@@ -1564,7 +1729,8 @@ def pitch_seq_phase_split_plan(sid: SidFile, det: Detection,
     clone is the record with the wavetable its state names (the clones'
     third slot is the phase tuple, which `_wavetable_layout` hands to
     `_wavetable_entries` as `pitch_phase`); a state whose block would be the
-    record's (`distinct`) gets none. Callers gate on `pitch_seq`, GTS5 and
+    record's (`distinct`) gets none; `factor` None clones every minority
+    state (`_note_phase_split`). Callers gate on `pitch_seq`, GTS5 and
     `det.pitch_seq`, exactly as `pitch_seq_phases`' caller does; empty
     wherever no clock is read, which is every file but Food_Feud and
     Mega_Apocalypse.
@@ -1626,7 +1792,8 @@ def pitch_seq_phase_split_plan(sid: SidFile, det: Detection,
             if wide_res is not None:
                 tracks, residues = wide, wide_res
     return _note_phase_split(tracks, patterns, residues, phases, records,
-                             first_clone, distinct, "pitch phase split", log)
+                             first_clone, distinct, "pitch phase split", log,
+                             factor=factor)
 
 
 def _phase_divergent_repeats(tracks: List[List[int]],

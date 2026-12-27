@@ -59,6 +59,10 @@ def _opts(name="Star_Paws.sid", **extra):
     doc = json.loads((REPO_ROOT / "presets.json").read_text(encoding="utf-8"))
     opts = fidelity._preset_opts(doc, name)
     opts.update(regrid=False, regrid_full_debt=False, regrid_per_play=False)
+    # Each arm states the option itself, and alone: with the phase split
+    # beside it the ties are planned another way
+    # (tests/test_pitch_ties_beside_split.py).
+    opts.update(pitch_tie_phase=False, phase_split_over_passes=False)
     opts.update(extra)
     return opts
 

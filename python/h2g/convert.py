@@ -109,6 +109,7 @@ from .goatwriter.pre_note_hr import (
     write_pre_note_hr as _pre_note_hr_pass)
 from .goatwriter.drum_pre_onset import (
     write_drum_pre_onset as _drum_pre_onset_pass)
+from .regrid_passes import write_regrid_passes
 from .goatwriter.slide_command import (
     write_slide_commands as _slide_command_pass)
 from . import past_table_wave as _past_table_wave
@@ -495,6 +496,7 @@ def convert(sid_path: str, log: Logger = print,
             regrid_unshare_rest: bool = False,
             regrid_park_shift: int = 0,
             regrid_phase: bool = False,
+            regrid_phase_passes: bool = False,
             regrid_floored: bool = False,
             first_rows: bool = False,
             aligned_firstwave: bool = False,
@@ -555,6 +557,7 @@ def convert(sid_path: str, log: Logger = print,
             pulse_carry_stair: bool = False,
             pulse_dwell: bool = False,
             pulse_dwell_long: bool = False,
+            pulse_dwell_cover: bool = False,
             pulse_lo_phase: bool = False,
             filter_strike_lag: bool = False,
             filter_priority: bool = False,
@@ -741,9 +744,13 @@ def convert(sid_path: str, log: Logger = print,
     respelled on restarts its record's wavetable, whose single block carries
     ONE phase. Needs the legato clones (the note_flag family) and a bit-$10
     clock read from the file (`pitch_seq`, GTS5); patterns are copied and
-    repeats written out so each tie row is fetched in one state. Off by
-    default and per song (presets.EXCLUDED_FROM_ALWAYS); byte-inert where it
-    is off.
+    repeats written out so each tie row is fetched in one state. With
+    `phase_split_over_passes` too, the notes' phase clones and the ties'
+    blocks are laid out in one build: every minority state gets its clone,
+    the entry-instrument split runs beside them, and a looping orderlist is
+    written out for as many laps as fit, since the cell runs on over the
+    restart (`arpeggio.pitch_seq_lap_tracks`, Star_Paws). Off by default and
+    per song (presets.EXCLUDED_FROM_ALWAYS); byte-inert where it is off.
 
     tie_pulse_restart respells a tie as a legato clone where the only thing
     its landing replays is the per-voice pulse sweep (the "voice" restart
@@ -1278,6 +1285,15 @@ def convert(sid_path: str, log: Logger = print,
     pointers of a swept record that does not dwell. Needs `pulse_dwell`;
     only the finished-song spelling is reached. Per song, off by default.
 
+    pulse_dwell_cover makes such a plan from the fewest pulse rows that say
+    every width (`goatwriter.pulse_dwell_cover`), for a song whose own do not
+    fit the table and are given up: a command on as many rows as that takes, a
+    copy of the instrument for a note whose command column is taken, and a
+    slide of tied notes read as rows that can carry one. No width is
+    approximated; where the rows still do not fit, or the patterns, the plan
+    is the one without it. Needs `pulse_dwell`. Per song, off by default
+    (Devils_Galop, Battle_of_Britain).
+
     phase_split_over_passes lets bit $10's per-note phase clones
     (`arpeggio.pitch_seq_phase_split_plan`) run on a file where the
     entry-instrument split or the free-note respell has work. By default the
@@ -1285,7 +1301,8 @@ def convert(sid_path: str, log: Logger = print,
     both passes stand down beside any phase split, and every note attacking
     in a minority state of the global phase counter plays its record's
     majority phase, 1-2 frames off the original's octave steps (I_Ball,
-    Shockway_Rider). The entry split does not run beside it (Star_Paws); the
+    Shockway_Rider). The entry split does not run beside it, unless
+    `pitch_tie_phase` is set as well (Star_Paws); the
     free-note respell does, on the split's clones, so a flagged note keeps
     skipping the attack and the pulse reseed (`pulse_phase` held on
     Shockway_Rider, Saboteur_II, Pandora). Per song and off by default:
@@ -1420,6 +1437,13 @@ def convert(sid_path: str, log: Logger = print,
     `regrid_park_shift` is unused, and `first_rows` is skipped for that
     subtune, whose schedule already holds the power-on rows. Star_Paws: 127
     loops, every attack of 600 s at the startup lag.
+
+    regrid_phase_passes carries `regrid_phase` past the restart: the skip
+    counter runs free, so a later pass takes its long rows elsewhere, and
+    voice 0's loop is written out once a pass until the schedule closes, or as
+    often as the orderlist and pattern budget take (`regrid_passes`; Pandora).
+    On the finished GTS5 bytes, so the first pass is unchanged. Needs
+    `regrid_phase`; inert with `regrid_park`. Off by default, per song.
 
     regrid_unshare_rest gives voice 0 its own copy of every rest-only pattern
     it shares with another voice, before the budget runs. The compensation is
@@ -1870,6 +1894,7 @@ def convert(sid_path: str, log: Logger = print,
     # runs at twice its rate under -S2; only the auto path knows the factor.
     multiplier = 1
     group_tempos = None
+    pass_bases: dict = {}       # `regrid_phase_passes`: subtune -> its tempo
     # What the player's own speed gate makes a row, per subtune: `group_tempos`
     # before an opening step tempo (`$FE`) rewrites it. The two differ on
     # Rasputin ([4, 4] against [6, 5]); where they do, a row is not the
@@ -1975,6 +2000,8 @@ def convert(sid_path: str, log: Logger = print,
                     log, multiplier, regrid_park)
                 for k in phased:
                     deficits[k] = 0.0
+                    if regrid_phase_passes and not regrid_park:
+                        pass_bases[k] = values[k]
                 if regrid_park:
                     scheduled = phased
             if any(deficits):
@@ -2933,7 +2960,8 @@ def convert(sid_path: str, log: Logger = print,
             # Last of the pulse passes, for the same reasons.
             dwelt = dwell_song(
                 sng, dwell_reading, multiplier, log,
-                reach=PULSE_DWELL_SECONDS if pulse_dwell_long else 0.0)
+                reach=PULSE_DWELL_SECONDS if pulse_dwell_long else 0.0,
+                cover=pulse_dwell_cover)
             if dwelt is None:
                 dwell_declined.append(True)
             sng = dwelt or sng
@@ -2973,6 +3001,13 @@ def convert(sid_path: str, log: Logger = print,
                 left = {t: p for t, p in left.items() if t not in laid}
             if left and pulse_phase_spare_laps:
                 sng = lay_spare_laps(sng, left, first_group, lap_window, log)
+        if pass_bases:
+            # Last: every planner that counts what the orderlists play has
+            # seen one pass, and the first pass keeps its bytes.
+            sng = write_regrid_passes(
+                sng, lambda k, rows: (step_durations(sid, rows)
+                                      if k == 0 else None),
+                pass_bases, multiplier, log)
         return sng
 
     dwell_declined: List[bool] = []

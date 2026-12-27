@@ -2257,3 +2257,7 @@
 {"id":"w-a-r-duration-gated-vibrato-at-four-calls-a-frame","title":"W_A_R: the duration-gated vibrato at four calls a frame","closed_by":"a0af66d","reason":"Round 65 joined and landed as v0.5.752 (runs.jsonl)."}
 {"id":"human-race-second-pass-pulse-without-free-patterns","title":"Human_Race: the second pass still replays the first pass pulse","closed_by":"a0af66d","reason":"Round 65 joined and landed as v0.5.752 (runs.jsonl)."}
 {"id":"pulse-dwell-long-on-three-more-songs","title":"Battle_of_Britain, Confuzion, Monty_on_the_Run: pulse_dwell_long, and faster planning","closed_by":"a0af66d","reason":"Round 65 joined and landed as v0.5.752 (runs.jsonl)."}
+{"id":"pulse-recut-first-pass-cost-master-of-magic-hunter-patrol","title":"Master_of_Magic, Hunter_Patrol: pulse_phase_lap_recut costs a little of the first three minutes","closed_by":"a7e9caa","reason":"Round 66 joined and landed as v0.5.753 (runs.jsonl)."}
+{"id":"vibrato-phase-lightforce-w-a-r-preview","title":"Lightforce, W_A_R_Preview: the duration-gated vibrato phase, unmeasured","closed_by":"a7e9caa","reason":"Round 66 joined and landed as v0.5.753 (runs.jsonl)."}
+{"id":"mozart-later-passes-after-pulse-dwell","title":"Mozart: minutes 3-10 are still well below minutes 0-3","closed_by":"a7e9caa","reason":"Round 66 joined and landed as v0.5.753 (runs.jsonl)."}
+{"id":"suite-longest-tests-shared-conversions","title":"Test suite: the longest single tests repeat the same conversions","closed_by":"a7e9caa","reason":"Round 66 joined and landed as v0.5.753 (runs.jsonl)."}

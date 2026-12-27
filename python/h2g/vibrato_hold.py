@@ -57,6 +57,13 @@ that OPENS the gate, an attack, which keeps its "+0" (Zoolook's `40 / 11`: the
 program re-gates and must sound the note, not the last swing position; taking
 that row off "+0" renamed 9 attacks on voice 0, melody 100% -> 95%).
 
+**Two rows of the song have to move the pitch through the held program**
+(I_Ball, C:/t/ten-minute-ranking-after-round-66). The first waveform row
+after one that named another note keeps its "+0" (`kept_events`): it is what
+puts the voice back. And at one call a frame the program's step row is a
+command row on every call, so a pattern's `300` tie under it never runs; each
+is rewritten (`retie_held_notes`).
+
 **An odd bound is mirrored, and the lift for it is built but off.** The
 player's swing is `-(b-1)/2 .. +(b+1)/2` depths around the note and
 Goattracker's walk of `cmp = b - 2` is `-(b+1)/2 .. +(b-1)/2` (simulated over
@@ -105,13 +112,16 @@ from .detect import (Detection, VIBRATO_BOUND_MASK, VIBRATO_BOUND_SHIFT,
                      VIBRATO_SHIFT_MASK)
 from .goatwriter import call_phase as _gw_call_phase
 from .goatwriter import tempo as _gw_tempo
-from .goatwriter.constants import (CMD_SETWAVEPTR, CMD_VIBRATO,
+from .goatwriter.constants import (CMD_SETWAVEPTR, CMD_TONEPORTA, CMD_VIBRATO,
+                                   GT_FIRST_NOTE, GT_REST,
                                    GT_MAX_TABLELEN,
                                    GT_WAVE_FIRST_CMD, GT_WAVE_JUMP,
                                    GT_WAVE_LAST_CMD, GT_WAVE_LAST_DELAY,
-                                   GT_WAVE_NO_NOTE, SPEED_NOTE_RELATIVE,
-                                   VIBRATO_CMP_BIAS)
+                                   GT_WAVE_NO_NOTE, HEADER_LEN,
+                                   SPEED_NOTE_RELATIVE, VIBRATO_CMP_BIAS)
 from .instrument_drop import _RECORD_LEN, _layout
+from .patterns import (GT_ORDER_RESTART, GT_TRANSPOSE_DOWN,
+                       GT_TRANSPOSE_UP)
 from .sidfile import SidFile
 from .unison_vibrato import _vibrato_byte
 
@@ -257,6 +267,141 @@ def _held_rows(events: Dict[int, Tuple[int, int]], end_t: int, step_row,
     return rows
 
 
+def kept_events(events: Dict[int, Tuple[int, int]]
+                ) -> Dict[int, Tuple[int, int]]:
+    """The program's own rows as the held program keeps them: a waveform row
+    on "+0" says "no note", so the swing is not restarted at every waveform
+    change, except where the "+0" moves the pitch. That is a row that opens
+    the gate, an attack (the program's own re-gate, Zoolook's `40 / 11`), and
+    the first row after one that named another note, which is what puts the
+    voice back (I_Ball record `$0F`: `41 00 / 17 C5 x3 / 41 00`; without its
+    "+0" the note swung about the drum's pitch for as long as it was held)."""
+    kept: Dict[int, Tuple[int, int]] = {}
+    gate = None
+    off_note = False
+    for t in sorted(events):
+        left, right = events[t]
+        if GT_WAVE_LAST_DELAY < left <= _PLAIN_WAVE_LAST:
+            rising = bool(left & 1) and gate is not True
+            gate = bool(left & 1)
+            restores = off_note
+            if right != GT_WAVE_NO_NOTE:
+                off_note = right != 0
+            if t > 0 and right == 0 and not rising and not restores:
+                right = GT_WAVE_NO_NOTE
+        kept[t] = (left, right)
+    return kept
+
+
+def _order_rows(blob: bytes, patterns: List[Tuple[int, int]]):
+    """For each channel of each subtune, its `(row offset, transpose)` in play
+    order: the orderlist once through and once more from its restart, which
+    carries the instrument and the note back round."""
+    pos = HEADER_LEN
+    subtunes = blob[pos]
+    pos += 1
+    for _ in range(subtunes * 3):
+        length = blob[pos]
+        order = bytes(blob[pos + 1:pos + 1 + length])
+        restart = blob[pos + 1 + length]
+        pos += length + 2
+        end = (order.index(GT_ORDER_RESTART)
+               if GT_ORDER_RESTART in order else length)
+        rows, transpose = [], 0
+        for entry in order[:end] + order[restart:end]:
+            if entry >= GT_TRANSPOSE_DOWN:
+                transpose = entry - GT_TRANSPOSE_UP
+            elif entry < len(patterns):     # else a repeat of the next pattern
+                start, count = patterns[entry]
+                rows += [(start + r * 4, transpose) for r in range(count)]
+        yield rows
+
+
+def _ties(blob: bytes, channels: list, held: Dict[int, Tuple[int, int]],
+          rewritten: set) -> Tuple[Dict[int, set], set]:
+    """`({row offset: {(instrument, interval)}}, rows that change pitch)` for
+    every tie row, given that the rows of `rewritten` carry no note any more
+    and so leave the channel's note where it was. None in a set marks a
+    position the row cannot be rewritten in."""
+    seen: Dict[int, set] = {}
+    moving = set()
+    for rows in channels:
+        current, note_reg, sounding = 1, None, None
+        for at, transpose in rows:
+            note, instr, command, data = blob[at:at + 4]
+            current = instr or current
+            if not GT_FIRST_NOTE <= note < GT_REST:
+                continue
+            pitch = note + transpose
+            if command != CMD_TONEPORTA:
+                note_reg = sounding = pitch
+                continue
+            tie = None
+            if current in held and note_reg is not None and not data:
+                tie = (current, pitch - note_reg)
+            seen.setdefault(at, set()).add(tie)
+            if pitch != sounding:
+                moving.add(at)
+            sounding = pitch
+            if at not in rewritten:
+                note_reg = pitch
+    return seen, moving
+
+
+def retie_held_notes(blob: bytearray, patterns: List[Tuple[int, int]],
+                     held: Dict[int, Tuple[int, int]],
+                     wtbl: List[Tuple[int, int]]) -> int:
+    """Rewrite each tie under a held record so that it sounds; returns the
+    rows rewritten. `held` is {instrument number: (waveform, loop row)}.
+
+    A wavetable command row displaces the pattern's realtime command on the
+    call it runs (player.s `mt_wavecmd`, gplay.c's `goto PULSEEXEC`), and at
+    one call a frame the held program steps on every call, so a `300` tie
+    under it never runs: the voice stays on the note it was struck on (I_Ball
+    record `$0F` from 242 s: `$1D46`, then ties to `$20DC`, `$22D0` and
+    `$3426`). A tie that changes pitch becomes no note and `CMD_SETWAVEPTR`,
+    taken on tick 0, pointing at two rows: the waveform naming the tied note
+    relative to the channel's note, which the struck row left there, so a
+    transposed play of the pattern stays right; and a jump back into the
+    record's loop. A tie to the note already sounding becomes no note and no
+    command: a note row there would only restart the swing.
+
+    A row is left alone unless every position that plays it agrees on the
+    instrument and the interval; where the table lacks room for a restart's
+    two rows no row is rewritten, since a tie left in place moves the
+    channel's note under the others."""
+    channels = list(_order_rows(blob, patterns))
+    rewritten = {at for rows in channels for at, _t in rows
+                 if blob[at + 2] == CMD_TONEPORTA}
+    while True:
+        seen, moving = _ties(blob, channels, held, rewritten)
+        kept = {at for at in rewritten
+                if len(seen.get(at, ())) == 1 and None not in seen[at]}
+        if kept == rewritten:
+            break
+        rewritten = kept
+    made: Dict[Tuple[int, int, int], int] = {}
+    edits: Dict[int, Tuple[int, int]] = {}
+    for at in sorted(rewritten):
+        (instr, up), = seen[at]
+        if at not in moving:
+            edits[at] = (0, 0)
+            continue
+        wave, loop_row = held[instr]
+        key = (wave, up & 0x7F, loop_row)
+        if key not in made:
+            if len(wtbl) + 2 > GT_MAX_TABLELEN:
+                return 0            # half a tie group would name wrong notes
+            made[key] = len(wtbl) + 1
+            wtbl.extend([(wave, up & 0x7F), (GT_WAVE_JUMP, loop_row)])
+        edits[at] = (CMD_SETWAVEPTR, made[key])
+    for at, (command, data) in edits.items():
+        blob[at] = GT_REST
+        blob[at + 2] = command
+        blob[at + 3] = data
+    return len(edits)
+
+
 def dwell_pattern(bound: int) -> Tuple[Tuple[bool, ...], Tuple[bool, ...]]:
     """Which frames of the `$1003` counter's period `2 * bound + 1` move the
     voice, as `_held_rows`' (prefix, cycle). The counter sits on the TOP of
@@ -345,8 +490,11 @@ def hold_classic_vibrato(blob: bytes, sid: SidFile, det: Detection,
                 return blob
     made: Dict[Tuple[int, int], int] = {}
     shared: Dict[tuple, int] = {}
+    # By a held program's last row (its `$FF`): the waveform it holds.
+    waves: Dict[int, Optional[int]] = {}
     taken = 0
-    for rec in recs:
+    held: Dict[int, Tuple[int, int]] = {}
+    for index, rec in enumerate(recs):
         wptr, vptr = rec[_WAVE_AT], rec[_STBL_AT]
         byte = _vibrato_byte(bytes(rec[_NAME_AT:_RECORD_LEN]))
         if only is not None and _record_number(rec) not in only:
@@ -413,19 +561,7 @@ def hold_classic_vibrato(blob: bytes, sid: SidFile, det: Detection,
             frames = _record_delay_frames(sid, det, rec)
             if frames is not None:
                 first = max(first, (frames + 1) * multiplier)
-            kept = {}
-            gate = None
-            for t in sorted(events):
-                left, right = events[t]
-                if GT_WAVE_LAST_DELAY < left <= _PLAIN_WAVE_LAST:
-                    # A row that opens the gate is an attack: it re-bases the
-                    # pitch on the note (the program's own re-gate, Zoolook's
-                    # `40 / 11`), so it keeps its "+0".
-                    rising = bool(left & 1) and gate is not True
-                    gate = bool(left & 1)
-                    if t > 0 and right == 0 and not rising:
-                        right = GT_WAVE_NO_NOTE
-                kept[t] = (left, right)
+            kept = kept_events(events)
             # Two records with the same program, steps and start share the
             # rows where the dwell unrolls a period: the table is 255 deep
             # and that program is not short. A song without the dwell keeps
@@ -448,13 +584,25 @@ def hold_classic_vibrato(blob: bytes, sid: SidFile, det: Detection,
                     continue
                 made[key] = shared[shape] = len(wtbl) + 1
                 wtbl.extend(rows)
+                waves[len(wtbl)] = next(
+                    (left for _t, (left, _r) in sorted(kept.items(),
+                                                       reverse=True)
+                     if GT_WAVE_LAST_DELAY < left <= _PLAIN_WAVE_LAST), None)
         if made[key]:
             rec[_WAVE_AT] = made[key]
             rec[_STBL_AT] = 0
             rec[_VIBDELAY_AT] = 0
             taken += 1
+            last = next(r for r in range(made[key], len(wtbl) + 1)
+                        if wtbl[r - 1][0] == GT_WAVE_JUMP)
+            if waves.get(last) is not None:
+                held[index + 1] = (waves[last], wtbl[last - 1][1])
     if not taken:
         return blob
+    blob = bytearray(blob)
+    # A multiple of calls leaves a delay row between steps, where a tie runs.
+    retied = (retie_held_notes(blob, pats, held, wtbl)
+              if multiplier == 1 else 0)
     out = bytearray(blob[:instr_at + 1])
     for rec in recs:
         out += rec
@@ -466,5 +614,6 @@ def hold_classic_vibrato(blob: bytes, sid: SidFile, det: Detection,
     if log:
         log(f"Frame-held vibrato......: {taken} record(s) as a wavetable "
             f"program stepping every {multiplier} calls "
-            f"({len(set(v for v in made.values() if v))} program(s))")
+            f"({len(set(v for v in made.values() if v))} program(s), "
+            f"{retied} tie row(s) rewritten")
     return bytes(out)

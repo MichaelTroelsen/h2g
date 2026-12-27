@@ -243,9 +243,13 @@ def test_i_ball_rests_step_a_silent_copy_of_instrument_3s_pitch_loop():
     assert any("silent stepping twin" in m for m in lines)
     song = S.parse_sng(on)
     w = song.tables["WTBL"]
-    ptrs = {pat[r + 3] for pat in song.patterns
+    # A tie under a held vibrato record is a `CMD_SETWAVEPTR` too
+    # (`vibrato_hold.retie_held_notes`), and it sounds: leave those rows out.
+    unheld = S.parse_sng(_convert(vibrato_hold=False)[0])
+    ptrs = {pat[r + 3] for pat, plain in zip(song.patterns, unheld.patterns)
             for r in range(0, len(pat) - 3, 4)
-            if pat[r] != 0xFF and pat[r + 2] == SETWAVEPTR}
+            if pat[r] != 0xFF and pat[r + 2] == SETWAVEPTR
+            and plain[r + 2] != P.CMD_TONEPORTA}
     stepping = []
     for p in sorted(ptrs):
         v = Voice(w, ptr=1)

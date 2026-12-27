@@ -2489,8 +2489,18 @@ files move. Star_Paws GT 15 reversals 952 -> 408 (original 414), the file's
 `vib` 1.101 -> 1.002, `tie_agreement` 0.521 -> 0.513, `aud` 0.8974 -> 0.8977,
 `travel` 0.969 -> 1.447 (the voice-1 half of the old figure is a measurement
 artefact; see docs/H2G-CONVERSION-METHOD.md). Nineteen: `vib` 0.981 -> 0.984,
-`travel` 0.756 -> 0.744, `tie_agreement` 0.361 -> 0.355. No song adopts it yet:
-the `travel` and `tie_agreement` moves are a listening decision.
+`travel` 0.756 -> 0.744, `tie_agreement` 0.361 -> 0.355. Alone it is adopted by
+no song: the `travel` and `tie_agreement` moves are a listening decision.
+
+**With `--phase-split-over-passes` as well, the two are planned in one build**
+(v0.5.754). Either alone leaves the other's fault: the split switches the tie plan
+off, the tie plan leaves notes on their record's majority phase. Together every
+state gets its clone, each tie points at the block of the state it is fetched in,
+and a looping orderlist whose laps fetch on different phases is written out for as
+many laps as 254 entries and 208 patterns hold (`arpeggio.pitch_seq_lap_tracks`).
+**Star_Paws ships the pair** (`-t 180`, `aud` .9461 -> .9505, `travel` .42 -> .90,
+`tiefr` 91 -> 95%, `vib` 1.11 -> 1.01, `cents` 87 -> 97%; its third lap, 371 s on,
+does not fit) (`tests/test_pitch_ties_beside_split.py`).
 
 ## `--rest-wave-silence` (the rest that parks a waveform)
 
@@ -3310,6 +3320,12 @@ A/B at f3d8987 (-t 180 --presets --sound): `aud` .9440 -> .9482, `loud`
 .9854 -> .9877, `tiefr` 15% -> 72%, tie .31 -> .92, bend .69 -> 1.07, travel
 .66 -> 1.05, depth .86 -> 1.05; nothing printed falls, and the corpus
 byte-hash moves only Thanatos.
+
+At `-S1` the held program is a command row on every call, and a wavetable command
+displaces the pattern's own, so a `300` tie under it never ran. Since v0.5.754 such
+a tie restarts the loop on its own note, and a program's closing `+0` row is kept
+where it follows a row on another note (I_Ball, 600 s `aud` .9286 -> .9376;
+`tests/test_vibrato_hold_single_speed.py`).
 
 ## `--vibrato-phase` (each note in the original's free-running vibrato phase)
 
@@ -4173,6 +4189,15 @@ transient): 99.6% exact, never more than 1 frame off (`tests/test_regrid_phase_s
 .408 -> .815, `otime` .130 -> .993, `drift` 0.00 -> 0.00, `aud` .859 -> .867.
 No other corpus file's bytes move.
 
+**`--regrid-phase-passes` (`regrid_phase_passes`) gives each later pass its own long
+rows** (v0.5.754, `h2g/regrid_passes.py`). The player's outer counter runs free over
+the restart, so where its period does not divide the loop every pass takes its long
+rows elsewhere: Pandora's 1856-row loop against a 28-row period closes after 7
+passes. This writes voice 0's loop out once per pass, as far as 254 orderlist
+entries and 208 patterns allow. Needs `--regrid-phase` and GTS5. Pandora and
+Trans-Atlantic_Balloon_Challenge ship it; Nineteen does not (600 s `aud` .9315 ->
+.9399, but .9428 -> .9423 at 180 s) (`tests/test_regrid_phase_passes.py`).
+
 **Bangkok_Knights, Sigma_Seven, Nemesis_the_Warlock and Trans-Atlantic_Balloon_Challenge
 ship it** (measured at cb2d3e3, `-t 180 --presets --sound`): the same schedule lands on
 every voice-0 and voice-1 attack of each (Bangkok 364/364, 765/765; Sigma 81/81, 87/87;
@@ -4289,8 +4314,8 @@ own by the time it runs (their instrument columns are written first), so each
 is handed the start and pulse pointer of its record, and the respell takes the
 same rows, variants and declines it takes with the split off
 (`beside_phase` in `build._build_sng`; `note_passes._free_note_variants`'
-pulse-only test reads a clone as its record). The entry-instrument split still
-does not run beside a phase split (Star_Paws). Measured at v0.5.668 (2036237),
+pulse-only test reads a clone as its record). The entry-instrument split
+does not run beside a phase split unless `--pitch-tie-phase` is set too. Measured at v0.5.668 (2036237),
 `-t 180 --sound`, forced on Shockway_Rider, Saboteur_II and Pandora: `pulse_phase`
 stays 1.0 on all three (before the respell ran beside the split it fell to
 .625, .692 and .533), heard `instr` Shockway_Rider 92.1 -> 97.9, Saboteur_II
@@ -4298,7 +4323,8 @@ stays 1.0 on all three (before the respell ran beside the split it fell to
 `loud_ratio` .942 -> .931 and `tie_ratio` .931 -> .923, Saboteur_II's
 `tie_ratio` .917 -> .903, Pandora's `tie_ratio` .999 -> .986 and Star_Paws'
 `pitch_cents_agreement` .756 -> .728 (the last measured at v0.5.667, untouched
-by the respell change). Off by default and per song; nothing is adopted.
+by the respell change). Off by default and per song; Star_Paws ships it, with
+`--pitch-tie-phase`.
 `tests/test_phase_split_over_passes.py` pins it.
 
 **`--ilv-start-cutoff` (`ilv_start_cutoff`) gives a filter record whose every
@@ -4854,6 +4880,19 @@ the list holds them (v0.5.753); Master_of_Magic is then planned for 600 s and
 Commodore_64_Music_Examples for 561 s, and both ship it. With
 `--pulse-phase-lap-recut` beside it, later laps also name the pointers of a
 record that does not dwell (`tests/test_pulse_dwell_list_room.py`).
+
+## `--pulse-dwell-cover` (the planned pulse loops in fewer table rows)
+
+`--pulse-dwell-long` gives up plays once the 255-row pulse table is full:
+Devils_Galop asks for 572 rows. A pointer only has to be right until the next row
+that can carry a command, so the plays need a small set of short speed strings and
+any table row a string can be read from will serve
+(`goatwriter/pulse_dwell_cover.py`). It lays those strings, names a row wherever one
+is needed, and gives a note whose command column is taken a copy of its instrument.
+No width is approximated; where it does not fit, the plan without the option is
+used. Needs `--pulse-dwell-long`. Devils_Galop (planned for 600 s) and
+Battle_of_Britain (404 s) ship it, with every planned call on the original's width
+(`tests/test_pulse_dwell_cover.py`).
 
 **`--master-fade` on a tune that loops** (v0.5.751). The volume comes back at the
 position past the fade, and where the write follows the status byte it counts on

@@ -4,6 +4,10 @@ Versioning: the single source of truth is `__version__` in
 `python/h2g/__init__.py`. Bump the patch on every commit with
 `python python/bump_version.py "short description"`.
 
+## 0.5.754 — 2026-12-27
+
+- Round 67: what a loop does not repeat, 600 s aud: Pandora .9360 -> .9452, I_Ball .9286 -> .9376, Devils_Galop .9463 -> .9521, Trans-Atlantic .9483 -> .9522, Star_Paws .9466 -> .9490 (.9461 -> .9505 at 180 s), Battle_of_Britain .9535 -> .9544
+
 ## 0.5.753 — 2026-12-27
 
 - Round 66: later passes' pulse, 600 s aud: Master_of_Magic .9475 -> .9544, Hunter_Patrol .9488 -> .9541, Commodore_64_Music_Examples .9587 -> .9639, Mozart .9453 -> .9465; Lightforce's vibrato phase (.9565 -> .9571 at 180 s)

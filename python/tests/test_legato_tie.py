@@ -71,8 +71,12 @@ def _convert(name, legato=True):
         # ... and slide_command off (Monty's preset after v0.5.732): its
         # slide clones are appended after the legato clones on the finished
         # bytes; this file measures the legato clones alone.
+        # ... and regrid_phase_passes off: the later passes' copies are
+        # appended after everything, and whether two of them are one
+        # pattern depends on the clones, so the arms' numbers part.
         opts = dict(_preset_opts(name), vibrato_phase=False,
-                    prev_class_firstwave=False, slide_command=False)
+                    prev_class_firstwave=False, slide_command=False,
+                    regrid_phase_passes=False)
         sng = convert(str(CORPUS / name), log=lines.append, **opts)
     finally:
         G.note_passes.legato_tie_family = real

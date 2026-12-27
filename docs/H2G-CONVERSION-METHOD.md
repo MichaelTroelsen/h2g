@@ -18284,3 +18284,28 @@ Moves the wrong way. Commodore_64_Music_Examples aud at 180 s, .0005, inside its
 **Tests.** The corpus walks in `test_table_validation`, `test_pattern_budget`, `test_tie_restart`, `test_hard_restart_grid` and `test_instrument_bound` are one case per tune (or slice), so the suite's workers share them; conversions are cached per process on path and options (`tests/preset_conversions.py`).
 
 Pinned by `tests/test_pulse_dwell_list_room.py`, `test_pulse_dwell_laps.py` and `test_vibrato_phase_lightforce_preview.py`. (v0.5.753, historical.)
+
+### 7.NEW What a loop does not repeat: long rows, sequence steps, and ties under a held program
+
+**Long rows move from pass to pass (Pandora, Trans-Atlantic_Balloon_Challenge).** Pandora's player adds a frame from a counter nothing resets: one long row every 28, against a loop of 1856 rows. 1856 mod 28 is 8, so each pass takes its long rows 8 rows further on and the schedule closes after 7 passes; our file replayed the first. Rows starting off the original's frame, per pass: .022 .290 .566 .842 .988 .993 before, about .03 throughout after.
+
+**A pitch sequence on a global cell (Star_Paws).** Bit $10 adds a step read from a cell that is decremented once a play call and never reset, by a note, a tie or the restart. That model equals the original's voice-0 frequency word on 10447 of 10447 frames over ten minutes. Notes and ties therefore each need the block of the state they are fetched in, planned together: either alone leaves the other's fault. Voice 0's lap is 9289 calls, 1 mod 3, so each lap also starts a step further on. Two laps fit; a third needs about 300 orderlist entries of 254.
+
+**A pointer only has to be right until the next row that can carry a command (Devils_Galop, Battle_of_Britain).** Planned for 600 s, Devils_Galop's pulse loops asked for 572 of 255 table rows. Laid as short strings of speeds that any row may be read from, they fit in 255 with every one of 66770 planned calls on the original's width.
+
+**A wavetable command displaces the pattern's (I_Ball).** At one call a frame the held vibrato is a command row on every call, so a tie written `300` under it never ran and the voice stayed on the struck note. The tie now restarts the loop on its own note.
+
+| Song | aud, 180 s | aud, 600 s | aud, 180-600 s |
+|---|---|---|---|
+| Star_Paws | .9461 -> .9505 | .9466 -> .9490 | .9468 -> .9483 |
+| Devils_Galop | .9529 -> .9528 | .9463 -> .9521 | .9436 -> .9520 |
+| Battle_of_Britain | .9568 -> .9567 | .9535 -> .9544 | .9524 -> .9536 |
+| Pandora | .9484 -> .9496 | .9360 -> .9452 | .9308 -> .9431 |
+| Trans-Atlantic_Balloon_Challenge | .9582 -> .9598 | .9483 -> .9522 | .9435 -> .9489 |
+| I_Ball | .9367 -> .9375 | .9286 -> .9376 | .9250 -> .9377 |
+
+Star_Paws at 180 s: travel .42 -> .90, cents 87 -> 97%, vib 1.11 -> 1.01. I_Ball at 600 s: bend 1.76 -> 1.23, travel 1.27 -> 1.08, cents 77 -> 87%.
+
+Moves the wrong way. Devils_Galop and Battle_of_Britain aud at 180 s, .0001 each. Star_Paws' lap 3 (371 s on) agrees less in pitch than before, at the same aud. I_Ball vib 1.00 -> 1.01 at 600 s. Battle_of_Britain pulse offset .9311 -> .9293 at 600 s. Counts at 600 s: Pandora slides 14444 -> 14441 of 19427 and pulse changes 49277 -> 49274 of 50453; Trans-Atlantic slides 17652 -> 17646 of 18936, noise 10687 -> 10686 of 10790, pulse changes 68721 -> 68713 of 72439.
+
+Pinned by `tests/test_regrid_phase_passes.py`, `test_pitch_ties_beside_split.py`, `test_pulse_dwell_cover.py` and `test_vibrato_hold_single_speed.py`. (v0.5.754, historical.)

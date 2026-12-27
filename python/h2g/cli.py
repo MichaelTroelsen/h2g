@@ -162,6 +162,11 @@ def main(argv=None) -> int:
              "voice's orderlist and are exact on every pass. "
              "Per song. Off by default")
     parser.add_argument(
+        "--regrid-phase-passes", action="store_true",
+        help="with --regrid-phase, write voice 0's loop out once a pass of "
+             "the original's free-running schedule, so a later pass takes its "
+             "long rows where the original does. Per song. Off by default")
+    parser.add_argument(
         "--regrid-floored", action="store_true",
         help="with --regrid, also pay an exact row (p/q frames) that the "
              "file's multiplier does not carry and the tempo floored to whole "
@@ -410,6 +415,15 @@ def main(argv=None) -> int:
              "free across the loop. Reaches only a player of several ticks a "
              "row or a step every few ticks. Needs --pulse-dwell. Per song. "
              "Off by default")
+    parser.add_argument(
+        "--pulse-dwell-cover", action="store_true",
+        help="--pulse-dwell for a player of several ticks a row, or a step "
+             "every few, whose sweeps do not fit the pulse table: planned "
+             "from the fewest rows that say every width, with a command on "
+             "as many pattern rows as that takes and a copy of the "
+             "instrument for a note whose command column is taken. Laid as "
+             "without it where that does not fit either. Needs "
+             "--pulse-dwell. Per song. Off by default")
     parser.add_argument(
         "--pulse-lo-phase", action="store_true",
         help="--pulse-phase for the plain accumulate pulse engine "
@@ -1205,6 +1219,7 @@ def main(argv=None) -> int:
                           ("--regrid-park", "regrid_park"),
                           ("--regrid-unshare-rest", "regrid_unshare_rest"),
                           ("--regrid-phase", "regrid_phase"),
+                          ("--regrid-phase-passes", "regrid_phase_passes"),
                           ("--regrid-floored", "regrid_floored"),
                           ("--first-rows", "first_rows"),
                           ("--master-volume", "master_volume"),
@@ -1243,6 +1258,7 @@ def main(argv=None) -> int:
                           ("--pulse-carry-stair", "pulse_carry_stair"),
                           ("--pulse-dwell", "pulse_dwell"),
                           ("--pulse-dwell-long", "pulse_dwell_long"),
+                          ("--pulse-dwell-cover", "pulse_dwell_cover"),
                           ("--pulse-lo-phase", "pulse_lo_phase"),
                           ("--filter-strike-lag", "filter_strike_lag"),
                           ("--filter-priority", "filter_priority"),
@@ -1383,6 +1399,7 @@ def main(argv=None) -> int:
                       regrid_park=args.regrid_park,
                       regrid_unshare_rest=args.regrid_unshare_rest,
                       regrid_phase=args.regrid_phase,
+                      regrid_phase_passes=args.regrid_phase_passes,
                       regrid_floored=args.regrid_floored,
                       first_rows=args.first_rows,
                       regrid_park_shift=args.regrid_park_shift,
@@ -1418,6 +1435,7 @@ def main(argv=None) -> int:
                       pulse_carry_stair=args.pulse_carry_stair,
                       pulse_dwell=args.pulse_dwell,
                       pulse_dwell_long=args.pulse_dwell_long,
+                      pulse_dwell_cover=args.pulse_dwell_cover,
                       pulse_lo_phase=args.pulse_lo_phase,
                       filter_strike_lag=args.filter_strike_lag,
                       filter_priority=args.filter_priority,

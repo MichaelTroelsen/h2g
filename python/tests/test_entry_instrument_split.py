@@ -169,7 +169,7 @@ def test_a_copy_takes_its_sources_bit7_rows():
 
 # --- the corpus ---------------------------------------------------------------
 
-def _preset_convert(name, monkeypatch):
+def _preset_convert(name, monkeypatch, **extra):
     import fidelity as F
     doc = json.loads((REPO_ROOT / "presets.json").read_text(encoding="utf-8"))
     seen = {}
@@ -181,7 +181,8 @@ def _preset_convert(name, monkeypatch):
         return got
     monkeypatch.setattr(NP, "entry_instrument_split", spy)
     lines = []
-    convert(str(CORPUS / name), log=lines.append, **F._preset_opts(doc, name))
+    convert(str(CORPUS / name), log=lines.append,
+            **{**F._preset_opts(doc, name), **extra})
     return lines, seen.get("calls", [])
 
 
@@ -210,7 +211,14 @@ def test_no_legato_tie_declines_two_entry_instruments(name, copied,
 
 
 @needs_corpus
-def test_star_paws_respells_every_tie(monkeypatch):
-    lines, _ = _preset_convert("Star_Paws.sid", monkeypatch)
-    assert "Legato tie..............: 192 tie row(s) on 4 legato clone(s)" \
+@pytest.mark.parametrize("both,said", [
+    (False, "192 tie row(s) on 4 legato clone(s)"),
+    # The ties on the phase they are fetched in, over two laps of voice 0's
+    # orderlist (tests/test_pitch_ties_beside_split.py).
+    (True, "688 tie row(s) on 10 legato clone(s)")])
+def test_star_paws_respells_every_tie(both, said, monkeypatch):
+    lines, _ = _preset_convert("Star_Paws.sid", monkeypatch,
+                               pitch_tie_phase=both,
+                               phase_split_over_passes=both)
+    assert "Legato tie..............: " + said \
         in lines, [ln for ln in lines if "Legato" in ln]

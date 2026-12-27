@@ -967,23 +967,26 @@ def _silent_twins(records, voices: List[Tuple["_Order", List[tuple]]],
 
 
 def _furthest(blob: bytes, reading: DwellReading, multiplier: int,
-              reach: float) -> Optional[tuple]:
+              reach: float, cover: bool = False) -> Optional[tuple]:
     """(seconds, the song, what was done) at the longest horizon of whole
     seconds behind the reading's, up to `reach`, whose plays still go in
-    GoatTracker's patterns; None where none does."""
+    GoatTracker's patterns; None where none does. `cover`: and whose widths go
+    in the pulse table, every one; `reach` itself is asked first."""
     low, high, best = int(reading.seconds), int(reach), None
+    seconds = high if cover else (low + high + 1) // 2
     while low < high:
-        seconds = (low + high + 1) // 2
-        got = _dwell_song(blob, reading, multiplier, seconds, shorten=True)
+        got = _dwell_song(blob, reading, multiplier, seconds, True, cover)
         if isinstance(got, tuple):
             low, best = seconds, (seconds,) + got
         else:
             high = seconds - 1
+        seconds = (low + high + 1) // 2
     return best
 
 
 def dwell_song(blob: bytes, reading: DwellReading, multiplier: int,
-               log=None, reach: float = 0.0) -> Optional[bytes]:
+               log=None, reach: float = 0.0, cover: bool = False
+               ) -> Optional[bytes]:
     """`blob` with every sweeping record on loops that dwell as the player
     does, or None where that cannot be said. A song whose plays do not fit is
     planned for one lap of each orderlist alone.
@@ -993,8 +996,14 @@ def dwell_song(blob: bytes, reading: DwellReading, multiplier: int,
     phases, and a horizon of one lap replays the first one's. The plan then
     runs as far towards `reach` as the patterns go, and the orderlists: two
     laps of Master_of_Magic are 178 patterns, but 288 and 282 entries of the
-    254 a list holds (`_join`)."""
-    further = _furthest(blob, reading, multiplier, reach)
+    254 a list holds (`_join`).
+
+    `cover`: planned from the fewest table rows that say every width
+    (`pulse_dwell_cover`), as far towards `reach` as those fit too; where they
+    fit for no such stretch, as without."""
+    further = _furthest(blob, reading, multiplier, reach, cover)
+    if cover and further is None:
+        further = _furthest(blob, reading, multiplier, reach)
     if further is not None:
         if log:
             log(f"Pulse dwell.............: planned for {further[0]} s")
@@ -1009,6 +1018,12 @@ def dwell_song(blob: bytes, reading: DwellReading, multiplier: int,
                 + (" past one lap" if seconds else ""))
     if isinstance(got, str):
         return None
+    if cover:
+        made = _dwell_song(blob, reading, multiplier, seconds, cover=True)
+        if isinstance(made, tuple):
+            got = made
+        elif log:
+            log(f"Pulse dwell.............: {made}")
     if log:
         log(f"Pulse dwell.............: {got[1]}")
     return got[0]
@@ -1095,11 +1110,13 @@ def _orderlist(order: _Order, starts: Dict[int, int], pieces: List[int],
 
 
 def _dwell_song(blob: bytes, reading: DwellReading, multiplier: int,
-                seconds: float, shorten: bool = False):
+                seconds: float, shorten: bool = False, cover: bool = False):
     """(the song, what was done) or why not, planned for `seconds`. `shorten`:
-    an orderlist too long for its plays has them joined until it is not."""
+    an orderlist too long for its plays has them joined until it is not.
+    `cover`: every width said, or why not (`pulse_dwell_cover`)."""
     from ..patterns import GT_END_PATTERN, GT_ORDER_RESTART, MAX_PATTERNS
     from ..vibrato_phase import GT_MAX_SONG_LEN
+    from . import pulse_dwell_cover as _cover
     from .pulse import pattern_rows
     from .pulse_resync import _rs_read
     from .tri_loop import compact
@@ -1156,6 +1173,10 @@ def _dwell_song(blob: bytes, reading: DwellReading, multiplier: int,
     for ti, order in orders.items():
         flat = played[ti]
         free = _free_rows([row for _, _, row in flat], song.records)
+        if cover:
+            for tick in _cover.tie_rows([row for _, _, row in flat],
+                                        song.records, song.tables[0]):
+                free[tick] = True
         rows, reads, live = [], [], 0
         for tick, (i, r, (note, instr, command, _)) in enumerate(flat):
             num, _, chip = voiced[ti][tick]
@@ -1217,7 +1238,24 @@ def _dwell_song(blob: bytes, reading: DwellReading, multiplier: int,
         for e, more in entry_uses(rows, track, first, calls).items():
             uses.setdefault(e, []).extend(more)
     room = _gw_constants.GT_MAX_TABLELEN - len(table)
-    got = fit_table(uses, room, lay, shapes)
+    if cover:
+        spans = [(rows, track, first, calls, _reset_rows(
+            rows, order.returns())) for _, order, rows, track, calls in voices]
+        whole = _cover.cover_table(spans, multiplier, room)
+        if whole is None:
+            return f"no {room} table row(s) found that say every width"
+        right = sum(_cover.name_rows(*span, whole) for span in spans)
+        pinned = {}
+        commanded = [x for v in voices for x in v[2] if x.entry is not None]
+        got = {}, 0
+
+        def lay(wanted: set) -> Tuple[list, Dict[Lead, int]]:
+            base = len(table)
+            return [(a, b + base) if a == 0xFF else (a, b)
+                    for a, b in whole.rows], {
+                        e: base + e.phase + 1 for e in wanted}
+    else:
+        got = fit_table(uses, room, lay, shapes)
     if got is None:
         return "the loops do not fit the pulse table"
     stands, shared = got
@@ -1261,6 +1299,14 @@ def _dwell_song(blob: bytes, reading: DwellReading, multiplier: int,
         default[n] = min(asked, key=lambda e: (
             e.width is not None, -asked[e], e[:3], e.width or 0))
 
+    copies: Optional[Dict[int, Lead]] = {}
+    if cover:
+        copies = _cover.clone_notes(song.records, [
+            (order, played[ti], rows) for ti, order, rows, _, _ in voices],
+            default)
+        if copies is None:
+            return "too few instruments for the notes without a column"
+
     for body in song.patterns:
         for r in range(0, len(body), 4):
             if body[r + 2] == CMD_SETPULSEPTR:
@@ -1274,7 +1320,7 @@ def _dwell_song(blob: bytes, reading: DwellReading, multiplier: int,
     for ti, order, rows, _, _ in voices:
         by_play: Dict[int, List[TickRow]] = {}
         for x in rows:
-            if x.entry is not None and not (
+            if x.free and x.entry is not None and not (
                     x.note and x.entry == default[x.instr]):
                 by_play.setdefault(x.play, []).append(x)
         out: List[List[int]] = []
@@ -1340,14 +1386,16 @@ def _dwell_song(blob: bytes, reading: DwellReading, multiplier: int,
         index[x.entry] for x in reversed(commanded)
         if x.entry.width is not None])
     for n, r in enumerate(song.records, 1):
-        r[_RECORD_PULSE] = (index[default[n]] if n in named else
+        r[_RECORD_PULSE] = (index[copies[n]] if n in copies else
+                            index[default[n]] if n in named else
                             0 if n in swept else     # its twin has them all
                             moved.get(r[_RECORD_PULSE], r[_RECORD_PULSE]))
     count = Counter("width" if x.entry.width is not None else
                     "note" if x.note else "row" for x in commanded)
     return song.blob(), (
         f"{len(named)} sweeping instrument(s) ({twins} a twin without the "
-        f"vibrato its notes silence) on {len({e.loop for e in index})} "
+        f"vibrato its notes silence) on "
+        f"{whole.loops if cover else len({e.loop for e in index})} "
         f"endless loop(s), {len(song.tables[1])} table row(s), the "
         f"original's width on {right} of {said} calls; {count['note']} "
         f"note(s) run on, {count['row']} row(s) named between notes, "

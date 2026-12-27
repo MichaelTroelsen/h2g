@@ -796,8 +796,21 @@ def _build_sng(sid: SidFile, det: Detection, tracks: List[List[int]],
     # clones are made, numbered and renamed exactly as the fixed arp's
     # (`pitch_seq_phase_split_plan`), their third slot a phase tuple where
     # the arp's is a residue. No corpus file has both clocks.
+    # `pitch_tie_phase` with `phase_split_over_passes`: the notes' clones and
+    # the ties' blocks in one build, each fetched row on the state of the
+    # phase cell the player reads there (Star_Paws $B8FA). The entry split
+    # and the tie plan then run beside the split, over its patterns, and
+    # their copies take their source's instrument edits with them.
+    split_with_ties = False
     if (phase_split is None and duty_split is None and pitch_seq
             and fmt == FORMAT_GTS5 and det.pitch_seq is not None):
+        split_with_ties = bool(
+            pitch_tie_phase and legato
+            and getattr(det, "phase_split_over_passes", False))
+        one_lap = tracks
+        if split_with_ties:
+            tracks = _gw_arpeggio.pitch_seq_lap_tracks(
+                sid, det, tracks, patterns, lead, instr_used, log=log)
         pitch_distinct = _arp_phase_distinct(
             sid, det, tracks, patterns, instr_used, effects, fmt, table,
             multiplier, min_notes, lead, two_stage, sfx_drum,
@@ -824,7 +837,8 @@ def _build_sng(sid: SidFile, det: Detection, tracks: List[List[int]],
                            else _phase_split_displaces_passes),
                 distinct=(lambda rec, res: (rec, res) not in no_room
                           and pitch_distinct(rec, res)),
-                log=held.append if log else None)
+                log=held.append if log else None,
+                **({"factor": None} if split_with_ties else {}))
             if phase_split is None or not room_aware or _pass:
                 for line in held:
                     log(line)
@@ -866,6 +880,9 @@ def _build_sng(sid: SidFile, det: Detection, tracks: List[List[int]],
             phase_split = None
         pitch_split_undisplaced = (phase_split is not None
                                    and not room_aware)
+        split_with_ties = split_with_ties and phase_split is not None
+        if phase_split is None:
+            tracks = one_lap
     # The gated nibble counter's residue gets it too, in the same slot
     # (`nibble_gate_phase_split_plan`): each clone's third slot a
     # `GatePhase`, its block laid out at that residue's counter phase and
@@ -1086,6 +1103,17 @@ def _build_sng(sid: SidFile, det: Detection, tracks: List[List[int]],
         tracks, patterns, split_copies = (
             _gw_note_passes.entry_instrument_split(
                 tracks, patterns, split_rows, log=log, only=_split_only))
+    elif split_with_ties:
+        # Asked of the patterns as the respells will see them, the clones'
+        # names applied: a pattern entered holding a record at one position
+        # and its phase clone at another is entered with two instruments.
+        named = apply_tempo_duty_edits(patterns, phase_split)
+        split_rows = _entry_split_rows(tracks, named)
+        tracks, _named, split_copies = (
+            _gw_note_passes.entry_instrument_split(
+                tracks, named, split_rows, log=log))
+        patterns = _gw_arpeggio.carry_copies(patterns, phase_split,
+                                             split_copies)
 
     def bit7_rows(pats: List[List[int]]) -> dict:
         return _gw_note_passes.split_bit7_rows(
@@ -1102,7 +1130,8 @@ def _build_sng(sid: SidFile, det: Detection, tracks: List[List[int]],
     tie_tags: dict = {}
     if (pitch_tie_phase and legato and pitch_seq and fmt == FORMAT_GTS5
             and det.pitch_seq is not None and duty_split is None
-            and phase_split is None and ilv_routing is None):
+            and (phase_split is None or split_with_ties)
+            and ilv_routing is None):
         tie_rows = legato_tie_rows(patterns, bit7_rows(patterns))
         if (tie_rows and multiplier > 1
                 and _gw_note_passes.legato_slip_decoy(
@@ -1114,7 +1143,9 @@ def _build_sng(sid: SidFile, det: Detection, tracks: List[List[int]],
             own_phases, log=log) if tie_rows and own_phases else None)
         if tie_plan is not None:
             tracks, patterns = tie_plan.tracks, tie_plan.patterns
-            split_copies.update(tie_plan.copies)
+            split_copies = {**split_copies, **tie_plan.copies}
+            if split_with_ties:
+                _gw_arpeggio.carry_copies(None, phase_split, tie_plan.copies)
             tie_tags = tie_plan.tags
     # The counter-started fall's notes run over repeated orderlist positions
     # (a long rest is `$D5 00`), whose visits it has to write differently:
@@ -1505,7 +1536,11 @@ def _build_sng(sid: SidFile, det: Detection, tracks: List[List[int]],
             arp_phases, plan_distinct, plan_clones, arp_gate_phases)
     if tie_tags:
         # One block per (record, phase tuple) a tagged tie lands on.
-        tie_blocks = sorted(set(tie_tags.values()))
+        # A phase clone's own block is one already.
+        tie_blocks = sorted(
+            set(tie_tags.values())
+            - {(rec, res) for rec, _c, res in
+               (phase_split.clones if split_with_ties else [])})
     attack_holds = _attack_hold_records(sid, det, instr_used, lead, effects,
                                         two_stage)
     if attack_holds:
@@ -2215,7 +2250,17 @@ def _build_sng(sid: SidFile, det: Detection, tracks: List[List[int]],
                 live_clones, tie_distinct, log, block_start=block_start,
                 respelled=retarget, gate_skip=gate_skip)
             still -= phase_kept
-        if tie_tags:
+        if split_with_ties:
+            retarget.update(_gw_arpeggio.pitch_tie_starts(
+                tracks, patterns, still, tie_tags, record_of, lead,
+                pitch_phases or {}, wave_starts,
+                {**{(rec, res): at for (rec, _c, res), at in
+                    zip(phase_split.clones, phase_clone_starts) if at},
+                 **{key: at for key, at in
+                    zip(tie_blocks, tie_block_starts) if at}},
+                {g: out[instr_at + 1 + (g - 1) * 25 + 2]
+                 for g in range(1, written_instr + 1)}))
+        elif tie_tags:
             # The pitch-sequence ties (`pitch_seq_tie_plan`): each tagged
             # row restarts the block of the phase it lands on, where the
             # block was laid out and is not the record's own. The record

@@ -162,6 +162,8 @@ from .arpeggio import (apply_tempo_duty_edits, ArpPhaseSplit, _countdown,
                        pitch_seq_note_phases, pitch_seq_phase_split_plan,
                        pitch_seq_outer_gated, PitchTiePlan,
                        pitch_seq_tie_phases, pitch_seq_tie_plan,
+                       pitch_seq_lap_tracks, pitch_seq_records,
+                       pitch_tie_starts, carry_copies,
                        _pitch_seq_tie_grid,
                        pitch_seq_phases, PitchSeqClock, _refined_majority,
                        _share, tempo_duty_split_plan, TempoDutySplit,
@@ -640,6 +642,10 @@ from .pulse_dwell import (GT_MAX_PATTERN_ROWS, MODULATION_MAX,  # noqa: F401
 from .pulse_dwell_laps import (OUTSIDE, STATES, STRETCHES,  # noqa: F401
                                UNHEARD, WIDTHS, LapVoice, Parse, Tick,
                                _so_far, _Way, _way, carry_laps)
+from .pulse_dwell_cover import (Ask, Cover, clone_notes,  # noqa: F401
+                                cover_table, name_rows, tie_rows,
+                                _asking_rows, _build,
+                                _holds_note, _StringTable)
 from .pulse_dwell_ticks import (_join, ANCHORS, DwellReading,  # noqa: F401
                                 Lead,
                                 STILL, StepLoop, TickRow, Track, Use,

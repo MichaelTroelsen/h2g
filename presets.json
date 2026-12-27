@@ -473,6 +473,8 @@
       ],
       "prev_class_firstwave": true,
       "pulse_dwell": true,
+      "pulse_dwell_cover": true,
+      "pulse_dwell_long": true,
       "pulse_phase": true,
       "triangle_loop": true
     },
@@ -1124,6 +1126,8 @@
       ],
       "prev_class_firstwave": true,
       "pulse_dwell": true,
+      "pulse_dwell_cover": true,
+      "pulse_dwell_long": true,
       "pulse_phase": true,
       "triangle_loop": true
     },
@@ -3269,6 +3273,7 @@
       "regrid": true,
       "regrid_full_debt": true,
       "regrid_phase": true,
+      "regrid_phase_passes": true,
       "rest_program_stop": true,
       "row_hard_restart": true,
       "sfx_drum_bandpass": true,
@@ -3858,6 +3863,8 @@
         61,
         62
       ],
+      "phase_split_over_passes": true,
+      "pitch_tie_phase": true,
       "prev_class_firstwave": true,
       "regrid": true,
       "regrid_full_debt": true,
@@ -4243,6 +4250,7 @@
       "prev_class_firstwave": true,
       "regrid": true,
       "regrid_phase": true,
+      "regrid_phase_passes": true,
       "rest_program_stop": true,
       "sfx_drum_bandpass": true,
       "vibrato_phase": true
