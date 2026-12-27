@@ -62,6 +62,7 @@ from .goatwriter.call_phase import (ONSET_CALL, STARTUP_RESET_CALLS,
 from .goatwriter.pulse_dwell import PULSE_DWELL_SECONDS, lay_dwelling_loops
 from .goatwriter.pulse_dwell_ticks import dwell_song, read_dwell
 from .goatwriter.lo_run import lay_lo_run, read_lo_run
+from .goatwriter.drum_two_row import read_two_row, ring_two_row_drums
 from .goatwriter.tie_landing import strike_landings
 from .goatwriter.pulse_lap import (lay_spare_laps, read_lap_plans,
                                    window_rows)
@@ -566,6 +567,7 @@ def convert(sid_path: str, log: Logger = print,
             pulse_lo_phase: bool = False,
             pulse_lo_run: bool = False,
             tie_landing: bool = False,
+            drum_two_row: bool = False,
             filter_strike_lag: bool = False,
             filter_priority: bool = False,
             row_schedule: bool = False) -> bytes:
@@ -1332,6 +1334,12 @@ def convert(sid_path: str, log: Logger = print,
     pattern row is entered on its own record elsewhere, or because a
     row-locked arpeggio needs no restart. Per song, off by default (Chimera).
 
+    drum_two_row keeps a bit-$01 drum note of two rows on its noise, gate
+    shut, up to the next fetch where status bit 5 leaves its end uncut
+    (`goatwriter.drum_two_row`): the drum block has left by then and writes
+    the record's own wave no more. Per song, off by default
+    (International_Karate).
+
     phase_split_over_passes lets bit $10's per-note phase clones
     (`arpeggio.pitch_seq_phase_split_plan`) run on a file where the
     entry-instrument split or the free-note respell has work. By default the
@@ -1600,6 +1608,9 @@ def convert(sid_path: str, log: Logger = print,
     # they need the dialect's command boundary rather than Goattracker's.
     floor = command_floor(det.read_track_version, det.track_fd_transpose)
     check_detection_sound(tracks, det.pattern_used, log, floor)
+    # Read while the orderlists still name the player's own patterns.
+    two_row = (read_two_row(sid, det, tracks, floor)
+               if drum_two_row and effects else None)
     # After the soundness check, which counts a reference above pattern_used as
     # dangling -- and every variant this adds is one, by construction. Before
     # `played`, so the variants are what pruning keeps rather than what it
@@ -3023,6 +3034,9 @@ def convert(sid_path: str, log: Logger = print,
             # Last, on the finished rows and records (goatwriter.drum_pre_onset).
             sng = _drum_pre_onset_pass(sng, sid, det, sustain_exact,
                                        cut_release, effects, log)
+        if two_row is not None:
+            # Behind `drum_pre_onset`: the program copied is the final one.
+            sng = ring_two_row_drums(sng, two_row, log)
         if triangle_swing:
             # After every pass that copies a record's rows into a clone, or
             # keys a row by the instrument it names: this one renames both.

@@ -1271,6 +1271,7 @@
       "drum_fall_loop": true,
       "drum_gate_off": true,
       "drum_pre_onset": true,
+      "drum_two_row": true,
       "gate_off_firstwave_instruments": [
         1,
         2,
@@ -1918,6 +1919,7 @@
       "drum_gate_off": true,
       "drum_held": true,
       "drum_pre_onset": true,
+      "drum_two_row": true,
       "hard_restart_frames": 3,
       "tie_pulse_restart": true
     },

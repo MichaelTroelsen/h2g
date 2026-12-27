@@ -437,6 +437,12 @@ def main(argv=None) -> int:
              "without it where that does not fit either. Needs "
              "--pulse-dwell. Per song. Off by default")
     parser.add_argument(
+        "--drum-two-row", action="store_true",
+        help="the bit-$01 drum notes of two rows whose end is not cut "
+             "(status bit 5) hold their noise, gate shut, to the next "
+             "fetch, as the drum block leaves them. Per song. Off by "
+             "default (International_Karate)")
+    parser.add_argument(
         "--pulse-dwell-tail", action="store_true",
         help="--pulse-dwell for a player of several ticks a row, or a step "
              "every few: from where the plan ends up to ten minutes, each "
@@ -1297,6 +1303,7 @@ def main(argv=None) -> int:
                           ("--pulse-lo-phase", "pulse_lo_phase"),
                           ("--pulse-lo-run", "pulse_lo_run"),
                           ("--tie-landing", "tie_landing"),
+                          ("--drum-two-row", "drum_two_row"),
                           ("--filter-strike-lag", "filter_strike_lag"),
                           ("--filter-priority", "filter_priority"),
                           ("--row-schedule", "row_schedule"),
@@ -1479,6 +1486,7 @@ def main(argv=None) -> int:
                       pulse_lo_phase=args.pulse_lo_phase,
                       pulse_lo_run=args.pulse_lo_run,
                       tie_landing=args.tie_landing,
+                      drum_two_row=args.drum_two_row,
                       filter_strike_lag=args.filter_strike_lag,
                       filter_priority=args.filter_priority,
                       row_schedule=args.row_schedule,

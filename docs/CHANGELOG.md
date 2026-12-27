@@ -4,6 +4,10 @@ Versioning: the single source of truth is `__version__` in
 `python/h2g/__init__.py`. Bump the patch on every commit with
 `python python/bump_version.py "short description"`.
 
+## 0.5.758 — 2026-12-27
+
+- Drums that fall to zero and drums that keep their noise, 600 s aud: International_Karate .9139 -> .9181, Formula_1_Simulator .9345 -> .9365, Devils_Galop .9521 -> .9537
+
 ## 0.5.757 — 2026-12-27
 
 - Thing_on_a_Spring's rising notes and long drums, 600 s aud .9531 -> .9564 (.9585 -> .9617 at 180 s)

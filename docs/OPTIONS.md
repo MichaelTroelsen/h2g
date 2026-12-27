@@ -4979,3 +4979,14 @@ song; Thing_on_a_Spring ships it. Not on the other songs with that drum: at 180 
 loses .0017 `aud`, Gremlins and Hunter_Patrol .0007, Crazy_Comets .0005, and eight more
 lose a column for nothing; Human_Race gains .0009 at 180 s and loses .0021 at 600 s
 (`tests/test_thing_frame_rise.py`).
+
+## `--drum-two-row` (a two-row drum note stays on its noise)
+
+A bit-$01 drum note of two rows has no unit left in which the player writes the record's own
+wave, and with status bit 5 set nothing cuts its end, so its noise sounds, gate shut, to the
+next fetch. This gives such a note a `CMD_SETWAVEPTR` into a copy of the record's program that
+never leaves the noise (`goatwriter/drum_two_row.py`), read from the player's own patterns. A
+note is left alone where its row has another command, its pattern's plays disagree, or the
+wavetable has no room. Per song; International_Karate and Formula_1_Simulator ship it. Thrust
+is the only other song with such notes and has no room (251 rows used, 6 needed, 255 the
+most) (`tests/test_drum_two_row.py`).

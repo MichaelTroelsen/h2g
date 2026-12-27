@@ -1433,6 +1433,13 @@ def _build_sng(sid: SidFile, det: Detection, tracks: List[List[int]],
     # and before the records because it decides what goes in their byte 5.
     # Triangle-dialect only: it is that player's length gate this expresses,
     # and the other two engines have no gate to express (_vibrato_delay).
+    # The records that play a past-table note, read while the decoder's marks
+    # are still there: the every-frame fall below declines them.
+    past_table: set = set()
+    if det.frame_fall:
+        from . import frame_fall as _gw_frame_fall
+
+        past_table = _gw_frame_fall.past_table_instruments(patterns)
     if vibrato_command and vib_ptrs and det.triangle_vibrato is not None:
         vib_ptrs = _vibrato_command_pass(det, patterns, vib_ptrs, lead, log,
                                          tracks=tracks, table=table,
@@ -1856,6 +1863,22 @@ def _build_sng(sid: SidFile, det: Detection, tracks: List[List[int]],
         if dlong is not None:
             patterns = dlong.patterns
             wave_entries = wave_entries + dlong.entries
+    # Bit $02's every-frame fall to zero (`det.frame_fall`, Devils_Galop): a
+    # head per record into one finite chain, and CMD_SETWAVEPTR rows for the
+    # notes with further to go (`goatwriter/frame_fall.py`).
+    if effects and det.frame_fall:
+        from . import frame_fall as _gw_frame_fall
+
+        ffall = _gw_frame_fall.frame_fall_plan(
+            sid, det, tracks, patterns, lead, instr_used, fmt, multiplier,
+            gate_skip, table, wave_entries, wave_starts, row_calls,
+            subtune_row_calls=subtune_row_calls, past_table=past_table,
+            log=log)
+        if ffall is not None:
+            patterns = ffall.patterns
+            wave_entries = wave_entries + ffall.entries
+            for g, at in ffall.starts.items():
+                wave_starts[g - 1] = at
     # `drum_held` (convert option): the noise frame the outer gate's withheld
     # call holds on the notes whose first unit ends on it
     # (`goatwriter/drum_held.py`). Not beside a pass that rewrites the

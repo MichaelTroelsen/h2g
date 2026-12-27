@@ -547,6 +547,10 @@ from .drum_long import (DRUM_LONG_EXCLUDED, GT_END_PATTERN, HOLD_EXTRA,  # noqa:
                         LONG_FALL_QUARTERS, MIN_UNITS, OWN_SWEEP_WINDOW,
                         DrumLongPlan, _long_fall, drum_long_plan,
                         drum_long_records, own_sweep)
+from .frame_fall import (CMD_PORTAUP, CMD_PORTADOWN, FIRST_WAVE_BYTE,  # noqa: F401
+                         PLAIN_RIGHT, FrameFallPlan, _fall_high_byte, _plain_wave,
+                         frame_fall_plan, frame_fall_records,
+                         past_table_instruments)
 from .held_stair import (MAX_NULLS, NoRoom, Row, SYM_DOWN, SYM_NULL,  # noqa: F401
                          SYM_STEP, SYM_TURN, SYM_UP, _NO_LOOP_CALLS,
                          _NOTE_BELOW, _calls, _said, _spread, _turns, _wave_at,
@@ -646,6 +650,9 @@ from .pulse_dwell_cover import (Ask, Cover, clone_notes,  # noqa: F401
                                 cover_table, name_rows, tie_rows,
                                 _asking_rows, _build, _COVERED,
                                 _holds_note, _StringTable)
+from .drum_two_row import (TwoRowReading, read_two_row,  # noqa: F401
+                           ring_two_row_drums, ringing_program,
+                           _LONGEST, _NO_CHANGE)
 from .tie_landing import (_AD, _GATETIMER, _SR, _WAVE,  # noqa: F401
                           _legato_firstwave, strike_landings)
 from .lo_run import (LEAD, LoRunSim, MOST_LAPS, RunLoop,  # noqa: F401

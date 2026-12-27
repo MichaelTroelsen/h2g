@@ -180,6 +180,9 @@ class Detection:
     # Bit $02 as the frequency HIGH byte rising $01 on every frame the
     # effects run -- see _find_frame_rise().
     frame_rise: bool = False
+    # ... and falling $01 a frame to zero, the same block with its `INC`
+    # written over by `DEC` (Devils_Galop) -- see goatwriter/frame_fall.py.
+    frame_fall: bool = False
     # Bit $02 read a FOURTH way, Rasputin $C35A: the voice's stored waveform
     # EORed with a mask on a free-running per-voice counter -- see
     # _find_wave_eor(). Emitted with a per-note phase split
@@ -2465,6 +2468,10 @@ def detect(sid: SidFile, log: Logger, engine: int = 0) -> Detection:
             if det.frame_rise:
                 log("Effect bit $02..........: high byte up a step every "
                     "frame of the note")
+            det.frame_fall = _find_frame_rise(sid, det, FRAME_FALL_SHAPE)
+            if det.frame_fall:
+                log("Effect bit $02..........: high byte down a step every "
+                    "frame of the note, to zero")
     if det.effect_arp and not det.arp_fixed_up:
         det.arp_nibble_period = nibble_arp_period(sid, det)
     if any((det.effect_rise, det.effect_arp, det.effect_drum,
@@ -6549,10 +6556,16 @@ def _note_rise_block(data: bytes, load: str) -> Tuple[int, int]:
 FRAME_RISE_SHAPE = "29 02 F0 ?? BD ?? ?? F0 ?? FE ?? ?? AC ?? ?? 99 01 D4"
 FRAME_RISE_AT_SAVE = 5
 FRAME_RISE_AT_STEP = 10
+# The same block stepping down (`DEC savehi,X`, $DE): Devils_Galop $15B5,
+# whose init writes the `DEC` over the `INC` ($18D5 -> $15C1). `LDA savehi,X /
+# BEQ` stops it at zero. Its record 10 reads `1A13 1A13 1913 1813 ... 0113`
+# and holds `0113`.
+FRAME_FALL_SHAPE = "29 02 F0 ?? BD ?? ?? F0 ?? DE ?? ?? AC ?? ?? 99 01 D4"
 
 
-def _find_frame_rise(sid: SidFile, det: Detection) -> bool:
-    """Whether the player runs FRAME_RISE_SHAPE.
+def _find_frame_rise(sid: SidFile, det: Detection,
+                     shape: str = FRAME_RISE_SHAPE) -> bool:
+    """Whether the player runs FRAME_RISE_SHAPE (or `shape`, its FALL).
 
     A fallback: False wherever another reading of bit $02 matched. Keyed on
     the resolved +7 address, and the `INC` must name the cell the `LDA` read.
@@ -6566,7 +6579,7 @@ def _find_frame_rise(sid: SidFile, det: Detection) -> bool:
     addr, zp = found
     load = f"A5 {addr:02X}" if zp else f"AD {addr & 0xFF:02X} {addr >> 8:02X}"
     data = sid.data
-    at = search_file(data, f"{load} {FRAME_RISE_SHAPE}")
+    at = search_file(data, f"{load} {shape}")
     if at < 1:
         return False
     b = at + (2 if zp else 3)

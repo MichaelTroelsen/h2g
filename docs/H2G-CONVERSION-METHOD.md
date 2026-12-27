@@ -18371,3 +18371,19 @@ Moves the wrong way: pulse changes 18107 -> 18125 (original 18047) at 600 s.
 **Three minutes said yes, ten said no.** Forced on the 13 other songs with that drum, Human_Race gains .0009 at 180 s with no printed column falling, and at 600 s goes .9459 -> .9438 (180-600 s .9440 -> .9408). It is not keyed.
 
 Pinned by `tests/test_thing_frame_rise.py`. (v0.5.757, historical.)
+
+### 7.NEW A drum that falls to zero, and a drum that never leaves its noise (round 70)
+
+**Devils_Galop.** Its init writes `DEC` over the bit-$02 `INC` ($18D5 -> $15C1), so record 10 holds its high byte two frames, falls one a frame to 1 and stops (`LDA savehi,X / BEQ`). `detect.FRAME_FALL_SHAPE` reads it and `goatwriter/frame_fall.py` lays a finite PORTADOWN chain, entered as many steps before the stop as the note has left; a loop would wrap past zero. Record 10's high byte matches the original on 1632 of 1632 note frames over ten minutes (36 before). Record 12 plays a past-table note and is declined. No key: detection-driven, one file.
+
+**International_Karate, Formula_1_Simulator.** A two-row drum note with status bit 5 leaves the drum block at `LDA remaining,X / BEQ` before the record's own wave is written, and its end is not cut, so the noise rings to the next fetch. Ours went back to the pulse after 2-3 frames. International_Karate's record 12 first plays after the third minute, so a 180 s window shows nothing. Option `drum_two_row`.
+
+| Song | aud, 180 s | aud, 600 s | aud, 180-600 s | other, 600 s |
+|---|---|---|---|---|
+| Devils_Galop | .9528 -> .9544 | .9521 -> .9537 | .9520 -> .9535 | travel .89 -> .94, tie .97 -> 1.00 |
+| International_Karate | .9288 -> .9288 | .9139 -> .9181 | .9075 -> .9139 | wave .975 -> .986 |
+| Formula_1_Simulator | .9392 -> .9386 | .9345 -> .9365 | .9333 -> .9357 | wave .992 -> 1.00 |
+
+Moves the wrong way: Devils_Galop slides 14574 -> 14709 (original 14041) and bend 1.00 -> 1.02, because a surplus elsewhere is no longer offset by the missing fall: inside record 10's notes slides go 0 -> 135 against the original's 129. Formula_1_Simulator's 180 s fall is the renderer: the old render slips 88 samples at 82.5 s, and with them put back it reads .9370.
+
+Pinned by `tests/test_devils_frame_fall.py` and `tests/test_drum_two_row.py`. (v0.5.758, historical.)

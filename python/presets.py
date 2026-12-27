@@ -611,6 +611,10 @@ EXCLUDED_FROM_ALWAYS = {
     # that `tie_restart` left, struck on a legato clone at the plays that
     # land so (`goatwriter.tie_landing`). Proposed for Chimera.
     "tie_landing",
+    # Per song and never a default: a two-row drum note whose end the player
+    # does not cut stays on its noise (`goatwriter.drum_two_row`), a wavetable
+    # program and a command. Proposed for International_Karate.
+    "drum_two_row",
     # Per song and never a default: a classic filter record's resonance/routing
     # byte written a frame after the strike, where the player's own store runs
     # (`goatwriter.filters._strike_lag_head`). Proposed for Saboteur_II.
