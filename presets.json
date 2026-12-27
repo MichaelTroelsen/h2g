@@ -476,7 +476,8 @@
       "pulse_dwell_cover": true,
       "pulse_dwell_long": true,
       "pulse_phase": true,
-      "triangle_loop": true
+      "triangle_loop": true,
+      "pulse_dwell_tail": true
     },
     "BMX_Kidz.sid": {
       "max_rows": 94,
@@ -586,7 +587,9 @@
       "master_fade": true,
       "master_fade_fetch_row": true,
       "prev_class_firstwave": true,
-      "vibrato_phase": true
+      "vibrato_phase": true,
+      "phase_split_over_passes": true,
+      "pitch_tie_phase": true
     },
     "Chicken_Song.sid": {
       "max_rows": 128,
@@ -2512,7 +2515,8 @@
       "phase_split_over_passes": true,
       "prev_class_firstwave": true,
       "pulse_tie_hold": true,
-      "vibrato_phase": true
+      "vibrato_phase": true,
+      "pitch_tie_phase": true
     },
     "Lion_Heart.sid": {
       "max_rows": 94,
@@ -3044,7 +3048,8 @@
       "rest_envelope_silence": true,
       "sfx_bandpass_share": true,
       "sfx_drum_bandpass": true,
-      "vibrato_phase": true
+      "vibrato_phase": true,
+      "regrid_phase_passes": true
     },
     "Ninja.sid": {
       "max_rows": 128,
@@ -3277,7 +3282,9 @@
       "rest_program_stop": true,
       "row_hard_restart": true,
       "sfx_drum_bandpass": true,
-      "vibrato_phase": true
+      "vibrato_phase": true,
+      "phase_split_over_passes": true,
+      "pitch_tie_phase": true
     },
     "Phantoms_of_the_Asteroid.sid": {
       "max_rows": 94,
@@ -4133,7 +4140,8 @@
       "pulse_dwell": true,
       "pulse_dwell_long": true,
       "pulse_phase": true,
-      "triangle_loop": true
+      "triangle_loop": true,
+      "pulse_dwell_tail": true
     },
     "Thrust.sid": {
       "max_rows": 94,

@@ -31,6 +31,9 @@ from h2g import vibrato_phase as vp                          # noqa: E402
 REPO_ROOT = pathlib.Path(__file__).resolve().parents[2]
 CELLS = {"Lightforce.sid": (0xF0B0, 0xF0B6),
          "W_A_R_Preview.sid": (0x0CFD, 0x0D37)}
+# Lightforce ships `pitch_tie_phase` since v0.5.755, which writes its orderlist
+# out for two laps and so doubles the notes; the counts below are of one lap.
+ONE_LAP = {"pitch_tie_phase": False}
 PHASED = {"Lightforce.sid": (150, 234), "W_A_R_Preview.sid": (23, 48)}
 
 needs_siddump = pytest.mark.skipif(
@@ -63,9 +66,18 @@ def _counts(lines):
 @needs_corpus
 @pytest.mark.parametrize("name", sorted(PHASED))
 def test_the_notes_are_phased(name):
-    out, lines = _convert(name, vibrato_phase=True)
+    out, lines = _convert(name, vibrato_phase=True, **ONE_LAP)
     assert _counts(lines) == PHASED[name], lines
-    assert out != _convert(name, vibrato_phase=False)[0]
+    assert out != _convert(name, vibrato_phase=False, **ONE_LAP)[0]
+
+
+@needs_corpus
+def test_the_laps_lightforce_ships_phase_no_smaller_share():
+    _out, lines = _convert("Lightforce.sid")
+    phased, notes = _counts(lines)
+    assert (phased, notes) == (308, 452), lines
+    one, all_one = PHASED["Lightforce.sid"]
+    assert phased / notes >= one / all_one
 
 
 @needs_corpus
@@ -82,7 +94,7 @@ def test_without_the_verified_name_the_bytes_are_kept(monkeypatch, name):
 @needs_corpus
 def test_lightforce_needs_its_duplicate_programs_shared(monkeypatch):
     monkeypatch.setattr(vp, "SHARE_EARLY_VERIFIED", frozenset())
-    _out, lines = _convert("Lightforce.sid", vibrato_phase=True)
+    _out, lines = _convert("Lightforce.sid", vibrato_phase=True, **ONE_LAP)
     assert _counts(lines) == (6, 234), lines
 
 

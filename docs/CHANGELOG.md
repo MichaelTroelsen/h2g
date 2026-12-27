@@ -4,6 +4,10 @@ Versioning: the single source of truth is `__version__` in
 `python/h2g/__init__.py`. Bump the patch on every commit with
 `python python/bump_version.py "short description"`.
 
+## 0.5.755 — 2026-12-27
+
+- Round 68: numbers no row plays and laps past the last pattern, 600 s aud: Nineteen .9315 -> .9399, Chain_Reaction .9381 -> .9428, Lightforce .9485 -> .9509, Pandora .9452 -> .9469, Thing_on_a_Spring .9516 -> .9531, Battle_of_Britain .9544 -> .9549, Zoolook .9401 -> .9405
+
 ## 0.5.754 — 2026-12-27
 
 - Round 67: what a loop does not repeat, 600 s aud: Pandora .9360 -> .9452, I_Ball .9286 -> .9376, Devils_Galop .9463 -> .9521, Trans-Atlantic .9483 -> .9522, Star_Paws .9466 -> .9490 (.9461 -> .9505 at 180 s), Battle_of_Britain .9535 -> .9544

@@ -60,6 +60,7 @@ from .pulse import (PACKED_PATTERN_LIMIT, PulseVoiceCell, _setrow,
                     packed_pattern_size)
 from .pulse_carry import MAX_RUN
 from .pulse_dwell import GT_MAX_PATTERN_ROWS, MODULATION_MAX, MODULATION_MIN
+from .pulse_dwell_tail import Piece, TailVoice, tail_orders
 
 # How many of the coming steps an entry may be aligned on: past a turn inside
 # the row the loop to run into is the one of the step after it.
@@ -891,16 +892,20 @@ def _carried_rows(order: _Order, patterns, walk) -> int:
     return 0
 
 
-def _free_rows(rows: List[List[int]], records) -> List[bool]:
+def _free_rows(rows: List[List[int]], records,
+               held: Optional[List[tuple]] = None) -> List[bool]:
     """Whether a `CMD_SETPULSEPTR` may stand on each row a voice plays, in
     play order: its command would only say again what the voice already does.
     A row without one puts the record's own vibrato in force (`mt_tick0_0`),
     1 to 4 themselves, and a note's init the record's vibrato before its
     command (player.s `mt_chnfx`, `mt_chnparam`). A vibrato of no speed is no
-    effect, whichever way it is said."""
+    effect, whichever way it is said. `held` is given what the voice holds
+    going into each row: (instrument, effect in force)."""
     out: List[bool] = []
     live, now = 0, (0, 0)
     for note, instr, command, data in rows:
+        if held is not None:
+            held.append((live, now))
         live = instr or live
         own = (0, records[live - 1][_RECORD_VIBRATO]
                if 1 <= live <= len(records) else 0)
@@ -985,8 +990,8 @@ def _furthest(blob: bytes, reading: DwellReading, multiplier: int,
 
 
 def dwell_song(blob: bytes, reading: DwellReading, multiplier: int,
-               log=None, reach: float = 0.0, cover: bool = False
-               ) -> Optional[bytes]:
+               log=None, reach: float = 0.0, cover: bool = False,
+               tail: float = 0.0) -> Optional[bytes]:
     """`blob` with every sweeping record on loops that dwell as the player
     does, or None where that cannot be said. A song whose plays do not fit is
     planned for one lap of each orderlist alone.
@@ -1000,11 +1005,17 @@ def dwell_song(blob: bytes, reading: DwellReading, multiplier: int,
 
     `cover`: planned from the fewest table rows that say every width
     (`pulse_dwell_cover`), as far towards `reach` as those fit too; where they
-    fit for no such stretch, as without."""
-    further = _furthest(blob, reading, multiplier, reach, cover)
+    fit for no such stretch, as without.
+
+    `tail`: from where that plan ends up to here, in seconds, the passes are
+    played by the patterns it has (`pulse_dwell_tail`)."""
+    further, covered = _furthest(blob, reading, multiplier, reach, cover), cover
     if cover and further is None:
-        further = _furthest(blob, reading, multiplier, reach)
+        further, covered = _furthest(blob, reading, multiplier, reach), False
     if further is not None:
+        if tail:
+            further = (further[0],) + _dwell_song(
+                blob, reading, multiplier, further[0], True, covered, tail)
         if log:
             log(f"Pulse dwell.............: planned for {further[0]} s")
             log(f"Pulse dwell.............: {further[2]}")
@@ -1024,6 +1035,10 @@ def dwell_song(blob: bytes, reading: DwellReading, multiplier: int,
             got = made
         elif log:
             log(f"Pulse dwell.............: {made}")
+        covered = isinstance(made, tuple)
+    if tail:
+        got = _dwell_song(blob, reading, multiplier, seconds,
+                          cover=covered, tail=tail)
     if log:
         log(f"Pulse dwell.............: {got[1]}")
     return got[0]
@@ -1110,11 +1125,15 @@ def _orderlist(order: _Order, starts: Dict[int, int], pieces: List[int],
 
 
 def _dwell_song(blob: bytes, reading: DwellReading, multiplier: int,
-                seconds: float, shorten: bool = False, cover: bool = False):
+                seconds: float, shorten: bool = False, cover: bool = False,
+                tail: float = 0.0):
     """(the song, what was done) or why not, planned for `seconds`. `shorten`:
     an orderlist too long for its plays has them joined until it is not.
-    `cover`: every width said, or why not (`pulse_dwell_cover`)."""
-    from ..patterns import GT_END_PATTERN, GT_ORDER_RESTART, MAX_PATTERNS
+    `cover`: every width said, or why not (`pulse_dwell_cover`). `tail`: the
+    seconds up to which the passes past that are played by the patterns it
+    has (`pulse_dwell_tail`)."""
+    from ..patterns import (GT_END_PATTERN, GT_ORDER_RESTART, GT_TRANSPOSE_UP,
+                            MAX_PATTERNS)
     from ..vibrato_phase import GT_MAX_SONG_LEN
     from . import pulse_dwell_cover as _cover
     from .pulse import pattern_rows
@@ -1167,6 +1186,8 @@ def _dwell_song(blob: bytes, reading: DwellReading, multiplier: int,
         return "no note of a sweeping record"
     twins = _silent_twins(song.records, [
         (order, played[ti]) for ti, order in orders.items()], swept)
+    plain = {ti: [tuple(row) for _, _, row in flat]
+             for ti, flat in played.items()} if tail else {}
 
     voices = []
     named: set = set()                   # instruments a sweeping note names
@@ -1374,13 +1395,6 @@ def _dwell_song(blob: bytes, reading: DwellReading, multiplier: int,
                 song.patterns.append([])
             song.patterns[at] = body + [GT_END_PATTERN, 0, 0, 0]
             slot[key] = at
-    for (ti, order, *_), voice, pieces, starts in zip(voices, laid, at_piece,
-                                                      begins):
-        track, back = _orderlist(order, starts, pieces,
-                                 [slot[bytes(body)] for body in voice])
-        if len(track) > GT_MAX_SONG_LEN:
-            return f"orderlist {ti} would hold {len(track)} entries"
-        song.tracks[ti] = bytes(track + [GT_ORDER_RESTART, back])
     song.tables[1] = table + laid_rows
     _keep_low_nibble(song.tables[1], [
         index[x.entry] for x in reversed(commanded)
@@ -1390,6 +1404,24 @@ def _dwell_song(blob: bytes, reading: DwellReading, multiplier: int,
                             index[default[n]] if n in named else
                             0 if n in swept else     # its twin has them all
                             moved.get(r[_RECORD_PULSE], r[_RECORD_PULSE]))
+    later: Dict[int, tuple] = {}
+    if tail:
+        later = tail_orders(*_tail_voices(
+            reading, multiplier, tail, voices, plain, song.records,
+            [[(slot[bytes(b)], b) for b in voice] for voice in laid]),
+            song.tables[1], song.records, first, GT_MAX_SONG_LEN,
+            GT_TRANSPOSE_UP)
+    for (ti, order, *_), voice, pieces, starts in zip(voices, laid, at_piece,
+                                                      begins):
+        if ti in later:
+            song.tracks[ti] = bytes(later[ti][0] + [
+                GT_ORDER_RESTART, later[ti][1]])
+            continue
+        track, back = _orderlist(order, starts, pieces,
+                                 [slot[bytes(body)] for body in voice])
+        if len(track) > GT_MAX_SONG_LEN:
+            return f"orderlist {ti} would hold {len(track)} entries"
+        song.tracks[ti] = bytes(track + [GT_ORDER_RESTART, back])
     count = Counter("width" if x.entry.width is not None else
                     "note" if x.note else "row" for x in commanded)
     return song.blob(), (
@@ -1401,7 +1433,64 @@ def _dwell_song(blob: bytes, reading: DwellReading, multiplier: int,
         f"note(s) run on, {count['row']} row(s) named between notes, "
         f"{count['width']} width(s) set, {shared} entry(ies) given up for "
         f"room; {before} pattern(s) for its plays, joined to {len(slot)}, "
-        f"{len(song.patterns)} in all")
+        f"{len(song.patterns)} in all" + "".join(
+            f"; orderlist {ti} on to "
+            f"{end * reading.clock[ti][0] / 50 / multiplier:.0f} s with "
+            f"those, the width ${off // n:X} a call off for ${was // n:X}"
+            for ti, (_, _, end, off, was, n) in later.items()))
+
+
+def _tail_voices(reading: DwellReading, multiplier: int, seconds: float,
+                 voices, plain: Dict[int, List[tuple]], records, laid):
+    """What `tail_orders` asks of the planned `voices`: (each written out a
+    lap past `seconds`, how many rows that is without the lap)."""
+    out, wanted = [], {}
+    for (ti, order, _, _, calls), patterns in zip(voices, laid):
+        body = plain[ti]
+        lap = next((row for _, _, row in order.plays[order.lap:]), len(body))
+        back = order.plays[order.restart][2]
+        wanted[ti] = -int(-seconds * 50 * multiplier // calls)
+        shift = [s for (_, s, a), (_, _, b) in zip(
+            order.plays, order.plays[1:] + [(0, 0, len(body))])
+            for _ in range(a, b)]
+        total = max(wanted[ti], len(body)) + 2 * (lap - back)
+        rows, moved = list(body), list(shift)
+        while len(rows) < total:         # the planned end's own lap again
+            rows.append(rows[len(rows) - (lap - back)])
+            moved.append(moved[len(moved) - (lap - back)])
+        held: List[tuple] = []
+        _free_rows(rows, records, held)
+        truth = reading.walk(ti // 3, total)[ti % 3]
+        ticks = [(TickRow(0, 0, GT_FIRST_NOTE <= row[0] <= GT_LAST_NOTE
+                          and row[2] != CMD_TONEPORTA, False, k, t[0], 0),
+                  t[2]) for k, (row, t) in enumerate(zip(rows, truth))
+                 if t[0] is not None]
+        track = read_track([x for x, _ in ticks], [r for _, r in ticks],
+                           reading.first, calls, reading.clock[ti][1],
+                           multiplier)
+        pieces, at = [], 0
+        for number, flat in patterns:
+            own = tuple(tuple(flat[k:k + 4]) for k in range(0, len(flat), 4))
+            pieces.append(Piece(at, number, own, shift[at]))
+            at += len(own)
+        width = {c: w for c, w in track.width.items() if c in track.speed}
+        # What the list goes on with as `_orderlist` writes it: the planned rows
+        # from `loop_to`, or the rest of the first lap and then all of it.
+        if order.loop_to is not None:
+            begin = order.plays[order.loop_to][2]
+            stood, over = [p for p in pieces if p.row >= begin], 0
+        else:
+            begin = back if order.rejoin is None else (
+                order.plays[order.rejoin][2])
+            stood = [p for p in pieces if begin <= p.row < lap]
+            over = 0 if order.rejoin is None else len(stood)
+            if over:
+                stood += [p for p in pieces if p.row >= back]
+        out.append(TailVoice(ti, calls, lap, back, rows, held, moved, width,
+                             pieces, stood, over,
+                             min(width.values(), default=0),
+                             max(width.values(), default=0)))
+    return out, wanted
 
 
 def _keep_low_nibble(table: List[tuple], sets: List[int]) -> None:

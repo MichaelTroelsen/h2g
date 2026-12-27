@@ -2261,3 +2261,7 @@
 {"id":"vibrato-phase-lightforce-w-a-r-preview","title":"Lightforce, W_A_R_Preview: the duration-gated vibrato phase, unmeasured","closed_by":"a7e9caa","reason":"Round 66 joined and landed as v0.5.753 (runs.jsonl)."}
 {"id":"mozart-later-passes-after-pulse-dwell","title":"Mozart: minutes 3-10 are still well below minutes 0-3","closed_by":"a7e9caa","reason":"Round 66 joined and landed as v0.5.753 (runs.jsonl)."}
 {"id":"suite-longest-tests-shared-conversions","title":"Test suite: the longest single tests repeat the same conversions","closed_by":"a7e9caa","reason":"Round 66 joined and landed as v0.5.753 (runs.jsonl)."}
+{"id":"ten-minute-ranking-after-round-66","title":"Ten-minute ranking: retake it, then work the largest late loss nobody has worked","closed_by":"1cccb6e","reason":"Round 67 joined and landed as v0.5.754 (runs.jsonl)."}
+{"id":"devils-galop-pulse-table-room-for-pulse-dwell-long","title":"Devils_Galop: pulse_dwell_long is held because the pulse table is full","closed_by":"1cccb6e","reason":"Round 67 joined and landed as v0.5.754 (runs.jsonl)."}
+{"id":"pandora-late-loss","title":"Pandora: minutes 3-10 are well below minutes 0-3","closed_by":"1cccb6e","reason":"Round 67 joined and landed as v0.5.754 (runs.jsonl)."}
+{"id":"star-paws-voice-0-pitch-sequence-phase","title":"Star_Paws: the pitch-sequence phase on voice 0","closed_by":"1cccb6e","reason":"Round 67 joined and landed as v0.5.754 (runs.jsonl)."}

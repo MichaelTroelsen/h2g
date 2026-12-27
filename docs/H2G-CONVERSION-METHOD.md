@@ -18309,3 +18309,25 @@ Star_Paws at 180 s: travel .42 -> .90, cents 87 -> 97%, vib 1.11 -> 1.01. I_Ball
 Moves the wrong way. Devils_Galop and Battle_of_Britain aud at 180 s, .0001 each. Star_Paws' lap 3 (371 s on) agrees less in pitch than before, at the same aud. I_Ball vib 1.00 -> 1.01 at 600 s. Battle_of_Britain pulse offset .9311 -> .9293 at 600 s. Counts at 600 s: Pandora slides 14444 -> 14441 of 19427 and pulse changes 49277 -> 49274 of 50453; Trans-Atlantic slides 17652 -> 17646 of 18936, noise 10687 -> 10686 of 10790, pulse changes 68721 -> 68713 of 72439.
 
 Pinned by `tests/test_regrid_phase_passes.py`, `test_pitch_ties_beside_split.py`, `test_pulse_dwell_cover.py` and `test_vibrato_hold_single_speed.py`. (v0.5.754, historical.)
+
+### 7.NEW Numbers no row plays, and laps past the last pattern
+
+**A full instrument table held records nothing played (Chain_Reaction, Zoolook, Lightforce).** The pass that shows each note the waveform the chip held before it runs last and clones a record per waveform. Once all of a record's rows have moved to clones the record keeps its number: 9 of 62 on Chain_Reaction with the pitch pair, 7 on Zoolook. Such a record now becomes one of its own clones. Chain_Reaction gets 42 of the 44 classes it asks for instead of 18, which gives back the drum frames the pitch pair used to cost.
+
+**What runs out is patterns, not orderlist entries (Thing_on_a_Spring, Battle_of_Britain).** Voice 2's pulse is never reseeded, so every lap opens on widths of its own. The laps are written out as far as 208 patterns go, 454 s, and were then replayed from the first. A pattern without a width command goes on from the width the one before it left, so each later stretch is played by whichever stored pattern of the same rows brings the width nearest the original's. Mean distance on voice 2 from minute 7 to 9: 181, 507, 637 before; 167, 298, 306 after.
+
+| Song | aud, 180 s | aud, 600 s | aud, 180-600 s |
+|---|---|---|---|
+| Nineteen | .9428 -> .9424 | .9315 -> .9399 | .9249 -> .9383 |
+| Chain_Reaction | .9427 -> .9425 | .9381 -> .9428 | .9356 -> .9425 |
+| Lightforce | .9571 -> .9572 | .9485 -> .9509 | .9450 -> .9482 |
+| Pandora | .9496 -> .9518 | .9452 -> .9469 | .9432 -> .9446 |
+| Thing_on_a_Spring | .9588 -> .9585 | .9516 -> .9531 | .9481 -> .9506 |
+| Battle_of_Britain | .9567 -> .9568 | .9544 -> .9549 | .9536 -> .9541 |
+| Zoolook | .9401 -> .9405 | .9401 -> .9405 | .9407 -> .9417 |
+
+Moves the wrong way. aud at 180 s: Nineteen .0004 and Thing_on_a_Spring .0003, both with no register column moving, and Chain_Reaction .0002. At 600 s: Pandora's tie ratio .98 -> .97, while its ties on the original's own frame rise (4 lost, 391 gained at 180 s); Lightforce's slides 11851 -> 11837 of 12650; Thing_on_a_Spring's pulse offset .981 -> .971 (its mean distance falls, above) and pulse changes 18101 -> 18107 of 18047; Battle_of_Britain's pulse changes by one.
+
+**A fall inside the noise is not a fall.** Four stored orders of Nineteen's patterns, with every register identical, give an aud from .94207 to .94308. A change is therefore judged on 600 s, and an aud fall that such a reordering also gives does not hold it back. A fall in a register column still does, unless a frame-by-frame comparison with the original shows the count was matched by events on the wrong frames.
+
+Pinned by `tests/test_prev_class_reuse_emptied.py`, `test_pulse_dwell_tail.py`, `test_pitch_pair_beside_regrid_passes.py` and `test_regrid_phase_passes.py`. (v0.5.755, historical.)

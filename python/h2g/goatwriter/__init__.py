@@ -658,7 +658,12 @@ from .pulse_dwell_ticks import (_join, ANCHORS, DwellReading,  # noqa: F401
                                 _silent_twins, _slope, choose, dwell_song,
                                 entry_uses, fit_table, lay_leads, loop_shape,
                                 plan_rows, read_dwell, read_track, replan,
-                                spread, walk_group, _FAR, _sounding)
+                                spread, walk_group, _FAR, _sounding,
+                                _tail_voices)
+from .pulse_dwell_tail import (TAIL_STATES, Piece, State,  # noqa: F401
+                               TailVoice, _WIDTH_RANGE,
+                               _is_note, _stands, _tail_play, _TableRun,
+                               tail_orders)
 from .pulse_lap import (CIA_HZ, LapPlan, VBI_HZ,  # noqa: F401
                         lay_spare_laps, read_lap_plans, window_rows)
 from .pulse_recut import (Body, CutVoice, LAP_REACH_SECONDS,  # noqa: F401

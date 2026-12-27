@@ -810,7 +810,9 @@ def _build_sng(sid: SidFile, det: Detection, tracks: List[List[int]],
         one_lap = tracks
         if split_with_ties:
             tracks = _gw_arpeggio.pitch_seq_lap_tracks(
-                sid, det, tracks, patterns, lead, instr_used, log=log)
+                sid, det, tracks, patterns, lead, instr_used, log=log,
+                **({"keep": det.regrid_pass_tracks}
+                   if getattr(det, "regrid_pass_tracks", None) else {}))
         pitch_distinct = _arp_phase_distinct(
             sid, det, tracks, patterns, instr_used, effects, fmt, table,
             multiplier, min_notes, lead, two_stage, sfx_drum,

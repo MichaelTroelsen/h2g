@@ -2500,7 +2500,9 @@ and a looping orderlist whose laps fetch on different phases is written out for 
 many laps as 254 entries and 208 patterns hold (`arpeggio.pitch_seq_lap_tracks`).
 **Star_Paws ships the pair** (`-t 180`, `aud` .9461 -> .9505, `travel` .42 -> .90,
 `tiefr` 91 -> 95%, `vib` 1.11 -> 1.01, `cents` 87 -> 97%; its third lap, 371 s on,
-does not fit) (`tests/test_pitch_ties_beside_split.py`).
+does not fit) (`tests/test_pitch_ties_beside_split.py`). Chain_Reaction, Lightforce
+and Pandora ship it since v0.5.755 (600 s `cents` 85 -> 94%, 96 -> 99%, 86 -> 88%).
+Trans-Atlantic_Balloon_Challenge does not: `aud` does not move.
 
 ## `--rest-wave-silence` (the rest that parks a waveform)
 
@@ -3151,6 +3153,11 @@ takes the majority of its visits and a row whose visits disagree on the
 instrument is left alone; a row that inherited its instrument and would now
 inherit a clone names it. Off leaves every conversion byte-identical; a song
 entry `"prev_class_firstwave": true`.
+
+Where the 63 instruments run out, a record whose every row has gone to a clone
+becomes one of its own clones, so its number is not lost (v0.5.755): Zoolook goes
+from 17 to 43 classes, Chain_Reaction with the pitch pair from 18 to 42
+(`tests/test_prev_class_reuse_emptied.py`).
 
 Forced on the 16 songs of the finding (`-t 180 --presets --sound`, 64c8265 +
 the change, 2026-11-10): `wave` rises on all 16, Phantoms .9246 -> .9714,
@@ -4194,9 +4201,14 @@ rows** (v0.5.754, `h2g/regrid_passes.py`). The player's outer counter runs free 
 the restart, so where its period does not divide the loop every pass takes its long
 rows elsewhere: Pandora's 1856-row loop against a 28-row period closes after 7
 passes. This writes voice 0's loop out once per pass, as far as 254 orderlist
-entries and 208 patterns allow. Needs `--regrid-phase` and GTS5. Pandora and
-Trans-Atlantic_Balloon_Challenge ship it; Nineteen does not (600 s `aud` .9315 ->
-.9399, but .9428 -> .9423 at 180 s) (`tests/test_regrid_phase_passes.py`).
+entries and 208 patterns allow. Needs `--regrid-phase` and GTS5. Pandora,
+Trans-Atlantic_Balloon_Challenge and Nineteen ship it. Nineteen (since v0.5.755) goes
+from 600 s `aud` .9315 to .9399; the .0004 it loses at 180 s, where every register
+column is unchanged, is inside the .0010 that storing the same patterns in another
+order moves it (`tests/test_regrid_phase_passes.py`). Beside
+`--phase-split-over-passes` the passes come first: both spend the same orderlist
+entries and patterns, and a pass is not given up for a lap
+(`tests/test_pitch_pair_beside_regrid_passes.py`).
 
 **Bangkok_Knights, Sigma_Seven, Nemesis_the_Warlock and Trans-Atlantic_Balloon_Challenge
 ship it** (measured at cb2d3e3, `-t 180 --presets --sound`): the same schedule lands on
@@ -4893,6 +4905,17 @@ No width is approximated; where it does not fit, the plan without the option is
 used. Needs `--pulse-dwell-long`. Devils_Galop (planned for 600 s) and
 Battle_of_Britain (404 s) ship it, with every planned call on the original's width
 (`tests/test_pulse_dwell_cover.py`).
+
+## `--pulse-dwell-tail` (the laps past the plan's end)
+
+`--pulse-dwell-long` stops where the 208 patterns do, and the orderlist then replays
+the first pass's widths. From there up to ten minutes this plays each stretch by the
+stored pattern of the same rows whose width stands nearest the original's, carrying
+the width from one to the next (`goatwriter/pulse_dwell_tail.py`). It costs orderlist
+entries alone. Needs `--pulse-dwell`. Thing_on_a_Spring (planned to 454 s: 600 s
+`aud` .9516 -> .9531) and Battle_of_Britain (.9544 -> .9549) ship it. Not on
+Monty_on_the_Run, whose pulse offset falls .904 -> .837
+(`tests/test_pulse_dwell_tail.py`).
 
 **`--master-fade` on a tune that loops** (v0.5.751). The volume comes back at the
 position past the fade, and where the write follows the status byte it counts on

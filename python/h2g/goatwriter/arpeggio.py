@@ -1565,7 +1565,7 @@ def pitch_seq_records(sid: SidFile, det: Detection, lead: int,
 def pitch_seq_lap_tracks(sid: SidFile, det: Detection,
                          tracks: List[List[int]], patterns: List[List[int]],
                          lead: int, instr_used: int, log=None,
-                         limit: int = 208) -> List[List[int]]:
+                         limit: int = 208, keep=()) -> List[List[int]]:
     """`tracks` with each looping orderlist whose laps fetch their bit-$10
     rows on different phases written out for as many laps as fit
     (`fixed_arp_unrolled_tracks` for bit $10).
@@ -1580,7 +1580,12 @@ def pitch_seq_lap_tracks(sid: SidFile, det: Detection,
     repeat of it written out (`_expand_repeats` may), stays within
     `ORDERLIST_MAX`, and the pattern copies the spellings need within
     `limit` (patterns.MAX_PATTERNS); it stops short where the next lap
-    would be the first one again."""
+    would be the first one again.
+
+    A track of `keep` is left as it is: `regrid_phase_passes` writes that
+    loop out once a pass of the skip counter (`regrid_passes.pass_tracks`),
+    and laps here would leave it no room -- its long rows would then replay
+    the first pass's (Trans-Atlantic: gate .968 -> .928 at 600 s)."""
     records = pitch_seq_records(sid, det, lead, instr_used)
     if not records or not pitch_seq_note_phases(sid, det, tracks, patterns):
         return tracks
@@ -1616,7 +1621,7 @@ def pitch_seq_lap_tracks(sid: SidFile, det: Detection,
     out = list(tracks)
     for ti, track in enumerate(tracks):
         end = next((i for i, b in enumerate(track) if b == 0xFF), None)
-        if end is None or end + 1 >= len(track):
+        if ti in keep or end is None or end + 1 >= len(track):
             continue
         start = track[end + 1]
         if not 0 <= start < end or (start

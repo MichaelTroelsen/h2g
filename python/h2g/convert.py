@@ -109,7 +109,7 @@ from .goatwriter.pre_note_hr import (
     write_pre_note_hr as _pre_note_hr_pass)
 from .goatwriter.drum_pre_onset import (
     write_drum_pre_onset as _drum_pre_onset_pass)
-from .regrid_passes import write_regrid_passes
+from .regrid_passes import pass_tracks, write_regrid_passes
 from .goatwriter.slide_command import (
     write_slide_commands as _slide_command_pass)
 from . import past_table_wave as _past_table_wave
@@ -558,6 +558,7 @@ def convert(sid_path: str, log: Logger = print,
             pulse_dwell: bool = False,
             pulse_dwell_long: bool = False,
             pulse_dwell_cover: bool = False,
+            pulse_dwell_tail: bool = False,
             pulse_lo_phase: bool = False,
             filter_strike_lag: bool = False,
             filter_priority: bool = False,
@@ -1293,6 +1294,15 @@ def convert(sid_path: str, log: Logger = print,
     approximated; where the rows still do not fit, or the patterns, the plan
     is the one without it. Needs `pulse_dwell`. Per song, off by default
     (Devils_Galop, Battle_of_Britain).
+
+    pulse_dwell_tail plays the passes past the end of such a plan, up to ten
+    minutes, by the patterns the plan already has: each stretch by the stored
+    pattern of the same rows whose width stands nearest the original's
+    (`goatwriter.pulse_dwell_tail`). Without it the orderlist starts over
+    there, on the first pass's phases. It costs orderlist entries alone.
+    Needs `pulse_dwell`; only the finished-song spelling is reached. Per
+    song, off by default (proposed for Battle_of_Britain and
+    Thing_on_a_Spring).
 
     phase_split_over_passes lets bit $10's per-note phase clones
     (`arpeggio.pitch_seq_phase_split_plan`) run on a file where the
@@ -2653,6 +2663,12 @@ def convert(sid_path: str, log: Logger = print,
     # `build_sng` changes the tracks and patterns it is given; a phased
     # song is built a second time (below) from these copies.
     pristine = (copy.deepcopy(tracks), copy.deepcopy(new_patterns))
+    # The voice-0 loops `write_regrid_passes` will write out, which
+    # `pitch_seq_lap_tracks` must not spend (`regrid_passes.pass_tracks`).
+    det.regrid_pass_tracks = pass_tracks(
+        new_patterns, tracks,
+        lambda k, rows: step_durations(sid, rows) if k == 0 else None,
+        pass_bases)
 
     # Where a note's first wavetable call falls in its frame, if this song's
     # startup row is gt2reloc's default (`call_phase.default_onset_position`):
@@ -2961,7 +2977,8 @@ def convert(sid_path: str, log: Logger = print,
             dwelt = dwell_song(
                 sng, dwell_reading, multiplier, log,
                 reach=PULSE_DWELL_SECONDS if pulse_dwell_long else 0.0,
-                cover=pulse_dwell_cover)
+                cover=pulse_dwell_cover,
+                tail=PULSE_DWELL_SECONDS if pulse_dwell_tail else 0.0)
             if dwelt is None:
                 dwell_declined.append(True)
             sng = dwelt or sng
@@ -3007,12 +3024,23 @@ def convert(sid_path: str, log: Logger = print,
             sng = write_regrid_passes(
                 sng, lambda k, rows: (step_durations(sid, rows)
                                       if k == 0 else None),
-                pass_bases, multiplier, log)
+                pass_bases, multiplier, log, short=passes_short)
         return sng
 
     dwell_declined: List[bool] = []
+    passes_short: List[int] = []
     sng = _assemble(tracks, new_patterns,
                     gate_off_firstwave_instruments, log)
+    if passes_short and pitch_tie_phase and phase_split_over_passes:
+        # The laps `pitch_seq_lap_tracks` writes out cost pattern copies the
+        # re-grid's passes are due, and the passes are the row clock: without
+        # the laps (`keep` names every track), from the same copies.
+        det.regrid_pass_tracks = set(range(len(pristine[0])))
+        log("Pitch phase laps........: dropped, the re-grid's passes did not "
+            "fit beside them; built again without")
+        sng = _assemble(copy.deepcopy(pristine[0]),
+                        copy.deepcopy(pristine[1]),
+                        gate_off_firstwave_instruments, lambda message: None)
     if dwell_declined:
         # The notes were left without their phases for it: with them.
         return convert(sid_path, log=log, **dict(opts, pulse_dwell=False))

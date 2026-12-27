@@ -425,6 +425,14 @@ def main(argv=None) -> int:
              "without it where that does not fit either. Needs "
              "--pulse-dwell. Per song. Off by default")
     parser.add_argument(
+        "--pulse-dwell-tail", action="store_true",
+        help="--pulse-dwell for a player of several ticks a row, or a step "
+             "every few: from where the plan ends up to ten minutes, each "
+             "stretch played by the stored pattern of the same rows whose "
+             "pulse width stands nearest the original's, in place of the "
+             "first pass over again. Costs orderlist entries alone. Needs "
+             "--pulse-dwell. Per song. Off by default")
+    parser.add_argument(
         "--pulse-lo-phase", action="store_true",
         help="--pulse-phase for the plain accumulate pulse engine "
              "(`lo = (lo + rate) & $FF` kept in the instrument record, never "
@@ -1259,6 +1267,7 @@ def main(argv=None) -> int:
                           ("--pulse-dwell", "pulse_dwell"),
                           ("--pulse-dwell-long", "pulse_dwell_long"),
                           ("--pulse-dwell-cover", "pulse_dwell_cover"),
+                          ("--pulse-dwell-tail", "pulse_dwell_tail"),
                           ("--pulse-lo-phase", "pulse_lo_phase"),
                           ("--filter-strike-lag", "filter_strike_lag"),
                           ("--filter-priority", "filter_priority"),
@@ -1436,6 +1445,7 @@ def main(argv=None) -> int:
                       pulse_dwell=args.pulse_dwell,
                       pulse_dwell_long=args.pulse_dwell_long,
                       pulse_dwell_cover=args.pulse_dwell_cover,
+                      pulse_dwell_tail=args.pulse_dwell_tail,
                       pulse_lo_phase=args.pulse_lo_phase,
                       filter_strike_lag=args.filter_strike_lag,
                       filter_priority=args.filter_priority,

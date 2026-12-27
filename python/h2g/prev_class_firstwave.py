@@ -30,6 +30,8 @@ instrument column and before the startup record (`call_phase`):
   (gate clear) as its firstwave;
 * the variant chosen by the majority of the visits to a shared pattern row
   wins, and a row whose visits disagree on the instrument is left alone;
+* a full table spends the numbers no row plays any more: a record whose every
+  row goes to a clone becomes one of its own clones (`REUSE_EMPTIED`);
 * a row that inherits its instrument from the row before it (instrument 00)
   and so would silently inherit a clone gets the instrument named explicitly.
 
@@ -76,6 +78,12 @@ CONTROL_BITS_FROM_CHIP = False
 # instrument (gatetimer `$40`) for the note that follows such a tail leaves the
 # gate up, and its firstwave is the chip's waveform with the gate set.
 RAW_GATE_LEGATO = True
+# A full table's emptied records are reused (`prev_class_firstwave` below):
+# Chain_Reaction with the pitch pair (`pitch_tie_phase`,
+# `phase_split_over_passes`) held 9 of 62 no row played while its `$0A` drum's
+# `$86` class had no number (26 noise frames of 3809 lost at `-t 180`, v0.5.754).
+# The seam a test turns off.
+REUSE_EMPTIED = True
 _RAW_GATE_ON = 0x81          # noise and gate: only an absolute opcode writes it
 _LEGATO = 0x40
 _GATETIMER_AT = 7
@@ -302,91 +310,156 @@ def prev_class_firstwave(blob: bytes,
     usage = Counter()
     for key, (g, nf) in choice.items():
         usage[(g, nf)] += want[key][(g, nf)]
-    clones: Dict[Tuple[int, int], int] = {}
-    for (g, nf), _n in usage.most_common():
-        if count + len(clones) >= _MAX_RECORDS:
-            break
-        clones[(g, nf)] = count + len(clones) + 1
-    choice = {k: v for k, v in choice.items() if v in clones}
-    if not choice:
-        return bytes(blob)
 
-    # New instrument column, then keep inheritance intact: simulate every
-    # voice with the new bytes and, wherever a note init would play an
-    # instrument that is not a variant of the one it means (a row that
-    # relied on the live instrument and now inherits a clone), name the
-    # intended one on that row. A row the visits disagree on cannot be
-    # named, and then the whole change is declined.
-    def choice_num(key, base):
-        v = choice.get(key)
-        return clones[v] if v in clones else base
+    def settle(classes):
+        """(choice, clones, instrument column) with a clone for each of
+        `classes`, None where no clone is played, or a string: why it is
+        declined."""
+        clones: Dict[Tuple[int, int], int] = {
+            key: count + 1 + i for i, key in enumerate(classes)}
+        picked = {k: v for k, v in choice.items() if v in clones}
+        if not picked:
+            return None
 
-    out_ins: Dict[Tuple[int, int], int] = {
-        key: clones[v] for key, v in choice.items()}
+        # New instrument column, then keep inheritance intact: simulate every
+        # voice with the new bytes and, wherever a note init would play an
+        # instrument that is not a variant of the one it means (a row that
+        # relied on the live instrument and now inherits a clone), name the
+        # intended one on that row. A row the visits disagree on cannot be
+        # named, and then the whole change is declined.
+        def choice_num(key, base):
+            v = picked.get(key)
+            return clones[v] if v in clones else base
 
-    def violations():
-        bad = []
-        for track in tracks:
-            live_o, live_n, src = 1, 1, None
-            for b, _lap in _visits(track, patterns):
-                for r, (note, ins, cmd, _d) in rows_of(b):
-                    if note == GT_END_PATTERN:
-                        break
-                    new_ins = out_ins.get((b, r), ins)
-                    if ins:
-                        live_o = ins
-                    if new_ins:
-                        live_n, src = new_ins, (b, r)
-                    if (GT_FIRST_NOTE <= note <= GT_LAST_NOTE
-                            and cmd != CMD_TONEPORTA
-                            and live_n != choice_num((b, r), live_o)):
-                        bad.append(((b, r), live_o, src))
-        return bad
+        out_ins: Dict[Tuple[int, int], int] = {
+            key: clones[v] for key, v in picked.items()}
 
-    for _ in range(64):
-        bad = violations()
-        if not bad:
-            break
-        key, base, src = bad[0]
-        if len(insts[key]) == 1:
-            out_ins[key] = choice_num(key, base)
-        elif src in choice:
-            # The row inherits a clone a predecessor made and cannot name
-            # its own instrument (its visits differ): the predecessor keeps
-            # its record.
-            del choice[src]
-            out_ins.pop(src, None)
+        def violations():
+            bad = []
+            for track in tracks:
+                live_o, live_n, src = 1, 1, None
+                for b, _lap in _visits(track, patterns):
+                    for r, (note, ins, cmd, _d) in rows_of(b):
+                        if note == GT_END_PATTERN:
+                            break
+                        new_ins = out_ins.get((b, r), ins)
+                        if ins:
+                            live_o = ins
+                        if new_ins:
+                            live_n, src = new_ins, (b, r)
+                        if (GT_FIRST_NOTE <= note <= GT_LAST_NOTE
+                                and cmd != CMD_TONEPORTA
+                                and live_n != choice_num((b, r), live_o)):
+                            bad.append(((b, r), live_o, src))
+            return bad
+
+        for _ in range(64):
+            bad = violations()
+            if not bad:
+                break
+            key, base, src = bad[0]
+            if len(insts[key]) == 1:
+                out_ins[key] = choice_num(key, base)
+            elif src in picked:
+                # The row inherits a clone a predecessor made and cannot name
+                # its own instrument (its visits differ): the predecessor
+                # keeps its record.
+                del picked[src]
+                out_ins.pop(src, None)
+            else:
+                return f"row {key} cannot be settled"
         else:
-            if log:
-                log("Previous-class firstwave: declined, row "
-                    f"{key} cannot be settled")
-            return bytes(blob)
-    else:
+            return "inheritance did not settle"
+
+        # Only the clones a row still plays, numbered from the first free one.
+        used = sorted({v for v in out_ins.values() if v > count})
+        if not used:
+            return None
+        renum = {old: count + 1 + i for i, old in enumerate(used)}
+        out_ins = {k: renum.get(v, v) for k, v in out_ins.items()}
+        clones = {key: renum[num] for key, num in clones.items()
+                  if num in renum}
+        return picked, clones, out_ins
+
+    def emptied(clones, out_ins) -> List[int]:
+        """The cloned records no row plays any more: no pattern names the
+        number, and no voice carries it (instrument 1 before a track's first
+        name)."""
+        live = {out_ins.get((b, r), ins) for b in range(len(patterns))
+                for r, (_note, ins, _cmd, _d) in rows_of(b)}
+        for track in tracks:
+            for b, _lap in _visits(track, patterns)[:1]:
+                _start, nrows = patterns[b]
+                if not nrows or not out_ins.get((b, 0), blob[_start + 1]):
+                    live.add(1)
+        return sorted({g for g, _nf in clones} - live)
+
+    room = _MAX_RECORDS - count
+    ranked = [key for key, _n in usage.most_common()]
+    settled = settle(ranked[:max(room, 0)])
+    # **A record whose every row went to a clone holds a number nothing
+    # plays.** Where the table is too small for the classes wanted, such a
+    # record is one of its own classes instead (the firstwave is written over
+    # its own), so that class takes no number. A record with one class and no
+    # other row pays for itself and goes first; the rest most-used first, as
+    # many as the numbers left can hold. Only on a full table: elsewhere the
+    # numbers cost nothing.
+    inplace: List[int] = []
+    unnumbered = 0
+    if REUSE_EMPTIED and len(ranked) > room:
+        whole = settle(ranked)
+        if isinstance(whole, tuple):
+            classes = Counter(g for g, _nf in ranked)
+            paid = {g for g in emptied(*whole[1:]) if classes[g] == 1}
+            order = sorted(ranked, key=lambda key: key[0] not in paid)
+            for n in range(len(order), max(room, 0), -1):
+                wider = whole if n == len(order) else settle(order[:n])
+                if not isinstance(wider, tuple):
+                    continue
+                free = emptied(*wider[1:])
+                if len(wider[1]) - len(free) <= room:
+                    # Kept only where it plays more rows: a file whose
+                    # further classes do not settle keeps its bytes (Delta).
+                    if (not isinstance(settled, tuple)
+                            or len(wider[0]) > len(settled[0])):
+                        settled, inplace = wider, free
+                        unnumbered = len(order) - n
+                    break
+    if settled is None:
+        return bytes(blob)
+    if isinstance(settled, str):
         if log:
-            log("Previous-class firstwave: declined, inheritance did not "
-                "settle")
+            log(f"Previous-class firstwave: declined, {settled}")
         return bytes(blob)
+    choice, clones, out_ins = settled
 
-    # Only the clones a row still plays, numbered from the first free one.
-    used = sorted({out_ins[k] for k in choice if k in out_ins}
-                  | {v for k, v in out_ins.items() if v > count})
-    if not used:
-        return bytes(blob)
-    renum = {old: count + 1 + i for i, old in enumerate(used)}
-    out_ins = {k: renum.get(v, v) for k, v in out_ins.items()}
-    clones = {key: renum[num] for key, num in clones.items() if num in renum}
+    own: Dict[int, Tuple[int, int]] = {}      # record -> the class it becomes
+    if inplace:
+        for g, nf in ranked:
+            if g in inplace and (g, nf) in clones:
+                own.setdefault(g, (g, nf))
+        taken = {clones[key]: g for g, key in own.items()}
+        kept = sorted(n for n in clones.values() if n not in taken)
+        renum = {**taken, **{n: count + 1 + i for i, n in enumerate(kept)}}
+        clones = {key: renum[num] for key, num in clones.items()}
+        out_ins = {k: renum.get(v, v) for k, v in out_ins.items()}
 
-    result = bytearray(blob[:instr_at])
-    result.append(count + len(clones))
-    result += blob[recs:recs + count * _RECORD_LEN]
-    for (g, nf), num in sorted(clones.items(), key=lambda kv: kv[1]):
+    def variant(g: int, nf) -> bytes:
         rec = bytearray(record(g))
         if isinstance(nf, tuple):
             rec[_FIRSTWAVE_AT] = nf[1]
             rec[_GATETIMER_AT] |= _LEGATO
         else:
             rec[_FIRSTWAVE_AT] = nf
-        result += rec
+        return bytes(rec)
+
+    result = bytearray(blob[:instr_at])
+    result.append(count + len(clones) - len(own))
+    for g in range(1, count + 1):
+        result += variant(*own[g]) if g in own else record(g)
+    for (g, nf), num in sorted(clones.items(), key=lambda kv: kv[1]):
+        if num > count:
+            result += variant(g, nf)
     result += blob[tables_at:patt_at + 1]
     for (start, nrows), (bpat) in zip(patterns, range(len(patterns))):
         result.append(nrows)
@@ -401,5 +474,10 @@ def prev_class_firstwave(blob: bytes,
             f"{len(choice)} row(s) retargeted"
             + (f", {sum(1 for v in choice.values() if isinstance(v[1], tuple))}"
                " of them legato (a raw gate-on tail before the note)"
-               if RAW_GATE_LEGATO else ""))
+               if RAW_GATE_LEGATO else "")
+            + (f"; {len(own)} of them the record itself, which no row plays "
+               "otherwise: " + ", ".join(f"${g:02X}" for g in sorted(own))
+               if own else "")
+            + (f"; {unnumbered} class(es) without a number"
+               if unnumbered else ""))
     return bytes(result)

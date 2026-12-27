@@ -24,7 +24,9 @@ import json
 import re
 import subprocess
 import sys
+import tempfile
 import time
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -102,6 +104,19 @@ def commit(message: str, label: str) -> str:
     return sha
 
 
+def regenerate_presets(corpus: str, jobs: int) -> None:
+    # Each song's walk is independent, so the shards merge to the byte-identical
+    # file one serial run writes (checked at v0.5.754: six shards 532 s against
+    # 978 s serial). presets.json is written only once every shard has succeeded.
+    base = [sys.executable, "presets.py", corpus]
+    with tempfile.TemporaryDirectory(prefix="h2g-presets-") as d:
+        parts = [str(Path(d) / f"shard{i:02d}.json") for i in range(jobs)]
+        with ThreadPoolExecutor(jobs) as pool:
+            list(pool.map(lambda i: run([*base, "-o", parts[i], "--shard", f"{i}/{jobs}",
+                                         "--carry-from", "../presets.json"], cwd=PY), range(jobs)))
+        run([*base, "--merge", *parts, "-o", "../presets.json"], cwd=PY)
+
+
 def presets_summary() -> str:
     old = json.loads(git("show", "HEAD:presets.json"))
     new = json.loads((ROOT / "presets.json").read_text(encoding="utf-8"))
@@ -161,7 +176,7 @@ def main() -> int:
 
     # 2. SURVEY/presets, suite, commit.
     run([sys.executable, "survey.py", a.corpus, "-o", "../docs/SURVEY.md", "--legal-restart", "--gt2reloc"], cwd=PY)
-    run([sys.executable, "presets.py", a.corpus, "-o", "../presets.json"], cwd=PY)
+    regenerate_presets(a.corpus, a.jobs)
     summary = presets_summary()
     suite("suite-2 (post-presets)", allow_output_sha=True, jobs=a.jobs)
     git("add", "docs/SURVEY.md", "presets.json")

@@ -179,8 +179,55 @@ def _write_out(track: List[int], patterns: List[List[int]], sched: List[int],
     return out, pats
 
 
+def _loop_passes(patterns: List[List[int]], voices: List[List[int]],
+                 schedule_of: Callable, k: int) -> Optional[tuple]:
+    """(head rows, loop rows, schedule, period, passes) for voice 0 of subtune
+    `k`, `voices` its three orderlists -- the passes being as many as close the
+    schedule, or as the orderlist holds. None where there is no loop to write:
+    no restart, nothing sounding, or no schedule with a proven period."""
+    track = list(voices[0])
+    if GT_ORDER_RESTART not in track:
+        return None
+    stop = track.index(GT_ORDER_RESTART)
+    back = track[stop + 1]
+    if back >= stop or not _sounds(patterns, voices):
+        return None
+    head = _first_pass_rows(patterns, track[:back])
+    rows = _first_pass_rows(patterns, track) - head
+    if rows <= 0:
+        return None
+    # Twice the longest schedule asked for, so a period is proven.
+    sched = schedule_of(k, head + rows * (MAX_TRACK_LEN // 2))
+    if not sched:
+        return None
+    period = _schedule_period(sched, rows * (MAX_TRACK_LEN // 4))
+    if period is None:
+        return None
+    n = min(period // gcd(period, rows),
+            (MAX_TRACK_LEN - 3 - back) // (stop - back))
+    return head, rows, sched, period, n
+
+
+def pass_tracks(patterns: List[List[int]], tracks: List[List[int]],
+                schedule_of: Callable, subtunes) -> set:
+    """The track numbers whose orderlist room `write_regrid_passes` will want:
+    voice 0 of each subtune of `subtunes` whose loop it would write out more
+    than once. `pitch_seq_lap_tracks` leaves those alone: both write the loop
+    out into the same 254 bytes, and the row clock is the one to keep."""
+    out = set()
+    for k in subtunes:
+        ti = 3 * k
+        if ti >= len(tracks):
+            continue
+        plan = _loop_passes(patterns, tracks[ti:ti + 3], schedule_of, k)
+        if plan is not None and plan[4] > 1:
+            out.add(ti)
+    return out
+
+
 def write_regrid_passes(blob: bytes, schedule_of: Callable, bases: Dict[int, int],
-                  multiplier: int = 1, log=None) -> bytes:
+                  multiplier: int = 1, log=None,
+                  short: Optional[list] = None) -> bytes:
     """`blob` with each subtune of `bases` (`{subtune: tempo in calls}`, those
     `regrid_phase_tempos` scheduled) written out over its schedule's passes.
 
@@ -188,39 +235,34 @@ def write_regrid_passes(blob: bytes, schedule_of: Callable, bases: Dict[int, int
     for ever, or as many as the orderlist and the pattern budget hold,
     restarting at the pass that stands nearest the end's place in the schedule.
     A schedule that closes in one pass needs none. `schedule_of(k, rows)` is
-    `regrid_phase_tempos`'. Unchanged bytes where nothing is written."""
+    `regrid_phase_tempos`'. Unchanged bytes where nothing is written.
+
+    `short` takes each subtune written fewer times than the schedule and the
+    orderlist ask (the pattern budget, or an orderlist the writing-out
+    overran), so the caller can free what another pass spent."""
     song = _rs_read(blob)
     if song is None:
         return blob
     wrote = False
     for k, base in sorted(bases.items()):
         ti = 3 * k
-        if ti >= len(song.tracks) or GT_ORDER_RESTART not in song.tracks[ti]:
+        if ti >= len(song.tracks):
             continue
+        plan = _loop_passes(song.patterns, song.tracks[ti:ti + 3],
+                            schedule_of, k)
+        if plan is None:
+            continue
+        head, rows, sched, period, n = plan
+        wanted = n
         track = list(song.tracks[ti])
-        stop = track.index(GT_ORDER_RESTART)
-        back = track[stop + 1]
-        if back >= stop or not _sounds(song.patterns, song.tracks[ti:ti + 3]):
-            continue
-        head = _first_pass_rows(song.patterns, track[:back])
-        rows = _first_pass_rows(song.patterns, track) - head
-        if rows <= 0:
-            continue
-        # Twice the longest schedule asked for, so a period is proven.
-        sched = schedule_of(k, head + rows * (MAX_TRACK_LEN // 2))
-        if not sched:
-            continue
-        period = _schedule_period(sched, rows * (MAX_TRACK_LEN // 4))
-        if period is None:
-            continue
-        n = min(period // gcd(period, rows),
-                (MAX_TRACK_LEN - 3 - back) // (stop - back))
         got = None
         while n > 1 and got is None:
             got = _write_out(track, song.patterns, sched, n, head, rows,
                              period, base, multiplier)
             if got is None:
                 n -= 1
+        if short is not None and wanted > 1 and (got is None or n < wanted):
+            short.append(k)
         if got is None:
             continue
         made = len(got[1]) - len(song.patterns)

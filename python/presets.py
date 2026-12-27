@@ -582,6 +582,11 @@ EXCLUDED_FROM_ALWAYS = {
     # (`goatwriter.pulse_dwell_cover`). Needs `pulse_dwell`. Proposed for
     # Devils_Galop and Battle_of_Britain beside `pulse_dwell_long`.
     "pulse_dwell_cover",
+    # Per song and never a default: the passes past the end of that plan
+    # played by the stored patterns whose widths stand nearest
+    # (`goatwriter.pulse_dwell_tail`). Needs `pulse_dwell`. Proposed for
+    # Battle_of_Britain and Thing_on_a_Spring beside `pulse_dwell_long`.
+    "pulse_dwell_tail",
     # Per song and never a default: the plain accumulate pulse engine's phase
     # planned like the triangle's (`goatwriter.lo_phase`), each note opening
     # on the width the record's never-reseeded low byte has reached. Needs
