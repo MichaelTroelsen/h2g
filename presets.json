@@ -1,5 +1,5 @@
 {
-  "generator": "h2g 0.5.756 presets.py",
+  "generator": "h2g 0.5.757 presets.py",
   "corpus": "..\\..\\c64server\\SIDM2\\SID\\Hubbard_Rob",
   "always": {
     "format": "gts5",
@@ -4076,8 +4076,8 @@
       "subtunes": 1,
       "rows": 17381,
       "multiplier": 2,
-      "drum_long_outlast": true,
       "drum_fall_loop": true,
+      "drum_long_outlast": true,
       "drum_pre_onset": true,
       "drum_sustain_gate_off": true,
       "gate_off_firstwave_instruments": [
