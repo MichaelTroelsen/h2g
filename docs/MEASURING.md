@@ -332,6 +332,17 @@ the level removed; **loud** is the agreement of the loudness envelope, and
 absent (`-`) unless the run was taken with `--sound`, and absent rather than
 zero when a render fails — an absent dimension recommends nothing.
 
+**The lag between the two renders is read off the traces for a multispeed
+pair** (since v0.5.759; `sound.traced_lag_s`). Notes are paired per voice in
+both sides' per-call `siddump` traces, each side's calls placed at its own rate,
+and the median difference is the lag. The row's `sound_lag_from` says `trace` or
+`envelope`; the envelope search stays where the original does not state its call
+rate (9 of 52 multispeed rows). Against cycle-exact write times on 43 rows the
+trace is 0.98 ms rms out and the envelope 4.06, and only the trace keeps its
+answer when the same registers are packed at another address. 28 rows moved with
+no change to any converted file, so **`aud` and `loud` of a multispeed song are
+not comparable across v0.5.759**.
+
 Two things are deliberately excluded from **aud**, both for the same reason
 `pspan` excludes a width of `$000`: frames where both sides are silent, and mel
 bands where both sides sit at the floor. The second matters more than it

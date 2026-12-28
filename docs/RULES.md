@@ -146,6 +146,10 @@ or never ends, is unchanged. Evidence in `docs/LESSONS.md`.
   column being charged for the packed player's startup lag.
 - **A shift chosen to maximise agreement can only raise the score.** `startup_lag`
   is *estimated* from the two sides' first attack frames, never fitted.
+- **Take a lag from events, not from the signal being scored.** An envelope
+  search absorbs a real difference in attack: Mozart's faster swell read as
+  8 ms of lag until the lag came off the note traces (v0.5.759;
+  `sound.traced_lag_s`, `docs/MEASURING.md`).
 - **Read any register agreement next to both sides' note counts.** A change that
   removes the events a column scores will always appear to improve it.
 - **"No column moved" has four causes**: the change reaches nothing; no

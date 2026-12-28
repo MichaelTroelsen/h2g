@@ -30,9 +30,10 @@ unless the other side is no louder than ONE_SIDED_SILENCE_DB there, which is
 the packed player's idle floor against the original's digital zero, and is
 silence on both sides.
 
-**Alignment is estimated from the loudness envelope, never fitted to the
-score.** `align` cross-correlates the two RMS envelopes inside a bounded
-window around a prior (the packed player's startup lag, when the caller has
+**Alignment is estimated from the traces or the loudness envelope, never
+fitted to the score.** A multispeed pair's lag is read off both sides' per-call
+traces (`traced_lag_s`). Elsewhere `align` cross-correlates the two RMS
+envelopes inside a bounded window around a prior (the packed player's startup lag, when the caller has
 it) and returns the lag that maximises envelope correlation -- not the lag
 that maximises `aud`, which could only ever raise it.
 
@@ -290,8 +291,9 @@ def align(a: Features, b: Features, prior_s: float | None = None,
     """Hops to delay `a` by so its envelope lines up with `b`'s.
 
     `subframe` (multispeed files only, `fidelity._measure` passes it for
-    `multiplier >= 2`) estimates the prior's SUB-FRAME remainder from the two
-    loudness envelopes, inside the prior's own +-`PRIOR_WINDOW_S` and not on
+    `multiplier >= 2`; the fallback of `traced_lag_s`, which reads the lag off
+    the traces wherever the original states its call rate) estimates the
+    prior's SUB-FRAME remainder from the two loudness envelopes, inside the prior's own +-`PRIOR_WINDOW_S` and not on
     `aud`. The prior is whole frames of `startup_lag`, read off traces that
     group a frame's `-S` calls and sample after the last; the packed player's
     real onsets sit at call `c` of those `S`, so the rendered sound trails the
@@ -419,6 +421,114 @@ def align(a: Features, b: Features, prior_s: float | None = None,
         if c > best:
             best, best_lag = c, lag
     return best_lag
+
+
+# ---------------------------------------------------------------------------
+# A MULTISPEED PAIR'S LAG IS READ OFF THE TWO TRACES, NOT OFF THE ENVELOPES.
+#
+# The level envelopes of two loud renders correlate to within 1e-6 of each
+# other over several hops, so `align`'s argmax is a near tie: Knucklebusters_3
+# read `aud` .9512 or .9488 as it fell on hop 35 or 34, on identical registers.
+# The lag has a right answer, and both sides' .sid hold it: the renderer's first
+# play call falls at a fixed instant (`PLAY_ORIGIN_S`), call k follows it by k
+# call periods, and a note starts on the call whose trace row raises the gate.
+# Measured at v0.5.756 against cycle-exact write times (the median over every
+# matched note) on the 43 multispeed rows whose original states its call rate,
+# root-mean-square error in ms, a hop being 2.90: the level envelope 4.06 (22
+# rows more than a hop out, worst 9.3), its first difference 3.05 (14, 8.0),
+# this 0.98 on the hop grid (1, 3.8: Lion_Heart). A pitch-jump reading that
+# never looks at the gate agrees with that truth within half a hop on 41 of 43.
+# Over renders of identical registers (two other data layouts, one other
+# oscillator start) the level lag moves a hop or more on 13 of the 43, the first
+# difference's on 27, this one's on none. An envelope lag also absorbs a real difference in attack
+# speed (Mozart: ours swells ~8 ms sooner after the gate, so the level search
+# read 139.3 where all three voices' gates say 147). Judged on that and never on
+# `aud`, which falls on 12 of the 43 (worst Knucklebusters_1 .9491 -> .9452)
+# and rises on 15. C:/t/sound-lag-that-is-not-a-near-tie/finding.md.
+#
+# The rows it does not reach (9 of 52: an original that does not state its
+# rate) keep `align`; the first difference is no nearer VICE's lag there.
+# ---------------------------------------------------------------------------
+
+# Seconds into a render at which sidplayfp makes the FIRST play call of a PSID,
+# by what drives it: the raster interrupt (False) or CIA timer A (True, the
+# header's speed bit). Read off marker renders (the tune's play routine
+# replaced by one step of $D418): 10.10 ms on each of 70 VBI originals of the
+# corpus and 17.62 ms on its 4 CIA ones, whatever the init's length (12-2105
+# cycles), and within 0.1 ms of that on packed files from -S2 to -S10.
+# `tests/test_sound_traced_lag.py` measures both again. A property of `listen.SIDPLAYFP_BUILD`, as the cache
+# key's delay is; only the difference between the two sides reaches a lag.
+PLAY_ORIGIN_S = {False: 0.01010, True: 0.01762}
+
+
+def _call_seconds(b: bytes, sub: int, period) -> tuple[float, float]:
+    """(origin, period) in seconds of a PSID subtune's play calls."""
+    cia = bool(call_rate._speed_bit(int.from_bytes(b[0x12:0x16], "big"), sub))
+    return PLAY_ORIGIN_S[cia], float(period) / call_rate.PAL_CLOCK
+
+
+def note_onsets(voice, period_s: float, origin_s: float) -> np.ndarray:
+    """Seconds at which `voice` (one trace row per play call) starts to sound:
+    the gate set with a waveform selected and no test bit, where the call
+    before had not all three. GoatTracker's `$09` init call is not a note."""
+    out, prev = [], False
+    for call, ctrl in sorted(voice.wf_events):
+        on = bool(ctrl & 0x01) and bool(ctrl & 0xF0) and not ctrl & 0x08
+        if on and not prev:
+            out.append(call)
+        prev = on
+    return origin_s + period_s * np.asarray(out, dtype=float)
+
+
+def onset_lag(orig: list, ours: list, expect_s: float,
+              window_s: float = PRIOR_WINDOW_S) -> float | None:
+    """The median of (our onset - the original's) over the notes that pair.
+
+    `orig` and `ours` are onset times per voice. Each original onset pairs with
+    our nearest one to `expect_s` later on the same voice, if that is within
+    `window_s` of it. None when nothing pairs. The median, because a row that
+    is not a whole number of calls lands its notes a call early or late in
+    turn, and the middle of that spread is what one lag can be right about.
+    """
+    diffs = []
+    for a, b in zip(orig, ours):
+        if not len(a) or not len(b):
+            continue
+        want = a + expect_s
+        i = np.searchsorted(b, want)
+        lo, hi = b[np.clip(i - 1, 0, len(b) - 1)], b[np.clip(i, 0, len(b) - 1)]
+        near = np.where(np.abs(lo - want) <= np.abs(hi - want), lo, hi)
+        diffs.append((near - a)[np.abs(near - want) <= window_s])
+    got = np.concatenate(diffs) if diffs else np.array([])
+    return float(np.median(got)) if len(got) else None
+
+
+def traced_lag_s(orig: Path, ours: Path, seconds: int, sub_orig: int,
+                 sub_ours: int, prior_s: float) -> float | None:
+    """Seconds by which our notes trail the original's in the two renders.
+
+    Both sides traced one row per PLAY CALL, placed on the renderer's clock,
+    and `onset_lag` taken around the whole-frame prior. None where the
+    original's header does not state its call rate (an RSID, or a CIA latch
+    `call_rate` cannot read) or a trace pairs no note: the caller then has only
+    the envelopes.
+    """
+    import fidelity as F                    # noqa: PLC0415 -- see _measure
+    a, b = Path(orig).read_bytes(), Path(ours).read_bytes()
+    period = call_rate.original_call_period(orig, sub_orig)
+    if period is None or b[:4] != b"PSID":
+        return None
+    sides = []
+    for path, data, sub, per in (
+            (orig, a, sub_orig, period),
+            (ours, b, sub_ours, call_rate.packed_call_period(b, sub_ours))):
+        origin, per_s = _call_seconds(data, sub, per)
+        # siddump counts 50 rows a second whatever a row is; here it is a call.
+        rows = math.ceil(seconds / per_s)
+        trace = F.run_siddump(path, math.ceil(rows / 50), sub)
+        sides.append((origin, [note_onsets(v, per_s, origin) for v in trace]))
+    (oa, na), (ob, nb) = sides
+    return onset_lag(na, nb, prior_s + ob - oa)
 
 
 def _overlap(a: Features, b: Features, lag: int):
@@ -621,8 +731,11 @@ def first_dip(per_second: list) -> int | None:
 
 
 def compare_wavs(a: Path, b: Path, prior_s: float | None = None,
-                 window_s: float | None = None, subframe: bool = False) -> dict:
+                 window_s: float | None = None, subframe: bool = False,
+                 lag_s: float | None = None) -> dict:
     """`a` is the original, `b` ours. Aligns on the envelope, then scores.
+
+    `lag_s` is a lag already KNOWN (`traced_lag_s`): it is used, not searched.
 
     `window_s` cuts the SCORING to a prefix of the aligned overlap; the
     alignment itself is always found on the whole render (see
@@ -633,7 +746,10 @@ def compare_wavs(a: Path, b: Path, prior_s: float | None = None,
     if ra != rb:
         raise ValueError(f"sample rates differ: {ra} vs {rb}")
     fa, fb = features(xa, ra), features(xb, rb)
-    lag = align(fa, fb, prior_s=prior_s, subframe=subframe)
+    if lag_s is not None:
+        lag = int(round(lag_s / fa.hop_s))
+    else:
+        lag = align(fa, fb, prior_s=prior_s, subframe=subframe)
     got = compare_features(fa, fb, lag, window_s=window_s)
     got["sound_lag_ms"] = round(1000.0 * lag * fa.hop_s, 1)
     return got
@@ -688,6 +804,7 @@ def content_key(path: Path, delay: int | None = None,
 
 import sys as _sys
 _sys.path.insert(0, str(Path(__file__).resolve().parent))
+import call_rate  # noqa: E402
 import listen  # noqa: E402  -- the renderer, so both sides use one engine
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -811,6 +928,10 @@ def compare_sids(orig: Path, ours: Path, seconds: int, sub_orig: int,
 
     `window_s` scores a prefix of the aligned overlap (`compare_features`);
     the render is still `seconds` long, so the cache key does not move.
+
+    `subframe` (a multispeed file) takes the lag from the two sides' per-call
+    traces (`traced_lag_s`) wherever the original states its call rate, and
+    from `align`'s envelope search elsewhere; `sound_lag_from` says which.
     """
     if mute_ours is None:
         mute_ours = mute
@@ -821,8 +942,12 @@ def compare_sids(orig: Path, ours: Path, seconds: int, sub_orig: int,
                       mute_ours)
     if b is None:
         return {"sound_failed": "ours"}
+    lag_s = (traced_lag_s(orig, ours, seconds, sub_orig, sub_ours, prior_s)
+             if subframe and prior_s is not None else None)
     got = compare_wavs(a, b, prior_s=prior_s, window_s=window_s,
-                       subframe=subframe)
+                       subframe=subframe, lag_s=lag_s)
+    if subframe:
+        got["sound_lag_from"] = "envelope" if lag_s is None else "trace"
     got["sound_cache"] = [a.name, b.name]
     return got
 
