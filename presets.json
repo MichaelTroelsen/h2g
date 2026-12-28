@@ -1,5 +1,5 @@
 {
-  "generator": "h2g 0.5.759 presets.py",
+  "generator": "h2g 0.5.760 presets.py",
   "corpus": "..\\..\\c64server\\SIDM2\\SID\\Hubbard_Rob",
   "always": {
     "format": "gts5",
@@ -325,7 +325,6 @@
       "multiplier": 1,
       "sfx_drum": true,
       "wave_program": true,
-      "pass_fill": true,
       "pitch_seq": true,
       "gate_off_firstwave_instruments": [
         1,
@@ -391,6 +390,7 @@
         61,
         62
       ],
+      "pass_fill": true,
       "prev_class_firstwave": true,
       "regrid": true,
       "regrid_phase": true,
@@ -1912,7 +1912,7 @@
       "pack": true,
       "prune": true,
       "dedup": true,
-      "bytes": 22872,
+      "bytes": 22882,
       "subtunes": 1,
       "rows": 30754,
       "multiplier": 10,
@@ -4320,7 +4320,7 @@
       "pack": true,
       "prune": false,
       "dedup": true,
-      "bytes": 21199,
+      "bytes": 21209,
       "subtunes": 9,
       "rows": 21473,
       "multiplier": 7,
@@ -4339,11 +4339,11 @@
       "subtunes": 3,
       "rows": 20376,
       "multiplier": 1,
-      "pass_fill": true,
       "no_test_restart": true,
       "two_stage": true,
       "wave_program": true,
       "aligned_firstwave": true,
+      "pass_fill": true,
       "prev_class_firstwave": true,
       "regrid": true,
       "regrid_phase": true,
