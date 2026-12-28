@@ -2281,3 +2281,7 @@
 {"id":"bangkok-knights-late-loss","title":"Bangkok_Knights: minutes six to eight score lowest","closed_by":"db078f0","reason":"Round 71 joined (runs.jsonl); merged for the landing after v0.5.759."}
 {"id":"crazy-comets-late-loss","title":"Crazy_Comets: the seconds behind its weak seventh minute","closed_by":"db078f0","reason":"Round 71 joined (runs.jsonl); merged for the landing after v0.5.759."}
 {"id":"last-v8-late-loss","title":"Last_V8 and its C128 version: which register loses after 180 s","closed_by":"db078f0","reason":"Round 71 joined (runs.jsonl); merged for the landing after v0.5.759."}
+{"id":"crazy-comets-drone-notes-past-table-vibrato","title":"Crazy_Comets: two long drones want the wide one-sided pitch step","closed_by":"a6627fb","reason":"Round 72 joined (runs.jsonl); merged for the landing after v0.5.760."}
+{"id":"nemesis-pass-fill-lost-slides","title":"Nemesis_the_Warlock under pass_fill: which slides the second lap drops","closed_by":"a6627fb","reason":"Round 72 joined (runs.jsonl); merged for the landing after v0.5.760."}
+{"id":"last-v8-c128-dwell-band-extra-noise-frames","title":"Last_V8_C128_version: thirteen noise frames that block the pulse fix","closed_by":"a6627fb","reason":"Round 72 joined (runs.jsonl); merged for the landing after v0.5.760."}
+{"id":"mozart-voice-0-swells-early","title":"Mozart: notes on the first voice swell about 8 ms too soon after the gate","closed_by":"a6627fb","reason":"Round 72 joined (runs.jsonl); merged for the landing after v0.5.760."}

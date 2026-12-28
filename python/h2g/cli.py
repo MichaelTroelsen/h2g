@@ -464,6 +464,11 @@ def main(argv=None) -> int:
              "planned from. Needs --pulse-dwell-tail. Per song. Off by "
              "default")
     parser.add_argument(
+        "--prev-class-after-dwell", action="store_true",
+        help="decide --prev-class-firstwave on the plays --pulse-dwell has "
+             "written, where each has a pattern row of its own, not on the "
+             "patterns before them. Needs both. Per song. Off by default")
+    parser.add_argument(
         "--pulse-lo-phase", action="store_true",
         help="--pulse-phase for the plain accumulate pulse engine "
              "(`lo = (lo + rate) & $FF` kept in the instrument record, never "
@@ -503,6 +508,12 @@ def main(argv=None) -> int:
              "own index, as the player does, not at the stand-in note the "
              "row carries: the row plays a copy of its wave program with "
              "those steps absolute. Per song; off by default")
+    parser.add_argument(
+        "--past-table-vibrato", action="store_true",
+        help="the vibrato of a note past the frequency table takes its step "
+             "from the bytes that follow the table (Crazy_Comets' $7F: "
+             "$37FF, all above the note): play it from the wavetable. "
+             "Per song; off by default")
     parser.add_argument(
         "--force-park", action="store_true",
         help="park every voice on the silent pattern even where the restart "
@@ -1291,6 +1302,7 @@ def main(argv=None) -> int:
                           ("--release-held-stored-wave",
                            "release_held_stored_wave"),
                           ("--stored-wave-steps", "stored_wave_steps"),
+                          ("--past-table-vibrato", "past_table_vibrato"),
                           ("--drum-long", "drum_long"),
                           ("--drum-long-outlast", "drum_long_outlast"),
                           ("--drum-fall-loop", "drum_fall_loop"),
@@ -1315,6 +1327,8 @@ def main(argv=None) -> int:
                           ("--pulse-dwell-cover", "pulse_dwell_cover"),
                           ("--pulse-dwell-tail", "pulse_dwell_tail"),
                           ("--pulse-dwell-tail-band", "pulse_dwell_tail_band"),
+                          ("--prev-class-after-dwell",
+                           "prev_class_after_dwell"),
                           ("--pulse-lo-phase", "pulse_lo_phase"),
                           ("--pulse-lo-run", "pulse_lo_run"),
                           ("--tie-landing", "tie_landing"),
@@ -1479,6 +1493,7 @@ def main(argv=None) -> int:
                       drum_sustain_gate_off=args.drum_sustain_gate_off,
                       release_held_stored_wave=args.release_held_stored_wave,
                       stored_wave_steps=args.stored_wave_steps,
+                      past_table_vibrato=args.past_table_vibrato,
                       drum_long=args.drum_long,
                       drum_long_outlast=args.drum_long_outlast,
                       drum_fall_loop=args.drum_fall_loop,
@@ -1500,6 +1515,7 @@ def main(argv=None) -> int:
                       pulse_dwell_cover=args.pulse_dwell_cover,
                       pulse_dwell_tail=args.pulse_dwell_tail,
                       pulse_dwell_tail_band=args.pulse_dwell_tail_band,
+                      prev_class_after_dwell=args.prev_class_after_dwell,
                       pulse_lo_phase=args.pulse_lo_phase,
                       pulse_lo_run=args.pulse_lo_run,
                       tie_landing=args.tie_landing,

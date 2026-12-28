@@ -118,6 +118,7 @@ from .regrid_passes import pass_tracks, write_regrid_passes
 from .goatwriter.slide_command import (
     write_slide_commands as _slide_command_pass)
 from . import past_table_wave as _past_table_wave
+from .past_table_vibrato import lay_past_table_vibrato
 from .past_table_wave import pin_past_table_wave_notes, wave_rows_short
 from .sidfile import SidFile, load_sid
 from .stored_wave import stored_wave_copies
@@ -547,6 +548,7 @@ def convert(sid_path: str, log: Logger = print,
             drum_sustain_gate_off: bool = False,
             release_held_stored_wave: bool = False,
             stored_wave_steps: bool = False,
+            past_table_vibrato: bool = False,
             drum_long: bool = False,
             drum_long_outlast: bool = False,
             drum_fall_loop: bool = False,
@@ -568,6 +570,7 @@ def convert(sid_path: str, log: Logger = print,
             pulse_dwell_cover: bool = False,
             pulse_dwell_tail: bool = False,
             pulse_dwell_tail_band: bool = False,
+            prev_class_after_dwell: bool = False,
             pulse_lo_phase: bool = False,
             pulse_lo_run: bool = False,
             tie_landing: bool = False,
@@ -1331,6 +1334,15 @@ def convert(sid_path: str, log: Logger = print,
     the tail turned one step past $EC0. Needs `pulse_dwell_tail`. Per song,
     off by default (proposed for Last_V8).
 
+    prev_class_after_dwell decides `prev_class_firstwave` on the song
+    `pulse_dwell` has laid, not on the one before it. That pass is one choice a
+    pattern row, the majority of the row's visits, and `pulse_dwell` writes
+    patterns of its own for each play: decided before it, a row played after a
+    noise tail and after a pulse tail holds one of the two on both (Last_V8
+    C128 voice 1: 13 noise frames in 600 s where the original holds `$40` or
+    `$10`). Needs `pulse_dwell` and `prev_class_firstwave`. Per song, off by
+    default.
+
     pulse_lo_run lays the accumulate pulse engine's sweeps as loops that run
     on across the notes (`goatwriter.lo_run`): its low byte lives in the
     instrument record and nothing reseeds it, folded by an `ORA` or not, so
@@ -1394,6 +1406,14 @@ def convert(sid_path: str, log: Logger = print,
     `det.top_cols` as a stored-wave row and `past_table_wave` points it at a
     copy of its wave program with those steps absolute. Per song, off by
     default.
+
+    past_table_vibrato plays the global-triangle vibrato of a note whose
+    byte lies past the frequency table: the player's step is `freq(n+1) -
+    freq(n)` read off whatever follows the table (Crazy_Comets `$7F`:
+    `$37FF`, one-sided), which no speed-table vibrato holds, so the note
+    row points at a portamento program in the wavetable
+    (`past_table_vibrato`). Constant cells only, one play call a frame.
+    Per song, off by default.
 
     keep_hard_restart overrides `no_hard_restart` for one song: every
     instrument keeps Goattracker's hard restart (gatetimer bit $80 clear),
@@ -2950,6 +2970,9 @@ def convert(sid_path: str, log: Logger = print,
         # what the player does. Before the appended players, whose steps belong
         # to another table (past_table_wave).
         sng = pin_past_table_wave_notes(sng, sid, det, log)
+        if past_table_vibrato:
+            sng = lay_past_table_vibrato(sng, sid, copy.copy(det),
+                                         multiplier, log)
         sng = _append_players(sng, sid, det, multiplier, opts, log)
         if drop_unnamed_instruments:
             # Last, on the finished bytes: every pass that writes or renumbers
@@ -3023,7 +3046,10 @@ def convert(sid_path: str, log: Logger = print,
             # On the finished rows, after every pass that reads a tie row
             # (the vibrato and pulse phases): it only rewrites a row 0.
             sng = _slide_tie_rows(sng, group_tempos, multiplier, log)
-        if prev_class_firstwave:
+        # `prev_class_after_dwell`: decided on the laid plays instead.
+        class_later = (prev_class_after_dwell and dwell_reading is not None
+                       and not dwell_declined)
+        if prev_class_firstwave and not class_later:
             # Last of the record/row passes, before the startup record: the
             # clones are made from the records as every other pass left them.
             # The raw-write tail is the `$86`-jump wave-program dialect's
@@ -3093,6 +3119,13 @@ def convert(sid_path: str, log: Logger = print,
             if dwelt is None:
                 dwell_declined.append(True)
             sng = dwelt or sng
+        if prev_class_firstwave and class_later:
+            # The same pass as above, on the plays `pulse_dwell` has written.
+            sng = _prev_class_firstwave(
+                sng, group_tempos, multiplier, log,
+                raw_gate_legato=(_wave_program_has_jump(sid, det)
+                                 and _wave_program_set_stores(sid, det)))
+            sng = _tie_gate_off(sng, group_tempos, multiplier, log)
         if vibrato_resync and vibrato:
             # After the pulse pass, whose pointers keep the rows they took;
             # it renumbers the wavetable.

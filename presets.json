@@ -808,6 +808,7 @@
       "subtunes": 2,
       "rows": 17388,
       "multiplier": 1,
+      "past_table_vibrato": true,
       "drum_gate_off": true,
       "drum_sustain_gate_off": true,
       "gate_off_firstwave_instruments": [
@@ -1138,7 +1139,8 @@
       "pulse_dwell_cover": true,
       "pulse_dwell_long": true,
       "pulse_phase": true,
-      "triangle_loop": true
+      "triangle_loop": true,
+      "max_hard_restart": true
     },
     "Dragons_Lair_Part_II.sid": {
       "max_rows": 94,
@@ -2438,6 +2440,10 @@
       ],
       "pre_note_wave": true,
       "prev_class_firstwave": true,
+      "prev_class_after_dwell": true,
+      "pulse_dwell": true,
+      "pulse_dwell_tail": true,
+      "pulse_dwell_tail_band": true,
       "pulse_lo_phase": true,
       "pulse_phase": true,
       "pulse_phase_passes": true,
@@ -2632,7 +2638,8 @@
       "pulse_lo_phase": true,
       "pulse_phase": true,
       "pulse_phase_lap_recut": true,
-      "triangle_swing": true
+      "triangle_swing": true,
+      "max_hard_restart": true
     },
     "Mega_Apocalypse.sid": {
       "max_rows": 94,
@@ -2874,7 +2881,8 @@
       "prev_class_firstwave": true,
       "pulse_dwell": true,
       "pulse_phase": true,
-      "pulse_phase_passes": true
+      "pulse_phase_passes": true,
+      "aligned_firstwave": true
     },
     "Mr_Meaner.sid": {
       "max_rows": 94,
@@ -3893,7 +3901,8 @@
       "regrid_park": true,
       "regrid_park_shift": 16,
       "regrid_per_play": true,
-      "regrid_phase": true
+      "regrid_phase": true,
+      "max_hard_restart": true
     },
     "Sun_Never_Shines.sid": {
       "max_rows": 94,
@@ -4157,7 +4166,8 @@
       "pulse_dwell_long": true,
       "pulse_dwell_tail": true,
       "pulse_phase": true,
-      "triangle_loop": true
+      "triangle_loop": true,
+      "max_hard_restart": true
     },
     "Thrust.sid": {
       "max_rows": 94,

@@ -4,6 +4,10 @@ Versioning: the single source of truth is `__version__` in
 `python/h2g/__init__.py`. Bump the patch on every commit with
 `python python/bump_version.py "short description"`.
 
+## 0.5.761 — 2026-12-28
+
+- Round 72: the gap between a release and the next attack, 600 s aud: Devils_Galop .9537 -> .9565, Thing_on_a_Spring .9564 -> .9581, Master_of_Magic .9594 -> .9609, Mozart .9482 -> .9491; Crazy_Comets .9290 -> .9307, Last_V8_C128_version .9408 -> .9419
+
 ## 0.5.760 — 2026-12-28
 
 - Round 71: what runs on where our loop starts again, 600 s aud: Bangkok_Knights .9378 -> .9461, International_Karate .9181 -> .9237 (.9288 -> .9355 at 180 s), Last_V8 .9421 -> .9441, Wiz .9648 -> .9660, Proteus .9381 -> .9389

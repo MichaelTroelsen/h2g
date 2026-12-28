@@ -18409,3 +18409,25 @@ Pinned by `tests/test_devils_frame_fall.py` and `tests/test_drum_two_row.py`. (v
 Moves the wrong way: Last_V8's pulse changes 34386 -> 34415 (original 32637) and Wiz's slides 21173 -> 21163 (original 34959). Matched frame by frame, both old counts held changes the original does not make: Last_V8's voice 1 goes from 266 extra and 331 missed to 62 and 123, its width right on 96% of frames against 66%; Wiz's extra pitch changes go 31 -> 1. The 180 s falls of Bangkok_Knights and Last_V8 have identical registers: pattern layout alone.
 
 Pinned by `tests/test_pass_fill.py`, `tests/test_voice_vib.py`, `tests/test_slow_step.py` and `tests/test_pulse_dwell_tail.py`. (v0.5.760, historical.)
+
+### 7.NEW The gap between a release and the next attack (round 72)
+
+**The envelope waits for its counter to wrap.** The SID's 15-bit envelope rate counter is never reset and is compared for equality, so after a gate FALL the envelope moves only when the counter wraps: 32768 cycles, 33.3 ms. The next note's swell is therefore timed from the fall and not from its own gate. Mozart's player holds the gate off for one frame; ours held it 1.5 frames, because the gate-off init call came on top of the gatetimer, and every note swelled about 10 ms early. `--aligned-firstwave` takes that call back. On Devils_Galop, Master_of_Magic and Thing_on_a_Spring ours was half a frame SHORT, so a note began at the level the last one had left; `--max-hard-restart` lengthens it. The settings were chosen by matching the original's own gap in play calls, read from cycle-exact `$D404` writes, never by score. The per-frame `gate` column does not see half a frame.
+
+**A step read past the note table (`past_table_vibrato`).** Crazy_Comets' note `$7F` takes its vibrato step from `freq(n+1)-freq(n)` past the table: `$37FF`, one-sided. `h2g/past_table_vibrato.py` writes it as a wavetable program. Its `$68` drones read stored waveforms and need about 33 wavetable rows that the full table does not have.
+
+**A class chosen on the plays that are written (`prev_class_after_dwell`).** `prev_class_firstwave` takes the majority of a pattern row's visits. After `pulse_dwell` has split the plays, the choice is made on each written row; Last_V8_C128_version then ships the dwell, tail and band without its extra noise frames.
+
+| Song | aud, 180 s | aud, 600 s | aud, 180-600 s |
+|---|---|---|---|
+| Mozart | .9612 -> .9632 | .9482 -> .9491 | .9427 -> .9433 |
+| Devils_Galop | .9544 -> .9566 | .9537 -> .9565 | .9535 -> .9563 |
+| Master_of_Magic | .9594 -> .9607 | .9594 -> .9609 | .9587 -> .9603 |
+| Thing_on_a_Spring | .9617 -> .9630 | .9564 -> .9581 | .9540 -> .9555 |
+| Star_Paws | .9505 -> .9509 | .9490 -> .9492 | .9483 -> .9484 |
+| Crazy_Comets | .9336 -> .9347 | .9290 -> .9307 | .9271 -> .9291 |
+| Last_V8_C128_version | .9469 -> .9498 | .9408 -> .9419 | .9380 -> .9390 |
+
+Mozart's `loud` goes .9769 -> .9911 at 180 s and its `gate` .677 -> 1.000. Moves the wrong way: Crazy_Comets' `bend` .59 -> .53 and `travel` .91 -> .88 at 600 s, `loud` .9655 -> .9652; Last_V8_C128_version's exact envelope share .678 -> .673. Crazy_Comets' old totals held movement the original does not make: matched frame by frame its extra pitch changes go 715 -> 699 and no more are missed. Last_V8_C128_version's pulse changes go 60264 -> 34420 (original 32622), voice 1's extra ones 12945 -> 44.
+
+Pinned by `tests/test_gate_gap_swell.py`, `tests/test_past_table_vibrato.py` and `tests/test_prev_class_after_dwell.py`. (v0.5.761, historical.)

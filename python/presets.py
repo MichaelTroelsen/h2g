@@ -605,6 +605,10 @@ EXCLUDED_FROM_ALWAYS = {
     # has in the ten minutes it plays, not in the two laps more it is planned
     # from. Needs `pulse_dwell_tail`. Proposed for Last_V8.
     "pulse_dwell_tail_band",
+    # Per song and never a default: `prev_class_firstwave` decided on the plays
+    # `pulse_dwell` has written, not on the patterns before them. Needs both.
+    # Proposed for Last_V8_C128_version.
+    "prev_class_after_dwell",
     # Per song and never a default: the plain accumulate pulse engine's phase
     # planned like the triangle's (`goatwriter.lo_phase`), each note opening
     # on the width the record's never-reseeded low byte has reached. Needs
@@ -669,6 +673,10 @@ EXCLUDED_FROM_ALWAYS = {
     # (`past_table_wave`, `patterns.stored_steps`). Reaches the stored-wave
     # files whose records carry a relative step.
     "stored_wave_steps",
+    # Per song and never a default: a constant past-table note's one-sided
+    # global vibrato as a wavetable portamento program
+    # (`past_table_vibrato`). Only a global-triangle file with such a note.
+    "past_table_vibrato",
     # A LIST of instrument numbers, not a toggle, so the boolean --fidelity
     # walk cannot search it and there is no single value for `always`. It
     # names the instruments whose first frame should carry the record's own
@@ -1042,6 +1050,13 @@ EXCLUDED_FROM_ALWAYS = {
     # left out because its pending melody fix carries this option together
     # with the `wave_alternate` decision. The melody cost quoted above
     # (.657 -> .552) no longer reproduces.
+    # ADOPTED on Mozart (-S2) for the gate-off time, not the pitch: the
+    # original clears the gate one frame before each note and our gate-off
+    # firstwave made it three calls. The SID holds the envelope until its rate
+    # counter wraps 33.3 ms after the gate FALL, so the swell came 10 ms early.
+    # `gate` .677 -> 1.000, loud .9769 -> .9911 at the traced lag, aud +.0020.
+    # Pinned with the songs whose gap was a call short, which
+    # `max_hard_restart` reaches, in tests/test_gate_gap_swell.py.
     "aligned_firstwave",
     # `named_firstwave`: the init call's frame names the pitch step it carries
     # (convert()'s docstring). Off by default and per song: it moves the gate

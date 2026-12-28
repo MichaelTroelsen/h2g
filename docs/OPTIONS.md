@@ -5010,3 +5010,28 @@ end, before the phase passes plan (`h2g/pass_fill.py`); the length is what 254 b
 Skipped where a song has `$FE nn` tempo steps. Per song; Bangkok_Knights and Wiz ship it.
 Not on Auf_Wiedersehen_Monty (600 s `aud` .9575 -> .9236, past the pattern budget) or
 Nemesis_the_Warlock (travel and bend fall) (`tests/test_pass_fill.py`).
+
+## `--past-table-vibrato` (a vibrato step read past the note table)
+
+A note near the end of the frequency table takes its vibrato step from bytes behind it.
+Where those bytes are constant in the player, this writes the player's two pitches as a
+wavetable program instead of a semitone vibrato (`h2g/past_table_vibrato.py`). Notes that
+read stored waveforms (`$68`) are left alone. Per song; Crazy_Comets ships it
+(`tests/test_past_table_vibrato.py`).
+
+## `--prev-class-after-dwell` (the init frame's class, decided on the written plays)
+
+`--prev-class-firstwave` makes one choice a pattern row, by the majority of its visits.
+This decides after `--pulse-dwell` has given the plays their own patterns. Needs both. Per
+song; Last_V8_C128_version ships it. Not on Last_V8, Devils_Galop or Thing_on_a_Spring
+(600 s `aud` flat or lower), nor on Battle_of_Britain (.9564 -> .9563)
+(`tests/test_prev_class_after_dwell.py`).
+
+## The release gap: which of the hard-restart options a song wants
+
+After a gate fall the SID's envelope moves only when its rate counter wraps, 33.3 ms later,
+so a gate-off gap half a frame off the original's shifts the next note's swell or changes
+the level it starts from. Compare the gaps on cycle-exact `$D404` writes, not in the `gate`
+column. Mozart ships `--aligned-firstwave` for it (ours was half a frame long);
+Devils_Galop, Master_of_Magic, Thing_on_a_Spring and Star_Paws ship `--max-hard-restart` (ours was
+short) (`tests/test_gate_gap_swell.py`).
