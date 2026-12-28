@@ -18431,3 +18431,21 @@ Pinned by `tests/test_pass_fill.py`, `tests/test_voice_vib.py`, `tests/test_slow
 Mozart's `loud` goes .9769 -> .9911 at 180 s and its `gate` .677 -> 1.000. Moves the wrong way: Crazy_Comets' `bend` .59 -> .53 and `travel` .91 -> .88 at 600 s, `loud` .9655 -> .9652; Last_V8_C128_version's exact envelope share .678 -> .673. Crazy_Comets' old totals held movement the original does not make: matched frame by frame its extra pitch changes go 715 -> 699 and no more are missed. Last_V8_C128_version's pulse changes go 60264 -> 34420 (original 32622), voice 1's extra ones 12945 -> 44.
 
 Pinned by `tests/test_gate_gap_swell.py`, `tests/test_past_table_vibrato.py` and `tests/test_prev_class_after_dwell.py`. (v0.5.761, historical.)
+
+### 7.NEW The last row's length, and plays that differ only in phase (round 73)
+
+**The release gap is the length of the note's last row (`row_schedule_gap`).** The player clears the gate when the length counter reaches zero, at the start of the last row, and opens it one row later. Behind an outer gate that skips one call in three, rows play 3, 3 and 2 frames long, so the gap varies inside the song: 9 or 6 play calls where ours was always 8. The option names a record whose gatetimer is that row's own length less one, makes up a row with no free command cell on the next one, and starts each vibrato chain on the note's own second row. It declines where the song's second pass would meet the gate's cycle elsewhere (Thundercats, Dragons_Lair_Part_II). Replaying only the original's gate into our trace gains about nothing; the gain is rows, gate and pitch on one grid.
+
+**A copy that differs only in phase can be shared (`pass_fill` on Nemesis_the_Warlock).** The filled song needed 10 more pattern copies than the 208 numbers hold, and the cut-off then took the phase from every later note. `share_copies` merges the copies whose notes differ only in vibrato phase, cheapest first: 2224 of 2506 notes are in phase, against 1231. `trim_fill` stops the fill where the long rows' own copies run out.
+
+| Song | aud, 180 s | aud, 600 s | aud, 180-600 s |
+|---|---|---|---|
+| Zoolook | .9405 -> .9525 | .9405 -> .9525 | .9417 -> .9527 |
+| Nemesis_the_Warlock | .9661 -> .9658 | .9580 -> .9640 | .9545 -> .9630 |
+| Deep_Strike | .9518 -> .9562 | .9487 -> .9535 | .9470 -> .9523 |
+| Thanatos | .9613 -> .9635 | .9587 -> .9614 | .9581 -> .9604 |
+| Kings_of_the_Beach_ingame | .9495 -> .9520 | same | ends before 180 s |
+
+Moves the wrong way. Nemesis_the_Warlock's `bend` .992 -> .967 at 600 s: matched frame by frame, voice 0 has 20 extra pitch changes for 200 and misses 52 for 242, and the mean distance falls on all three voices. Zoolook's slides 5866 -> 5476 and `travel` .787 -> .772 (voice 0 misses 955 pitch changes for 855), `sync` .992 -> .968. Deep_Strike's `bend` .701 -> .686 and cutoff sweep 1.031 -> 1.057; 1808 of voice 2's pitch changes come more than a frame off, while the mean distance falls on all three voices. Thanatos' tie agreement .949 -> .849, a column that reads .68 to .95 when the same song starts one or two calls later.
+
+Pinned by `tests/test_row_schedule_gap.py` and `tests/test_pass_fill_nemesis.py`. (v0.5.762, historical.)

@@ -186,7 +186,9 @@ def test_nemesis_is_phased_within_its_room():
 
 @needs_corpus
 def test_the_gate_the_room_and_the_compact_rows_are_load_bearing(monkeypatch):
-    opts = opts_for(NEM.name)
+    # The song without `pass_fill`: the cutoff is what is pinned here, and a
+    # filled song has no number left for it (the test after this one).
+    opts = {**opts_for(NEM.name), "pass_fill": False}
     base = convert(str(NEM), log=lambda m: None,
                    **{**opts, "vibrato_phase": False})
     logs = []
@@ -220,4 +222,33 @@ def test_the_gate_the_room_and_the_compact_rows_are_load_bearing(monkeypatch):
         logs2 = []
         less = convert(str(NEM), log=logs2.append, **opts)
         assert less != on
+        assert int(says(logs2)[0].split(" of ")[0].split(":")[-1]) < full
+
+
+@needs_corpus
+def test_a_filled_song_has_room_for_its_copies_in_the_freed_slots_only(
+        monkeypatch):
+    """Under `pass_fill` the re-grid's clones take all 208 pattern numbers
+    before the copies ask for one, so without the freed slots not even the
+    earliest cutoff fits and the pass declines; and the compact rows are worth
+    classes there too."""
+    opts = {**opts_for(NEM.name), "pass_fill": True}
+    base = convert(str(NEM), log=lambda m: None,
+                   **{**opts, "vibrato_phase": False})
+    assert len(_layout(bytes(base))[3]) == MAX_PATTERNS
+    logs = []
+    on = convert(str(NEM), log=logs.append, **opts)
+    assert on != base
+    tables_ok(on)
+    full = int(says(logs)[0].split(" of ")[0].split(":")[-1])
+    with monkeypatch.context() as mp:
+        mp.setattr(vp, "REUSE_SLOTS", False)
+        mp.setattr(vp, "JOIN_PATTERNS", False)
+        declined = []
+        assert convert(str(NEM), log=declined.append, **opts) == base
+        assert any("declined" in x for x in declined)
+    with monkeypatch.context() as mp:
+        mp.setattr(vp, "COMPACT", False)
+        logs2 = []
+        assert convert(str(NEM), log=logs2.append, **opts) != on
         assert int(says(logs2)[0].split(" of ")[0].split(":")[-1]) < full

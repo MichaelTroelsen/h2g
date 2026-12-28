@@ -12,7 +12,10 @@ frames: 61% of its `gate` misses were ours-`$01` over the original's `$00`
 `$E0` (Goattracker's silent waveform `$00`). What is pinned:
 
 - the rewrite lands on Nemesis' record, and only under the adopter list;
-- it is exactly the plain five-entry block, nothing else;
+- it is exactly the plain block, nothing else: Nemesis' program is read as far
+  as its stop (`$FF 00`), since the row after a stop is never played and is
+  another program's where `vibrato_phase.share_programs` has laid the table out
+  again (a song under `pass_fill`);
 - the firstwave stays `$01` (the oscillator keeps running through the init
   call; the test bit would freeze it -- Sanxion's gain).
 
@@ -59,15 +62,20 @@ def _opts(name: str, adopt: bool) -> dict:
     return opts
 
 
+def _program(song, wave_ptr: int) -> list:
+    """The wavetable rows from `wave_ptr` to the jump that ends them."""
+    rows = song.tables["WTBL"][wave_ptr - 1:]
+    return rows[:next(i for i, row in enumerate(rows) if row[0] == 0xFF) + 1]
+
+
 def _zero_records(sng: bytes) -> list:
-    """(wave block, firstwave) of every record with AD = SR = 0 and firstwave
+    """(wave program, firstwave) of every record with AD = SR = 0 and firstwave
     $01 -- Nemesis' record 15."""
     song = songview.parse_sng(sng)
     out = []
     for ins in song.instruments:
         if ins.firstwave == FIRSTWAVE_FREERUN and ins.ad == 0 and ins.sr == 0:
-            at = ins.wave_ptr - 1
-            out.append((song.tables["WTBL"][at:at + 5], ins.firstwave))
+            out.append((_program(song, ins.wave_ptr), ins.firstwave))
     return out
 
 
@@ -78,7 +86,7 @@ def test_nemesis_zero_record_writes_silent_wave_zero_under_the_adopter_list():
     got = _zero_records(sng)
     assert got, "no free-running zero record found"
     for block, firstwave in got:
-        assert block == [(WAVE_SILENT_BASE, 0x00)] + PLAIN[1:], block
+        assert block == [(WAVE_SILENT_BASE, 0x00)] + PLAIN[1:4], block
         assert firstwave == FIRSTWAVE_FREERUN
 
 
@@ -90,8 +98,8 @@ def test_without_the_adopter_list_the_block_is_the_plain_one():
     zero = [i for i in song.instruments if i.ad == 0 and i.sr == 0
             and i.wave_ptr]
     assert zero
-    blocks = [song.tables["WTBL"][i.wave_ptr - 1:i.wave_ptr + 4] for i in zero]
-    assert PLAIN in blocks, blocks
+    blocks = [_program(song, i.wave_ptr) for i in zero]
+    assert PLAIN[:4] in blocks, blocks
 
 
 def test_only_the_plain_block_is_rewritten():

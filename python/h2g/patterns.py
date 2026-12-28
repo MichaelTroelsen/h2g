@@ -5454,7 +5454,8 @@ def _regrid_phase_park(patterns: List[List[int]], tracks: List[List[int]],
 def regrid_phase_tempos(patterns: List[List[int]], tracks: List[List[int]],
                         bases: List[int], schedule_of, log=None,
                         multiplier: int = 1, park: bool = False,
-                        over: Optional[List[tuple]] = None) -> tuple:
+                        over: Optional[List[tuple]] = None,
+                        unpaired: Optional[List[int]] = None) -> tuple:
     """`regrid` with the extra frames on the ROWS THE ORIGINAL PUT THEM ON.
 
     `regrid_tempos` spends a fractional row's debt as `n` evenly spread pairs
@@ -5480,7 +5481,8 @@ def regrid_phase_tempos(patterns: List[List[int]], tracks: List[List[int]],
     column pays for all three, and a private clone cannot double-deliver the
     way a shared pattern would. The walk stops at the restart marker: the
     second pass of a looping song starts at another phase and is left as
-    the first pass wrote it. Returns `(pairs written, subtunes handled)`.
+    the first pass wrote it. Returns `(pairs written, subtunes handled)`;
+    `unpaired` receives the plays left without their pair.
 
     **Past the budget the clock comes first.** A play whose clone does not
     fit under `MAX_PATTERNS` used to keep the plain pattern, and each one left
@@ -5676,12 +5678,15 @@ def regrid_phase_tempos(patterns: List[List[int]], tracks: List[List[int]],
                 f" of them written over a pattern nothing else plays, "
                 f"{len(patterns)} patterns"]
             (written, done), parked = got, 0
+            lost = 0
         else:
             patterns += clones_
             for t, old in zip(tracks, capped):
                 t[:] = old
     for line in said if tell else ():
         tell(line)
+    if unpaired is not None:
+        unpaired.append(lost)
     return written + parked, done
 
 

@@ -58,7 +58,7 @@ def _kings(row_schedule=False):
     # Stated either way, so a preset key for the song changes no comparison.
     doc = json.loads((ROOT / "presets.json").read_text(encoding="utf-8"))
     opts = dict(fidelity._preset_opts(doc, KINGS.name),
-                row_schedule=row_schedule)
+                row_schedule=row_schedule, row_schedule_gap=False)
     return convert(str(KINGS), log=lambda _m: None, **opts)
 
 
@@ -143,7 +143,8 @@ def test_without_the_pass_the_rows_are_one_length(monkeypatch):
 @pytest.mark.parametrize("name", ["Chain_Reaction.sid", "Zoolook.sid"])
 def test_voices_that_loop_inside_the_pass_keep_the_players_rows(name):
     doc = json.loads((ROOT / "presets.json").read_text(encoding="utf-8"))
-    opts = dict(fidelity._preset_opts(doc, name), row_schedule=True)
+    opts = dict(fidelity._preset_opts(doc, name), row_schedule=True,
+                row_schedule_gap=False)
     blob = convert(str(SIDS / name), log=lambda _m: None, **opts)
     walked = _subtune(blob, 0)
     music = max(i for i, (_c, row) in enumerate(walked)

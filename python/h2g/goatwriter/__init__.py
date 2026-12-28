@@ -711,8 +711,9 @@ from .row_gatetimer import (_RG_CHANNEL_TEMPO, _RG_FIRST_CALLS,  # noqa: F401
 from .row_schedule import (_Declined, _expanded, _fits, _halves,
                            _plan_subtune, _ROW_CALL_CAP, _ROW_GATETIMER,
                            _ROW_MAX_CALLS, _ROW_MIN_CALLS, _sched_orders,
-                           _sched_written_out, _with_tempos, gate_rows,
-                           schedule_rows)
+                           _sched_loops_out_of_step, _sched_written_out,
+                           _tempos_with_debt, _timer_columns, _with_tempos,
+                           gate_rows, schedule_rows)
 # Last: this module reads the finished song through `instrument_drop`, which
 # imports names from this package, so they must exist before it loads.
 from .triangle_swing import (_fall_notes, _is_plain, _swing_hold, _swing_notes,  # noqa: F401

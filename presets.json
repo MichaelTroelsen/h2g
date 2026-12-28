@@ -897,7 +897,9 @@
       "hard_restart_frames": 3,
       "prev_class_firstwave": true,
       "vibrato_early_delay": true,
-      "vibrato_phase": true
+      "vibrato_phase": true,
+      "row_schedule": true,
+      "row_schedule_gap": true
     },
     "Delta.sid": {
       "max_rows": 94,
@@ -2017,7 +2019,8 @@
       ],
       "park_wave": true,
       "row_hard_restart": true,
-      "row_schedule": true
+      "row_schedule": true,
+      "row_schedule_gap": true
     },
     "Kings_of_the_Beach_intro.sid": {
       "max_rows": 128,
@@ -2979,7 +2982,8 @@
       "regrid_phase": true,
       "rest_wave_silence": true,
       "row_hard_restart": true,
-      "vibrato_phase": true
+      "vibrato_phase": true,
+      "pass_fill": true
     },
     "Nineteen.sid": {
       "max_rows": 128,
@@ -4081,7 +4085,9 @@
       "pulse_tie_hold": true,
       "slide_tie_row": true,
       "vibrato_hold": true,
-      "vibrato_phase": true
+      "vibrato_phase": true,
+      "row_schedule": true,
+      "row_schedule_gap": true
     },
     "Thing_on_a_Spring.sid": {
       "max_rows": 94,
@@ -4393,7 +4399,9 @@
       "master_fade_fetch_row": true,
       "prev_class_firstwave": true,
       "pulse_resync": true,
-      "vibrato_phase": true
+      "vibrato_phase": true,
+      "row_schedule": true,
+      "row_schedule_gap": true
     }
   }
 }

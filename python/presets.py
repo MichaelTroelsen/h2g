@@ -641,6 +641,11 @@ EXCLUDED_FROM_ALWAYS = {
     # gate-off on a note's last row (`goatwriter.row_schedule`). Reaches the
     # fractional-row files whose new-row test is read.
     "row_schedule",
+    # Per song and never a default: with `row_schedule`, the gate off for
+    # exactly a note's last row (`goatwriter.row_schedule`, `timer`): 3 frames
+    # after a row of 3, 2 after a row of 2, as the player's length counter
+    # leaves it. Pinned in tests/test_row_schedule_gap.py.
+    "row_schedule_gap",
     # Per song and never a default: a `--rest-wave-silence` rest on one
     # instrument with a looping wavetable program points at a silent stepping
     # twin of the loop (`goatwriter.rest_park.twin_loops`), keeping the pitch

@@ -372,6 +372,12 @@ def main(argv=None) -> int:
              "it (3, 3, 2 frames for 8/3), with the gate-off on a note's "
              "last row; needs --skip-gate and gts5")
     parser.add_argument(
+        "--row-schedule-gap", action="store_true",
+        help="keep the gate off for exactly a note's last row, 3 or 2 frames "
+             "as the player does, by the gatetimer of the record that row "
+             "names instead of a KEYOFF; needs --row-schedule. Per song. Off "
+             "by default")
+    parser.add_argument(
         "--filter-priority", action="store_true",
         help="classic filter: a higher voice's filtered note under a lower "
              "voice's live filtered record gets a filter-less clone of its "
@@ -1336,6 +1342,7 @@ def main(argv=None) -> int:
                           ("--filter-strike-lag", "filter_strike_lag"),
                           ("--filter-priority", "filter_priority"),
                           ("--row-schedule", "row_schedule"),
+                          ("--row-schedule-gap", "row_schedule_gap"),
                           ("--rest-park-twin", "rest_park_twin"),
                           ("--fold-transpose", "fold_transpose"),
                           ("--initial-instrument", "initial_instrument"),
@@ -1523,6 +1530,7 @@ def main(argv=None) -> int:
                       filter_strike_lag=args.filter_strike_lag,
                       filter_priority=args.filter_priority,
                       row_schedule=args.row_schedule,
+                      row_schedule_gap=args.row_schedule_gap,
                       rest_park_twin=args.rest_park_twin,
                       skip_gate=args.skip_gate,
                       real_firstwave_instruments=real_firstwave_instruments,

@@ -4,6 +4,10 @@ Versioning: the single source of truth is `__version__` in
 `python/h2g/__init__.py`. Bump the patch on every commit with
 `python python/bump_version.py "short description"`.
 
+## 0.5.762 — 2026-12-28
+
+- Round 73: release gaps as long as the player's last row, 600 s aud: Zoolook .9405 -> .9525, Nemesis_the_Warlock .9580 -> .9640, Deep_Strike .9487 -> .9535, Thanatos .9587 -> .9614, Kings_of_the_Beach_ingame .9495 -> .9520
+
 ## 0.5.761 — 2026-12-28
 
 - Round 72: the gap between a release and the next attack, 600 s aud: Devils_Galop .9537 -> .9565, Thing_on_a_Spring .9564 -> .9581, Master_of_Magic .9594 -> .9609, Mozart .9482 -> .9491; Crazy_Comets .9290 -> .9307, Last_V8_C128_version .9408 -> .9419

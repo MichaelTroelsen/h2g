@@ -5035,3 +5035,15 @@ the level it starts from. Compare the gaps on cycle-exact `$D404` writes, not in
 column. Mozart ships `--aligned-firstwave` for it (ours was half a frame long);
 Devils_Galop, Master_of_Magic, Thing_on_a_Spring and Star_Paws ship `--max-hard-restart` (ours was
 short) (`tests/test_gate_gap_swell.py`).
+
+## `--row-schedule-gap` (each release gap as long as the player's last row)
+
+Needs `--row-schedule`. Behind an outer gate rows are 3, 3 and 2 frames long, and the
+player's release gap is the note's last row. This gives that row a record whose gatetimer
+is its own length less one, and starts vibrato chains on the note's own second row. Per
+song: Zoolook, Deep_Strike, Thanatos and Kings_of_the_Beach_ingame ship it. Held on
+Chain_Reaction, Food_Feud, ACE_II, Saboteur_II, Shockway_Rider and Lightforce: `aud` rises
+on all six, but voice 0 loses pitch changes the original makes (Shockway_Rider misses 7248
+for 0, Lightforce 1750 for 16, ACE_II 829 for 129). Do not key it on Go_Go_Dash
+(.9352 -> .9301), Lion_Heart, Dragons_Lair_Part_II or W_A_R_Preview, nor together with
+`--release-row` on Thanatos (.9614 -> .9478) (`tests/test_row_schedule_gap.py`).

@@ -19,6 +19,12 @@ which sets the pitch the note already has, is starved rather than harmful; the
 next NOTE row that is no tie restarts the wavetable and ends the program. A
 follow-up pattern with no note in it runs the program on to the next
 (`_quiet_ahead`).
+
+Under `pass_fill` the copies need patterns joined (`_phase_with_joins`), and the
+tie is then a row of the note's own pattern (`JOINED_TIE_THROUGH`). The switch
+off, such a note still has its phase, and is stopped on the row before the tie:
+it stands still from there on, not at every row boundary. So the two songs are
+pinned apart, each on what the switch is worth to it.
 """
 import json
 import pathlib
@@ -85,13 +91,16 @@ def test_anything_else_is_stopped(kw, tail):
     assert not vp._tie_runs_through(entries, 0, 0, NOTE, pats, tie)
 
 
-def _phased_count(**flags):
+def _opts(fill):
     import fidelity
-    from h2g.convert import convert
     doc = json.loads((PYTHON_ROOT.parent / "presets.json").read_text())
+    return {**fidelity._preset_opts(doc, NAME), "pass_fill": fill}
+
+
+def _phased_count(fill=False):
+    from h2g.convert import convert
     logs = []
-    sng = convert(str(CORPUS / NAME), logs.append,
-                  **fidelity._preset_opts(doc, NAME))
+    sng = convert(str(CORPUS / NAME), logs.append, **_opts(fill))
     line = next(m for m in logs if m.startswith("Phased vibrato")
                 and " of " in m)
     return int(line.split(":", 1)[1].split(" of ")[0]), bytes(sng)
@@ -110,15 +119,14 @@ needs_siddump = pytest.mark.skipif(not pathlib.Path(
     __import__("fidelity").SIDDUMP).exists(), reason="no siddump")
 
 
-def _plateaus(tmp_path, seconds=135):
+def _plateaus(tmp_path, seconds=135, fill=False, to=41):
     """Per `$14A9` note on voice 0 that lasts 100+ frames: the number of frames
-    in 5..40 on which the register did not move (the record's own vibrato
-    holds one step at every row boundary; the original's triangle never does)."""
+    from 5 to before `to` (None: the note's last) on which the register did not
+    move (the record's own vibrato holds one step at every row boundary; the
+    original's triangle never does)."""
     import fidelity
     from h2g.convert import convert
-    doc = json.loads((PYTHON_ROOT.parent / "presets.json").read_text())
-    sng = convert(str(CORPUS / NAME), lambda m: None,
-                  **fidelity._preset_opts(doc, NAME))
+    sng = convert(str(CORPUS / NAME), lambda m: None, **_opts(fill))
     sng, _ = fidelity.legalise_restarts(bytes(sng))
     packed = fidelity.pack_sid(sng, tmp_path, fidelity.GT2RELOC, 1)
     assert packed is not None
@@ -133,14 +141,16 @@ def _plateaus(tmp_path, seconds=135):
         end = atk[j + 1] if j + 1 < len(atk) else nf
         if ad[min(f0 + 1, nf - 1)] != 0x14A9 or end - f0 < 100:
             continue
-        out[f0] = sum(1 for k in range(5, 41) if fq[f0 + k] == fq[f0 + k - 1])
+        out[f0] = sum(1 for k in range(5, to or end - f0 - 1)
+                      if fq[f0 + k] == fq[f0 + k - 1])
     return out
 
 
 @needs_corpus
 @needs_siddump
-def test_the_long_14a9_notes_swing_a_triangle(tmp_path):
-    notes = _plateaus(tmp_path)
+@pytest.mark.parametrize("fill, to", [(False, 41), (True, 41), (True, None)])
+def test_the_long_14a9_notes_swing_a_triangle(tmp_path, fill, to):
+    notes = _plateaus(tmp_path, fill=fill, to=to)
     assert len(notes) >= 5, notes
     assert all(p == 0 for p in notes.values()), notes
 
@@ -153,3 +163,21 @@ def test_the_plateaus_return_with_the_run_through_off(tmp_path, monkeypatch):
     monkeypatch.setattr(vp, "OWN_TIE_THROUGH", False)
     notes = _plateaus(tmp_path)
     assert any(p > 0 for p in notes.values()), notes
+
+
+@needs_corpus
+@needs_siddump
+def test_joined_the_notes_stand_still_from_the_tie_with_it_off(tmp_path,
+                                                              monkeypatch):
+    """Under `pass_fill` three of the five long notes have their tie in their
+    own pattern, 124 frames in; either switch off stops the program there, and
+    the first 40 frames swing on."""
+    sng = _phased_count(True)[1]
+    for switch in ("OWN_TIE_THROUGH", "JOINED_TIE_THROUGH"):
+        with monkeypatch.context() as mp:
+            mp.setattr(vp, switch, False)
+            assert _phased_count(True)[1] != sng
+            whole = _plateaus(tmp_path, fill=True, to=None)
+            assert sum(p >= 10 for p in whole.values()) >= 3, (switch, whole)
+            start = _plateaus(tmp_path, fill=True)
+            assert all(p == 0 for p in start.values()), (switch, start)

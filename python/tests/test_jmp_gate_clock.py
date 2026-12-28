@@ -187,9 +187,12 @@ def test_convert_writes_the_startup_row_scored_over_the_note_rows():
     import songview
     doc = _presets()
     for name in sorted(JMP_ALL_ROWS):
+        # A song `row_schedule` writes needs no startup row: its rows are on
+        # the player's calls at the default phase.
+        opts = dict(fidelity._preset_opts(doc, name), row_schedule=False,
+                    row_schedule_gap=False)
         song = songview.parse_sng(convert(
-            str(CORPUS / name), log=lambda m: None,
-            **fidelity._preset_opts(doc, name)))
+            str(CORPUS / name), log=lambda m: None, **opts))
         last = song.instruments[-1]
         got = last.ad if last.name == "Startup tempo" else None
         assert got == CONVERTED.get(name), name

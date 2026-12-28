@@ -394,6 +394,14 @@ this change; historical; C:/t/nemesis-vibrato-phase-m1): `aud` .9615 -> .9655,
 traced vibrating notes in the exact triangle from frame 5 to two frames before
 the next note (70 without).
 
+**The second row of a scheduled song** (`own_rows`, `det.rows_scheduled`; above
+-S1). `row_schedule_gap` lays each row at the player's own length, so a note's
+second row falls 6 or 9 calls after the first and never the mean 8: a class is
+then keyed by that call as well. The chain is laid from the shorter row's call
+to the longer's and on, and the class of the longer row enters it there
+(`derive`), so the two cost one row more than one did. ACE_II, 180 s: `aud`
+.9545 with every chain on call 7, .9587 with each on its own (v0.5.760 tree).
+
 **The second row's own call** (`OWN_ROW_CLOCK`, `our_row_starts`; Nemesis, -S1).
 The first version put every chain on the song's `t_row` (a row's calls less
 one) and left 2 of 40 `$0B09` notes at `-32 -368 -384 -400` on frames 1-4 where
@@ -550,6 +558,15 @@ STOP_AT_FETCH = True
 # The patterns' room caps a file's phased notes at the first part of its lap
 # instead of declining the whole pass (`phase_classic_vibrato`).
 TRIM_TO_FIT = True
+# Before that, the copies that differ in nothing but which phase their notes start
+# in are played by each other's plays, the least frames out of phase first, until
+# the rest fit (`share_copies`). Under `pass_fill` only: Nemesis_the_Warlock's
+# second pass is ten copies over the room with every other means spent, and the
+# cutoff left 1275 of its 2506 notes on the record's own vibrato for them, which
+# starts every note in one phase and stands still on each row's tick 0 (player.s
+# `mt_tick0_0`); shared, 270 have no copy and 12 start in another's phase.
+SHARE_COPIES = True
+SHARE_COPIES_VERIFIED = frozenset({"Nemesis the Warlock"})
 # Where the copies pass `MAX_PATTERNS`, they take the slots of the patterns they
 # leave unplayed rather than being appended (`phase_classic_vibrato`).
 REUSE_SLOTS = True
@@ -565,10 +582,24 @@ JOIN_PATTERNS = True
 # vibrating notes of the first 9000 frames in phase (307 without).
 SHARE_S1 = True
 SHARE_S1_VERIFIED = frozenset({"Auf Wiedersehen Monty"})
+# The same for a song whose orderlists hold part of a second pass (`h2g.
+# pass_fill`, `det.passes_filled`), which asks for twice the classes.
+# Nemesis_the_Warlock's 230 notes of record `$14A9` had none of theirs laid (97
+# of 115 have without the fill) and fell back to the record's own vibrato, which
+# stands still on every row's tick 0; the 24 rows its duplicates held lay them.
+SHARE_FILLED_VERIFIED = frozenset({"Nemesis the Warlock"})
 # The files `GATE3_VERIFIED` names spend fewer wavetable rows per class: a base
 # clone runs the record's own rows and a one-depth move that is the cycle's own
 # step is no row (`phase_classic_vibrato`, `own_base`, `folded`).
 COMPACT = True
+# Where the record's own rows cover the first frames of the swing, the chain
+# holds the note at one of the offsets the player shows there (`held_offset`).
+# Read for a song under `pass_fill` only, as `SHARE_FILLED_VERIFIED` is.
+HOLD_OFFSET = True
+HOLD_OFFSET_VERIFIED = frozenset({"Nemesis the Warlock"})
+# The record's last row may put the note back beside its waveform, so the swing
+# passes through the note on that frame (`held_offset`, `back`).
+HOLD_BACK = True
 # The age at which the classic update starts to write the swing: `$E289
 # LDA $E587,X / CMP #$04 / BCC` in ACE_II. The update runs from frame 1.
 FIRST_ACTIVE = 4
@@ -818,6 +849,12 @@ GATE3_VERIFIED = frozenset({"Nemesis the Warlock"})
 # `lost["next row"]` for the note (tests/test_vibrato_phase_own_tie.py).
 OWN_TIE_THROUGH = True
 OWN_TIE_THROUGH_VERIFIED = GATE3_VERIFIED
+# The same tie where the two patterns have been written as one
+# (`_phase_with_joins`), which a filled orderlist (`h2g.pass_fill`) needs: it is
+# then a row of the note's own pattern, and the program was stopped on the row
+# before it. Nemesis_the_Warlock lost the swing of the tied half of its 129-frame
+# `$14A9` notes that way, in the first pass as in the second.
+JOINED_TIE_THROUGH = True
 _AGE_GATE3 = bytes([0xC9, 3, 0x90])                # CMP #3 / BCC
 # Files whose age gate is read off the player's own operand
 # (`Detection.vibrato_gate`, form "counter"), by PSID title. Food_Feud: `$9247
@@ -1997,6 +2034,9 @@ def _note_phases(blob: bytes, sid: SidFile, det: Detection,
             # (`our_row_starts`): the call the chain's pointer is set on.
             row0 = (ours[v][idx + 1] - ours[v][idx]
                     if ours is not None and idx + 1 < len(ours[v]) else None)
+            if getattr(det, "rows_scheduled", False) and entry is None:
+                # `row_schedule` lays each row at the player's own length.
+                row0 = frames[idx + 1] - frames[idx]
             # The tied segment, from the tie row's fetch to the next fetch: the
             # same counter (a fetch frame steps none of it, so the frame after
             # resumes where it was), read as a note of its own where the row
@@ -2158,6 +2198,58 @@ def classify(note: dict, explicit: bool = False) -> Optional[Tuple[int, int]]:
 
 # --- emitting a class ---------------------------------------------------------
 
+def held_offset(kept: Dict[int, tuple], bound: int, shift: int, rot: int,
+                a_move: int, first: int, rec_first: int, t_row: int
+                ) -> Optional[Tuple[int, int, bool]]:
+    """`(call, offset, back)` a chain at -S1 moves the note to before the
+    record's own last rows, for a record whose rows cover frames `first` ..
+    `rec_first - 1` of the swing, or None.
+
+    The packed player's wavetable row is a waveform or a move, never both, so
+    a waveform the record writes on a frame of the swing leaves that frame at
+    whatever pitch stands. The class's move (`a_move`, frame `rec_first`) was
+    the first one, and the note stood flat until then: Nemesis' `$0A99` record
+    writes `$10` on frame 4, and an 8-frame note, whose frame 7 is the next
+    note's init call (it writes no frequency), was left frames 5 and 6 of the
+    five the original swings on.
+
+    The first call from `first` on whose row writes the waveform already in
+    force, or none, takes a move instead, and the note is held there until
+    `rec_first`. The held offset is the one nearest the player's own over
+    those frames; of two as near, the outer, which keeps the swing's width.
+    `back` (`HOLD_BACK`): the record's last row names the note again beside its
+    waveform (a relative 0, `kept[0]`'s own), so the note is off the note only
+    until then. That is the player's own +1, 0, -1 or -1, 0, +1 on Nemesis'
+    frames 3, 4 and 5, and is taken where it is nearer than any held offset.
+    The player's offsets are the triangle run backwards from frame
+    `rec_first`: `rot` is its next step (`cycle_rotation`)."""
+    at = max(first, t_row)
+    if at >= rec_first:
+        return None
+    if any(kept[t][1] != GT_WAVE_NO_NOTE for t in kept if at <= t < rec_first):
+        return None                     # a row that re-bases the pitch
+    if at in kept and kept[at][0] != _last_wave(kept, at):
+        return None                     # a waveform of its own
+    cycle = [1] * bound + [-1] * bound
+    offsets, now = [], a_move
+    for back in range(1, rec_first - at + 1):
+        now -= cycle[(rot - back) % (2 * bound)]
+        offsets.append(now)
+    reach = 2 if shift else 1           # a move is one depth, or two
+    near = [h for h in range(-reach, reach + 1) if abs(a_move - h) <= reach]
+    last = rec_first - 1
+    ways = [(sum(abs(o - h) for o in offsets), 0, -abs(h), -h)
+            for h in near]
+    if (HOLD_BACK and at < last and last in kept and kept.get(0, (0, 1))[1] == 0
+            and all(kept[t][1] == GT_WAVE_NO_NOTE for t in kept if t)):
+        ways += [(abs(offsets[0]) + sum(abs(o - h) for o in offsets[1:]), 1,
+                  -abs(h), -h) for h in range(-reach, reach + 1)]
+    if not ways:
+        return None
+    _off, back, _width, held = min(ways)
+    return (at, -held, bool(back)) if held else None
+
+
 def _wait(rows: List[tuple], wave: List[Optional[int]], gap: int) -> None:
     """`vibrato_hold._held_rows.wait`: `gap` calls of nothing, as delay rows
     (a delay row `d` holds `d + 1` calls), a one-call gap as the last waveform
@@ -2207,12 +2299,14 @@ def free_calls(kept: Dict[int, tuple], lo: int, hi: int) -> List[int]:
 
 
 def stem_rows(kept: Dict[int, tuple], nb: int, t_row: int,
-              null_row: tuple) -> List[tuple]:
+              null_row: tuple, nulls_to: Optional[int] = None
+              ) -> List[tuple]:
     """A base clone's own program up to the call the second pattern row
     reaches (`t_row`): the record's events before it and `nb` zero-speed steps
-    on the latest free calls (`_Unsupported` where they do not fit)."""
+    on the latest free calls (`_Unsupported` where they do not fit), before
+    `nulls_to` where the clone's chains start on different calls."""
     tl = {t: row for t, row in kept.items() if t < t_row}
-    free = free_calls(tl, 1, t_row)
+    free = free_calls(tl, 1, t_row if nulls_to is None else nulls_to)
     if nb > len(free):
         raise _Unsupported()
     for t in (free[len(free) - nb:] if nb else []):
@@ -2871,6 +2965,44 @@ def respell(body: bytearray, nrows: int, mapping: Dict[int, tuple],
     return out, (eff if live else None)
 
 
+def share_copies(copies: Dict[int, dict], over: int) -> Optional[Dict[int, int]]:
+    """Which pattern copies to drop, and for which other each: `{dropped:
+    kept}`, `over` of them, or None where there are not as many to be had.
+
+    `copies` is, by number, `alike` (what two copies must agree in to stand in
+    for each other: all of the pattern but the chains its notes start) and
+    `notes`, `{row: {chain: frames}}`, the frames its plays hold each of its
+    notes for by the chain the note was to start (as `weight` counts them, a
+    late frame less than an early one). The next to go is the copy
+    whose plays lose fewest frames of the original's phase in another's hands,
+    the first of them on a tie; the copy that takes them counts them as its
+    own from then on."""
+    left = {j: (c["alike"], {r: dict(v) for r, v in c["notes"].items()},
+                dict(c["chains"])) for j, c in copies.items()}
+    gone: Dict[int, int] = {}
+
+    def lost(j: int, k: int) -> int:
+        """The frames in phase in `j` that would not be under `k`'s chains."""
+        _alike, notes, own = left[j]
+        return sum(v.get(own[r], 0) - v.get(left[k][2][r], 0)
+                   for r, v in notes.items())
+
+    while len(gone) < over:
+        pairs = [(lost(j, k), j, k) for j in left for k in left
+                 if j != k and left[j][0] == left[k][0]]
+        if not pairs:
+            return None
+        _least, j, k = min(pairs)
+        for r, v in left[j][1].items():
+            for chain, frames in v.items():
+                into = left[k][1][r]
+                into[chain] = into.get(chain, 0) + frames
+        del left[j]
+        gone = {a: k if b == j else b for a, b in gone.items()}
+        gone[j] = k
+    return gone
+
+
 def _restart_entry(order: bytes, entries: list) -> Optional[int]:
     """The index into `entries` (`_uv._rows` of `order`) the orderlist's
     restart (`$FF pos`) goes back to, or None."""
@@ -3312,7 +3444,10 @@ def _phase_with_joins(blob: bytes, sid: SidFile, det: Detection,
     from .goatwriter.pulse_resync import _rs_read
     from .goatwriter.vibrato_resync import _vr_join
     given = blob
-    if (multiplier == 1 and SHARE_S1 and sid.name in SHARE_S1_VERIFIED
+    if (multiplier == 1 and SHARE_S1 and (
+            sid.name in SHARE_S1_VERIFIED
+            or getattr(det, "passes_filled", False)
+            and sid.name in SHARE_FILLED_VERIFIED)
             or sid.name in SHARE_EARLY_VERIFIED):
         blob = share_programs(blob, getattr(det, "drums_own", False))
     out, most, said, joined = blob, 0.0, [], 0
@@ -3424,6 +3559,9 @@ def _phase_first_lap(blob: bytes, sid: SidFile, det: Detection,
     # its swing on the call after its last row, per record (`rec_first`).
     slides_ok = m == 1 and sid.name in GATE3_VERIFIED
     own_clock = m == 1 and OWN_ROW_CLOCK and sid.name in OWN_CLOCK_VERIFIED
+    # The same where `row_schedule` lays the rows at the player's own lengths:
+    # the second row is 6 or 9 calls on and never the mean 8.
+    own_rows = m > 1 and not early and getattr(det, "rows_scheduled", False)
 
     # The second pattern row's first call: the program time `CMD_SETWAVEPTR`
     # on it takes effect at (`t_row`), the row clock in calls.
@@ -3531,7 +3669,7 @@ def _phase_first_lap(blob: bytes, sid: SidFile, det: Detection,
             # program ends on, with no note, is the byte already in force.
             continue
         key = (k, cls[0], cls[1])
-        if own_clock:
+        if own_clock or own_rows:
             # The chain starts on the call this note's own second row falls
             # on (`our_row_starts`); a note whose row is not read, or falls
             # outside the record's own program, keeps the record's vibrato.
@@ -3546,6 +3684,12 @@ def _phase_first_lap(blob: bytes, sid: SidFile, det: Detection,
                             note["bound"] / (1 << note["shift"]) if held else 1)
         c["notes"].append(note["place"])
 
+    # A base clone serves classes that start on different calls: its stem runs
+    # to the last of them, and takes its null steps before the first.
+    starts_at = [trow(key) for key in classes] if own_rows else []
+    stem_to = max(starts_at, default=t_row)
+    nulls_to = min(starts_at, default=t_row)
+
     # Programs are built from symbolic rows (a first byte above $FF: the null
     # step, a move, the held step) so that two classes' rows can be compared
     # before any speed-table entry exists; `concrete` writes the entries.
@@ -3559,13 +3703,19 @@ def _phase_first_lap(blob: bytes, sid: SidFile, det: Detection,
             return (n, a), 0
         if m == 1:
             return 0, 0
-        cap = len(free_calls(info["kept"], t_row, t_a))
+        # A class of a shorter first row takes its nulls where the longer
+        # row's class does, so that the one chain holds both (`chain_spec`).
+        cap = len(free_calls(info["kept"], stem_to if own_rows else t_row,
+                             t_a))
         if n <= cap:
             return 0, n
         nb = min(STEM_NULLS, len(free_calls(
-            {t: 0 for t in info["kept"] if t < t_row}, 1, t_row)))
+            {t: 0 for t in info["kept"] if t < nulls_to}, 1, nulls_to)))
         if nb and 0 <= n - nb <= cap:
             return nb, n - nb
+        if own_rows and n - cap <= len(free_calls(
+                {t: 0 for t in info["kept"] if t < nulls_to}, 1, nulls_to)):
+            return n - cap, cap         # what the later start leaves no call
         raise _Unsupported()
 
     def own_base(nb):
@@ -3577,6 +3727,16 @@ def _phase_first_lap(blob: bytes, sid: SidFile, det: Detection,
         mapped), so nothing after them is ever read."""
         return COMPACT and slides_ok and not early and nb == 0
 
+    def hold(key):
+        """`held_offset` of a class, for the files it is read for."""
+        if not (HOLD_OFFSET and slides_ok and not early
+                and getattr(det, "passes_filled", False)
+                and sid.name in HOLD_OFFSET_VERIFIED):
+            return None
+        info = taken[key[0]]
+        return held_offset(info["kept"], info["bound"], info["shift"], key[1],
+                           key[2], first, info["first"], trow(key))
+
     def folded(key):
         """Whether the class's move is the cycle's own step before the row it
         enters (`COMPACT`): a one-depth move, then the cycle from row `j`, is
@@ -3584,6 +3744,9 @@ def _phase_first_lap(blob: bytes, sid: SidFile, det: Detection,
         chain keeps its events and loses the move's row. A chain must keep
         one row that is no jump, which `CMD_SETWAVEPTR` would run first."""
         k, j, a = key[:3]
+        held_at = hold(key)
+        if held_at is not None and not held_at[2]:
+            a -= held_at[1]             # the move from where the note is held
         if not (COMPACT and slides_ok) or early or abs(a) != 1:
             return False
         info = taken[k]
@@ -3592,7 +3755,8 @@ def _phase_first_lap(blob: bytes, sid: SidFile, det: Detection,
         if cyc[(j - 1) % (2 * b)] != a:
             return False
         t_a = info["first"] * m
-        return any(trow(key) <= t < t_a for t in info["kept"])
+        return (held_at is not None
+                or any(trow(key) <= t < t_a for t in info["kept"]))
 
     def tick_spec(key):
         """`tick_rows` of a class of a player behind an entered gate. An
@@ -3629,8 +3793,18 @@ def _phase_first_lap(blob: bytes, sid: SidFile, det: Detection,
         if held:
             return held_spec(key)[0]
         _nb, n2 = split(key)
+        kept, held_at = info["kept"], hold(key)
+        if held_at is not None:
+            at, h, back = held_at
+            kept = dict(kept)
+            kept[at] = (_SYM_UP if h > 0 else _SYM_DOWN, abs(h))
+            if back:
+                end = info["first"] - 1
+                kept[end] = (kept[end][0], 0)
+            else:
+                a -= h
         if folded(key):
-            return chain_rows(info["kept"], n2, 0, m, trow(key),
+            return chain_rows(kept, n2, 0, m, trow(key),
                               (_SYM_NULL, 0), {}, info["first"],
                               ends_at_move=True)
         moves: Dict[int, tuple] = {}
@@ -3643,7 +3817,15 @@ def _phase_first_lap(blob: bytes, sid: SidFile, det: Detection,
         if early:
             return early_rows(info["kept"], info["end_t"], info["bound"],
                               n, m, first, moves.get(a))
-        return chain_rows(info["kept"], n2, a, m, trow(key), (_SYM_NULL, 0),
+        if own_rows:
+            # The rows to the latest second row, then the chain that row
+            # starts: a later class of the same offset enters at that one.
+            return _lay_out({t: row for t, row in kept.items()
+                             if trow(key) <= t < stem_to}, trow(key), stem_to,
+                            _last_wave(kept, trow(key))) + chain_rows(
+                kept, n2, a, m, stem_to, (_SYM_NULL, 0), moves,
+                info["first"])
+        return chain_rows(kept, n2, a, m, trow(key), (_SYM_NULL, 0),
                           moves, info["first"])
 
     def concrete(rows, info):
@@ -3775,13 +3957,21 @@ def _phase_first_lap(blob: bytes, sid: SidFile, det: Detection,
         row 0 is a call longer than the song's takes the later row of the
         class's chain, the record's own slide it already ran left out, and
         needs no row of its own."""
-        if (key[0], 0) not in bases:
+        if (key[0], split(key)[0]) not in bases:
             return None
         info = taken[key[0]]
         lkey = loop_key(info)
         full = (chain_spec(key)
                 + [(GT_WAVE_JUMP, ("L", lkey, entry_row(key)))])
         for prog in programs.get(lkey, ()):
+            if own_rows:
+                # Before the jump `share` cut it at, the rows are its own.
+                for j in range(len(prog["rows"]) - 1):
+                    if (prog["tr"] + sum(calls_of(r)
+                                         for r in prog["full"][:j])
+                            == trow(key) and prog["full"][j:] == full):
+                        return prog["at"] + j
+                continue
             for j in range(len(prog["rows"])):
                 if (prog["tr"] + sum(calls_of(r) for r in prog["rows"][:j])
                         == trow(key) and prog["rows"][j:] == full):
@@ -3791,9 +3981,10 @@ def _phase_first_lap(blob: bytes, sid: SidFile, det: Detection,
     while (pending and count + len(bases) < limit
            and (not early or EARLY_MAX_CLONES is None
                 or len(bases) < EARLY_MAX_CLONES)):
-        if own_clock:
+        if own_clock or own_rows:
             for key in list(pending):
-                at_row = derive(key) if trow(key) != t_row else None
+                at_row = (derive(key) if own_rows or trow(key) != t_row
+                          else None)
                 if at_row is not None:
                     made[key] = at_row
                     del pending[key]
@@ -3815,7 +4006,8 @@ def _phase_first_lap(blob: bytes, sid: SidFile, det: Detection,
                     continue
             if not early and (key[0], nb) not in bases and not own_base(nb):
                 try:
-                    stem = stem_rows(info["kept"], nb, t_row, (_SYM_NULL, 0))
+                    stem = stem_rows(info["kept"], nb, stem_to, (_SYM_NULL, 0),
+                                     nulls_to)
                 except _Unsupported:
                     continue
                 if (tuple(stem), info["bound"] if nb else None) not in stems:
@@ -3823,7 +4015,11 @@ def _phase_first_lap(blob: bytes, sid: SidFile, det: Detection,
             cost = max(1, len(shared) + extra)
             if len(wtbl) + cost > GT_MAX_TABLELEN - row_reserve:
                 continue
-            score = (classes[key]["weight"] / cost, -cost, key)
+            gain = classes[key]["weight"]
+            if own_rows and trow(key) < stem_to:
+                later = key[:3] + (stem_to,)
+                gain += classes[later]["weight"] if later in pending else 0
+            score = (gain / cost, -cost, key)
             if best is None or score > best[0]:
                 best = (score, key, shared, lkey, nb)
         if best is None:
@@ -3838,7 +4034,8 @@ def _phase_first_lap(blob: bytes, sid: SidFile, det: Detection,
             if own_base(nb):
                 bases[(key[0], nb)] = info["wptr"]
             else:
-                stem = stem_rows(info["kept"], nb, t_row, (_SYM_NULL, 0))
+                stem = stem_rows(info["kept"], nb, stem_to, (_SYM_NULL, 0),
+                                 nulls_to)
                 skey = (tuple(stem), info["bound"] if nb else None)
                 if skey not in stems:
                     # The jump closing a stem is never reached (the second
@@ -3893,6 +4090,8 @@ def _phase_first_lap(blob: bytes, sid: SidFile, det: Detection,
     # instruments), only the notes before a cutoff frame, the cutoff taken
     # back a tenth of the lap at a time (`TRIM_TO_FIT`).
     frame_at = {n["place"]: n["frame"] for n in notes}
+    worth = {n["place"]: n["life"] * (1 if n["frame"] < WEIGHT_WINDOW
+                                      else LATE_WEIGHT) for n in notes}
     tie_place = ({n["place"]: n["tie_place"] for n in notes
                   if n.get("tie_place") is not None}
                  if TIE_KEEPS_CLONE and sid.name in EARLY_TIED_VERIFIED
@@ -3913,6 +4112,26 @@ def _phase_first_lap(blob: bytes, sid: SidFile, det: Detection,
                 yield ci, c
                 if not redo[0]:
                     break
+
+    joined_ties = (JOINED_TIE_THROUGH and m == 1 and OWN_TIE_THROUGH
+                   and getattr(det, "passes_filled", False)
+                   and sid.name in OWN_TIE_THROUGH_VERIFIED)
+
+    def copies_of(plans, repoint, new_patterns):
+        """The pattern copies as `share_copies` takes them."""
+        out: Dict[int, dict] = {}
+        for at, p, mapping, _body, _n, (ti, i, repeat), _ties in plans:
+            raw = bytearray(new_patterns[repoint[at]])
+            for r in mapping:
+                raw[1 + (r + 1) * 4 + 3] = 0
+            copy = out.setdefault(repoint[at], dict(
+                alike=(p, bytes(raw)), notes={},
+                chains={r: v[2] for r, v in mapping.items()}))
+            for r, (_k, _nb, chain) in mapping.items():
+                held_for = copy["notes"].setdefault(r, {})
+                held_for[chain] = held_for.get(chain, 0) + sum(
+                    worth[(ti, i, play, r)] for play in range(repeat))
+        return out
 
     def instant_tie(prow: tuple, at: int) -> bool:
         return prow[2] == CMD_TONEPORTA and blob[at + 3] == 0
@@ -4120,6 +4339,18 @@ def _phase_first_lap(blob: bytes, sid: SidFile, det: Detection,
                                 # segment is mapped: nothing to starve, the
                                 # cycle runs on to the tie's chain.
                                 pass
+                            elif (joined_ties and repeat == 1
+                                    and instant_tie(rows[note_at],
+                                                    p_at + note_at * 4)
+                                    and rows[note_at][0] == rows[r][0]
+                                    and not any(rows[q][2] in _PITCH_COMMANDS
+                                                for q in range(r + 1,
+                                                               note_at))
+                                    and _quiet_ahead(rows[note_at + 1:],
+                                                     entries, e + 1) is True):
+                                # The tie `_tie_runs_through` reads at the head
+                                # of the next entry, in this one's own rows.
+                                pass
                             elif any(rows[q][2] in _PITCH_COMMANDS
                                      for q in range(r + 1, note_at + 1)):
                                 stop = note_at - 1
@@ -4270,6 +4501,20 @@ def _phase_first_lap(blob: bytes, sid: SidFile, det: Detection,
             n_after = len(pats) + max(0, len(new_patterns) - len(free))
         if short is not None and cutoff_i == 0:
             short[0] = n_after - MAX_PATTERNS
+        shared = {}
+        if (n_after > MAX_PATTERNS and SHARE_COPIES and m == 1
+                and sid.name in SHARE_COPIES_VERIFIED
+                and getattr(det, "passes_filled", False)
+                and not (early or held or carry)):
+            shared = share_copies(copies_of(plans, repoint, new_patterns),
+                                  n_after - MAX_PATTERNS) or {}
+        if shared:
+            kept_js = [j for j in range(len(new_patterns)) if j not in shared]
+            new_j = {j: n for n, j in enumerate(kept_js)}
+            repoint = {at: new_j[shared.get(j, j)]
+                       for at, j in repoint.items()}
+            new_patterns = [new_patterns[j] for j in kept_js]
+            n_after = MAX_PATTERNS
         if count + len(keys) > limit or n_after > MAX_PATTERNS:
             if cutoff_i + 1 < len(cutoffs):
                 continue
@@ -4280,6 +4525,11 @@ def _phase_first_lap(blob: bytes, sid: SidFile, det: Detection,
                     f"{n_after} patterns")
             return blob
         break
+    # The notes that got another copy's chain (`share_copies`).
+    astray = {(ti, i, r) for at, _p, mp, _b, _n, (ti, i, _rep), _ties in plans
+              for r, (_k, _nb, chain) in mp.items()
+              if shared and new_patterns[repoint[at]][1 + (r + 1) * 4 + 3]
+              != chain}
     out = bytearray(blob)
     for at, j in repoint.items():
         out[at] = slot_of[j]
@@ -4310,7 +4560,8 @@ def _phase_first_lap(blob: bytes, sid: SidFile, det: Detection,
     if log:
         frame_of = {n["place"]: n["frame"] for n in notes}
         covered = [(ti, i, play, r) for _o, _p, mp, _b, _n, (ti, i, rep), _ties
-                   in plans for r in mp for play in range(rep)]
+                   in plans for r in mp for play in range(rep)
+                   if (ti, i, r) not in astray]
         early = sum(1 for pl in covered if frame_of.get(pl, 1 << 30)
                     < WEIGHT_WINDOW)
         total = sum(1 for n in notes if n["frame"] < WEIGHT_WINDOW)
@@ -4323,6 +4574,10 @@ def _phase_first_lap(blob: bytes, sid: SidFile, det: Detection,
             + ", ".join(f"{k} {v}" for k, v in lost.items()) + "), "
             f"{len(new_patterns)} pattern(s) copied, wavetable "
             f"{len(wtbl)}/{GT_MAX_TABLELEN} rows")
+        if shared:
+            log(f"Phased vibrato..........: {len(shared)} copy(ies) past the "
+                f"patterns' room played by the nearest other, {len(astray)} "
+                "note(s) out of phase for it")
         if held:
             log(f"Phased vibrato..........: stepped by $F4 on {len(loops)} "
                 f"loop(s) of the outer gate's {grid.period} ticks, stalled "
@@ -4333,7 +4588,8 @@ def _phase_first_lap(blob: bytes, sid: SidFile, det: Detection,
                 f"{carried['rest']} rest(s)")
     if weight is not None:
         planned = {(ti, i, play, r) for _o, _p, mp, _b, _n, (ti, i, rep), _ties
-                   in plans for r in mp for play in range(rep)}
+                   in plans for r in mp for play in range(rep)
+                   if (ti, i, r) not in astray}
         weight[0] = sum(n["life"] * (1 if n["frame"] < WEIGHT_WINDOW
                                      else LATE_WEIGHT)
                         for n in notes if n["place"] in planned)

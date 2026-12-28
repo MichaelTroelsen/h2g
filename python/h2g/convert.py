@@ -113,7 +113,7 @@ from .goatwriter.pre_note_hr import (
     write_pre_note_hr as _pre_note_hr_pass)
 from .goatwriter.drum_pre_onset import (
     write_drum_pre_onset as _drum_pre_onset_pass)
-from .pass_fill import fill_passes
+from .pass_fill import fill_passes, trim_fill
 from .regrid_passes import pass_tracks, write_regrid_passes
 from .goatwriter.slide_command import (
     write_slide_commands as _slide_command_pass)
@@ -577,7 +577,8 @@ def convert(sid_path: str, log: Logger = print,
             drum_two_row: bool = False,
             filter_strike_lag: bool = False,
             filter_priority: bool = False,
-            row_schedule: bool = False) -> bytes:
+            row_schedule: bool = False,
+            row_schedule_gap: bool = False) -> bytes:
     """Convert a .sid to .sng bytes.
 
     max_rows is the pattern-slicing length. It defaults to 94 (what the
@@ -1218,6 +1219,17 @@ def convert(sid_path: str, log: Logger = print,
     the init leaves; a subtune whose rows are one length, whose counters are
     not read or which changes tempo itself keeps its bytes. Needs skip_gate
     and gts5. Per song, off by default.
+
+    row_schedule_gap keeps the gate off for exactly a note's last row on the
+    songs `row_schedule` writes, which is what the player does: its gap is 3
+    frames after a row of 3 and 2 after a row of 2. The gate is closed by the
+    gatetimer of the record the last row names instead of by a KEYOFF (two
+    calls more), and every instrument opens on the gate-off firstwave, so the
+    gate, the wave and the pitch start on one call; the vibrato chains
+    (`vibrato_phase`) start on each note's own second row. A row with no free
+    command cell is made up on the next. Declined where the second pass would
+    start elsewhere in the gate's cycle. Needs row_schedule. Per song, off by
+    default.
 
     filter_strike_lag writes a classic filter record's resonance/routing byte
     ($D417) a frame after the strike instead of on it
@@ -1986,12 +1998,13 @@ def convert(sid_path: str, log: Logger = print,
         raise UnsupportedSidError(
             "EVERY SUBTUNE'S ORDERLIST EXCEEDS GOATTRACKER'S LIMIT, CAN'T CONVERT")
 
+    pass_added: dict = {}       # track -> entries `pass_fill` gave it
     if pass_fill and not step_tempos:
         # Before the first pass that reads where a row falls on the player's
         # free-running counters, so all of them read the second pass's rows.
         # Not beside `$FE nn` tempo steps, which are keyed by orderlist
         # position and would not be there on the rows added.
-        fill_passes(tracks, new_patterns, log)
+        fill_passes(tracks, new_patterns, log, pass_added)
 
     # The gt2reloc -S factor this tune needs, where it is derivable. The pulse
     # table is stepped per play call, so a sweep written for one call a frame
@@ -2097,10 +2110,29 @@ def convert(sid_path: str, log: Logger = print,
             if regrid_phase and any(deficits):
                 # The extra frames on the ROWS the original puts them on,
                 # not spread evenly; see patterns.regrid_phase_tempos.
+                def schedule(k, rows):
+                    return step_durations(sid, rows) if k == 0 else None
+
+                if pass_added.get(0) and not regrid_park:
+                    def unpaired(track):
+                        """The plays of voice 0's `track` left without their
+                        long rows' pattern."""
+                        short: List[int] = []
+                        regrid_phase_tempos(
+                            [list(p) for p in new_patterns],
+                            [list(track)] + [list(t) for t in tracks[1:]],
+                            values, schedule, None, multiplier, False,
+                            unpaired=short)
+                        return short[0]
+
+                    whole = len(tracks[0])
+                    tracks[0] = trim_fill(tracks[0], pass_added[0], unpaired)
+                    if len(tracks[0]) < whole:
+                        log(f"Pass fill...............: track 00 cut back to "
+                            f"{len(tracks[0])} bytes, the plays the long rows' "
+                            f"patterns reach")
                 _, phased = regrid_phase_tempos(
-                    new_patterns, tracks, values,
-                    lambda k, rows: (step_durations(sid, rows)
-                                     if k == 0 else None),
+                    new_patterns, tracks, values, schedule,
                     log, multiplier, regrid_park)
                 for k in phased:
                     deficits[k] = 0.0
@@ -3013,6 +3045,7 @@ def convert(sid_path: str, log: Logger = print,
             # The records `prev_class_firstwave` will clone after it are
             # counted on the rows as they stand and left free.
             det.record_reserve = 0
+            det.passes_filled = pass_fill and not step_tempos
             # Its shared wavetable programs leave a drum record the program
             # `drum_pre_onset` writes the record's release into.
             det.drums_own = drum_pre_onset
@@ -3142,7 +3175,7 @@ def convert(sid_path: str, log: Logger = print,
             # in front of one must not shift whose counters it is read by.
             sng = _schedule_rows(sng, multiplier,
                                  find_song_speeds(sid, det), sid, log=log,
-                                 done=scheduled_rows,
+                                 done=scheduled_rows, timer=row_schedule_gap,
                                  numbers=[c["subtune"] for c in subtune_census
                                           if c["fate"] in ("emitted",
                                                            "placeholder")])
@@ -3198,12 +3231,27 @@ def convert(sid_path: str, log: Logger = print,
         # phase: build as a song that takes no record does.
         position = (_call_phase.default_onset_position(multiplier)
                     if multiplier >= 2 else None)
-        if position != onset_holder[0]:
+        opening = (tuple(range(1, GT_TEMPO_INSTRUMENT)) if row_schedule_gap
+                   else gate_off_firstwave_instruments)
+        if (position != onset_holder[0]
+                or opening != gate_off_firstwave_instruments):
             onset_holder[0] = position
-            sng = _assemble(copy.deepcopy(pristine[0]),
-                            copy.deepcopy(pristine[1]),
-                            gate_off_firstwave_instruments,
-                            lambda message: None)
+            # The vibrato chains start on a note's second row, whose call the
+            # schedule has now settled (`vibrato_phase`, `rows_scheduled`).
+            det.rows_scheduled = row_schedule_gap
+            scheduled_rows.clear()
+            again = _assemble(copy.deepcopy(pristine[0]),
+                              copy.deepcopy(pristine[1]), opening,
+                              lambda message: None)
+            if row_schedule_gap and pack_subtune(
+                    find_song_speeds(sid, det),
+                    sid.start_song) not in scheduled_rows:
+                # The longer build left the schedule no room.
+                det.rows_scheduled = False
+                again = _assemble(copy.deepcopy(pristine[0]),
+                                  copy.deepcopy(pristine[1]), opening,
+                                  lambda message: None)
+            sng = again
         return sng
     # The packed song's call phase (goatwriter.call_phase): part of what
     # `skip_gate` means, because it is the phase of the grid that option

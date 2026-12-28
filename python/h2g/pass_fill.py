@@ -15,8 +15,15 @@ music for ever if it restarts exactly one lap before its end. So the spare
 bytes are filled with the head of the next pass, and everything that reads the
 orderlist from here on (the long rows, the pitch and vibrato phases) meets that
 stretch as rows of its own, at the counters' own place.
+
+**No further than the long rows' clones go** (`trim_fill`). Each play that
+holds a long row the original's skip counter puts there takes a pattern of its
+own, and a play the 208 numbers have none for is a frame short for good:
+Nemesis_the_Warlock filled to the brim left 40 plays without theirs, all past
+the eleventh minute, and lost 62 frames on every lap from there on, where the
+unfilled song keeps within one frame for ever.
 """
-from typing import List
+from typing import Callable, List, Optional
 
 from .goatwriter.constants import MAX_TRACK_LEN
 from .patterns import (GT_COMMAND_FLOOR, GT_ORDER_RESTART, GT_REPEAT,
@@ -74,12 +81,42 @@ def filled_track(track: List[int], room: int = MAX_TRACK_LEN - 1
     return track[:stop] + body[:more] + [GT_ORDER_RESTART, back + more]
 
 
+def _shorter(track: List[int], less: int) -> List[int]:
+    """A filled `track` without the last `less` entries of its fill: it
+    restarts that much earlier, one lap before its new end."""
+    stop = track.index(GT_ORDER_RESTART)
+    return (track[:stop - less] + [GT_ORDER_RESTART, track[stop + 1] - less]
+            + track[stop + 2:])
+
+
+def trim_fill(track: List[int], added: int,
+              short: Callable[[List[int]], int]) -> List[int]:
+    """`track`, whose last `added` entries are `fill_passes`' own, cut back to
+    the longest fill `short` finds no play wanting in (`short` answers how many
+    plays a given orderlist leaves without a pattern), or to none of it. It
+    still ends on a pattern, so a repeat and a transpose keep theirs."""
+    if not short(track):
+        return track
+    stop = track.index(GT_ORDER_RESTART)
+    cuts = [less for less in range(1, added + 1)
+            if less == added or track[stop - less - 1] < GT_COMMAND_FLOOR]
+    low, high = 0, len(cuts) - 1        # the walk is in order: shorter wants
+    while low < high:                   # no more than longer does
+        mid = (low + high) // 2
+        if short(_shorter(track, cuts[mid])):
+            low = mid + 1
+        else:
+            high = mid
+    return _shorter(track, cuts[low])
+
+
 def fill_passes(tracks: List[List[int]], patterns: List[List[int]],
-                log=None) -> int:
+                log=None, added: Optional[dict] = None) -> int:
     """`filled_track` over every orderlist of each subtune whose loop holds a
     note (a tune parked on silence has no second pass), in place. The voices
     loop by themselves, each on its own orderlist, so each takes what it has
-    room for. Returns the orderlists changed."""
+    room for. Returns the orderlists changed; `added` receives the entries
+    each was given, by track number."""
     changed = 0
     for k in range(len(tracks) // 3):
         if not _sounds(patterns, tracks[3 * k:3 * k + 3]):
@@ -91,6 +128,8 @@ def fill_passes(tracks: List[List[int]], patterns: List[List[int]],
             if log:
                 log(f"Pass fill...............: track {ti:02X} plays on into "
                     f"its next pass ({len(tracks[ti])} -> {len(got)} bytes)")
+            if added is not None:
+                added[ti] = len(got) - len(tracks[ti])
             tracks[ti] = got
             changed += 1
     return changed

@@ -724,7 +724,8 @@ _INIT_BRANCH_ON = {0x10: ("N", False), 0x30: ("N", True), 0x90: ("C", False),
 
 def _init_cells(sid: SidFile, subtune: int,
                 stack_ops: bool = False,
-                extra_ops: bool = False) -> Optional[tuple]:
+                extra_ops: bool = False,
+                bit_ops: bool = False) -> Optional[tuple]:
     """(writes, read) of the PSID init run on `subtune`, or None.
 
     A 6502 interpreter for the instructions an init uses to set a player's
@@ -749,6 +750,9 @@ def _init_cells(sid: SidFile, subtune: int,
     `extra_ops` likewise adds `SEI` and `CLI` (no cell, no register: Tarzan's
     `$4018`) and `ROR A` (Flash_Gordon's `$1EA8`), for `pulse_resync`'s
     fallback reading alone.
+
+    `bit_ops` adds `BIT abs` (Go_Go_Dash and Lion_Heart `$1904`), for
+    `row_schedule.gate_rows`' fallback alone; no branch here reads V.
     """
     data = sid.data
     mem: dict = {}
@@ -865,6 +869,9 @@ def _init_cells(sid: SidFile, subtune: int,
                 reg["A"] = setnz(reg["A"] >> 1 | carry << 7)
             elif extra_ops and op in (0x78, 0x58):
                 pass
+            elif bit_ops and op == 0x2C:
+                v = read(read(pc + 1) | read(pc + 2) << 8)
+                flag["N"], flag["Z"] = bool(v & 0x80), not reg["A"] & v
             elif op != 0xEA:
                 return None
             pc = nxt
