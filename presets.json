@@ -1,5 +1,5 @@
 {
-  "generator": "h2g 0.5.761 presets.py",
+  "generator": "h2g 0.5.762 presets.py",
   "corpus": "..\\..\\c64server\\SIDM2\\SID\\Hubbard_Rob",
   "always": {
     "format": "gts5",
@@ -896,10 +896,10 @@
       "drum_gate_off": true,
       "hard_restart_frames": 3,
       "prev_class_firstwave": true,
-      "vibrato_early_delay": true,
-      "vibrato_phase": true,
       "row_schedule": true,
-      "row_schedule_gap": true
+      "row_schedule_gap": true,
+      "vibrato_early_delay": true,
+      "vibrato_phase": true
     },
     "Delta.sid": {
       "max_rows": 94,
@@ -2977,13 +2977,13 @@
         61,
         62
       ],
+      "pass_fill": true,
       "prev_class_firstwave": true,
       "regrid": true,
       "regrid_phase": true,
       "rest_wave_silence": true,
       "row_hard_restart": true,
-      "vibrato_phase": true,
-      "pass_fill": true
+      "vibrato_phase": true
     },
     "Nineteen.sid": {
       "max_rows": 128,
@@ -4083,11 +4083,11 @@
       "hard_restart_frames": 4,
       "pulse_resync": true,
       "pulse_tie_hold": true,
+      "row_schedule": true,
+      "row_schedule_gap": true,
       "slide_tie_row": true,
       "vibrato_hold": true,
-      "vibrato_phase": true,
-      "row_schedule": true,
-      "row_schedule_gap": true
+      "vibrato_phase": true
     },
     "Thing_on_a_Spring.sid": {
       "max_rows": 94,
@@ -4399,9 +4399,9 @@
       "master_fade_fetch_row": true,
       "prev_class_firstwave": true,
       "pulse_resync": true,
-      "vibrato_phase": true,
       "row_schedule": true,
-      "row_schedule_gap": true
+      "row_schedule_gap": true,
+      "vibrato_phase": true
     }
   }
 }
