@@ -1,5 +1,5 @@
 {
-  "generator": "h2g 0.5.760 presets.py",
+  "generator": "h2g 0.5.761 presets.py",
   "corpus": "..\\..\\c64server\\SIDM2\\SID\\Hubbard_Rob",
   "always": {
     "format": "gts5",
@@ -808,7 +808,6 @@
       "subtunes": 2,
       "rows": 17388,
       "multiplier": 1,
-      "past_table_vibrato": true,
       "drum_gate_off": true,
       "drum_sustain_gate_off": true,
       "gate_off_firstwave_instruments": [
@@ -876,6 +875,7 @@
         62
       ],
       "keep_hard_restart": true,
+      "past_table_vibrato": true,
       "pre_note_wave": true,
       "prev_class_firstwave": true,
       "pulse_lo_phase": true,
@@ -1067,6 +1067,7 @@
       "subtunes": 1,
       "rows": 16023,
       "multiplier": 2,
+      "max_hard_restart": true,
       "drum_fall_loop": true,
       "drum_long": true,
       "drum_pre_onset": true,
@@ -1139,8 +1140,7 @@
       "pulse_dwell_cover": true,
       "pulse_dwell_long": true,
       "pulse_phase": true,
-      "triangle_loop": true,
-      "max_hard_restart": true
+      "triangle_loop": true
     },
     "Dragons_Lair_Part_II.sid": {
       "max_rows": 94,
@@ -2439,8 +2439,8 @@
         62
       ],
       "pre_note_wave": true,
-      "prev_class_firstwave": true,
       "prev_class_after_dwell": true,
+      "prev_class_firstwave": true,
       "pulse_dwell": true,
       "pulse_dwell_tail": true,
       "pulse_dwell_tail_band": true,
@@ -2565,6 +2565,7 @@
       "rows": 27980,
       "multiplier": 2,
       "no_test_restart": false,
+      "max_hard_restart": true,
       "drum_pre_onset": true,
       "gate_off_firstwave_instruments": [
         1,
@@ -2638,8 +2639,7 @@
       "pulse_lo_phase": true,
       "pulse_phase": true,
       "pulse_phase_lap_recut": true,
-      "triangle_swing": true,
-      "max_hard_restart": true
+      "triangle_swing": true
     },
     "Mega_Apocalypse.sid": {
       "max_rows": 94,
@@ -2814,6 +2814,7 @@
       "subtunes": 1,
       "rows": 12698,
       "multiplier": 2,
+      "aligned_firstwave": true,
       "gate_off_firstwave_instruments": [
         1,
         2,
@@ -2881,8 +2882,7 @@
       "prev_class_firstwave": true,
       "pulse_dwell": true,
       "pulse_phase": true,
-      "pulse_phase_passes": true,
-      "aligned_firstwave": true
+      "pulse_phase_passes": true
     },
     "Mr_Meaner.sid": {
       "max_rows": 94,
@@ -3828,6 +3828,7 @@
       "sfx_drum": true,
       "wave_program": true,
       "pitch_seq": true,
+      "max_hard_restart": true,
       "first_rows": true,
       "gate_off_firstwave_instruments": [
         1,
@@ -3901,8 +3902,7 @@
       "regrid_park": true,
       "regrid_park_shift": 16,
       "regrid_per_play": true,
-      "regrid_phase": true,
-      "max_hard_restart": true
+      "regrid_phase": true
     },
     "Sun_Never_Shines.sid": {
       "max_rows": 94,
@@ -4092,6 +4092,7 @@
       "subtunes": 1,
       "rows": 17381,
       "multiplier": 2,
+      "max_hard_restart": true,
       "drum_fall_loop": true,
       "drum_long_outlast": true,
       "drum_pre_onset": true,
@@ -4166,8 +4167,7 @@
       "pulse_dwell_long": true,
       "pulse_dwell_tail": true,
       "pulse_phase": true,
-      "triangle_loop": true,
-      "max_hard_restart": true
+      "triangle_loop": true
     },
     "Thrust.sid": {
       "max_rows": 94,
