@@ -5041,9 +5041,17 @@ short) (`tests/test_gate_gap_swell.py`).
 Needs `--row-schedule`. Behind an outer gate rows are 3, 3 and 2 frames long, and the
 player's release gap is the note's last row. This gives that row a record whose gatetimer
 is its own length less one, and starts vibrato chains on the note's own second row. Per
-song: Zoolook, Deep_Strike, Thanatos and Kings_of_the_Beach_ingame ship it. Held on
-Chain_Reaction, Food_Feud, ACE_II, Saboteur_II, Shockway_Rider and Lightforce: `aud` rises
-on all six, but voice 0 loses pitch changes the original makes (Shockway_Rider misses 7248
-for 0, Lightforce 1750 for 16, ACE_II 829 for 129). Do not key it on Go_Go_Dash
+song: Zoolook, Deep_Strike, Thanatos and Kings_of_the_Beach_ingame ship it, and since
+v0.5.763 Chain_Reaction, Food_Feud, ACE_II, Saboteur_II, Shockway_Rider and Lightforce,
+once the row's tempo stopped taking the empty cell that ends a slide. Measured before that
+fix, and not re-measured since: do not key it on Go_Go_Dash
 (.9352 -> .9301), Lion_Heart, Dragons_Lair_Part_II or W_A_R_Preview, nor together with
 `--release-row` on Thanatos (.9614 -> .9478) (`tests/test_row_schedule_gap.py`).
+
+## `--testbit-firstwave` (a silent init frame)
+
+`--aligned-firstwave` with the note-init call's byte spelled `$08` plus the record's own
+sync and ring bits, gate clear, instead of the record's waveform. Implies
+`--aligned-firstwave`. Per song: Rasputin ships it with `--max-hard-restart`, which it needs
+there (alone it gives aud .9365 for .9376). `aud` falls with it on Chimera, Gerry_the_Germ,
+Zoids and Commando (`tests/test_testbit_firstwave.py`).

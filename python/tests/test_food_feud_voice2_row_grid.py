@@ -56,7 +56,10 @@ needs_gt2reloc = pytest.mark.skipif(
 def _voice2(tmp_path, startup: bool, monkeypatch, gate_off: bool = True):
     doc = json.loads((REPO_ROOT / "presets.json").read_text(encoding="utf-8"))
     mult = fidelity._preset_multiplier(doc, NAME)
-    opts = dict(fidelity._preset_opts(doc, NAME), pitch_seq=True)
+    # v0.5.763: Food_Feud ships row_schedule and row_schedule_gap, which rewrite
+    # row lengths and note-end gaps; held off so this measures its own subject.
+    opts = dict(fidelity._preset_opts(doc, NAME), pitch_seq=True,
+                row_schedule=False, row_schedule_gap=False)
     if not startup:
         monkeypatch.setattr(convert_module, "startup_phase",
                             lambda *a, **k: None)

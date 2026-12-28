@@ -145,7 +145,10 @@ def test_convert_names_the_position_only_for_the_default_phase(monkeypatch):
     for name in ("Lion_Heart.sid", "ACE_II.sid"):
         del seen[:]
         convert(str(CORPUS / name), log=lambda m: None,
-                **fidelity._preset_opts(doc, name))
+                **{**fidelity._preset_opts(doc, name),
+                   # ACE_II ships both since v0.5.763; its rows are then the
+                   # player's own and it needs no startup record, so held off.
+                   "row_schedule": False, "row_schedule_gap": False})
         got[name] = seen[-1]
     assert got["Lion_Heart.sid"] == 2, got
     assert got["ACE_II.sid"] is None, got

@@ -90,6 +90,7 @@ from .goatwriter.tri_loop import triangle_loop as _triangle_loop_pass
 from .vibrato_hold import hold_classic_vibrato, keyed_records
 from .goatwriter.row_gatetimer import fit_row_gatetimers as _fit_row_gatetimers
 from .goatwriter.row_schedule import schedule_rows as _schedule_rows
+from .goatwriter.vibrato import _gate_target_call
 from .goatwriter.slide_tie_row import slide_tie_rows as _slide_tie_rows
 from .goatwriter.pulse_resync import keyoff_places as _keyoff_places
 from .goatwriter.pulse_resync import resync_pulse as _pulse_resync_pass
@@ -578,7 +579,8 @@ def convert(sid_path: str, log: Logger = print,
             filter_strike_lag: bool = False,
             filter_priority: bool = False,
             row_schedule: bool = False,
-            row_schedule_gap: bool = False) -> bytes:
+            row_schedule_gap: bool = False,
+            testbit_firstwave: bool = False) -> bytes:
     """Convert a .sid to .sng bytes.
 
     max_rows is the pattern-slicing length. It defaults to 94 (what the
@@ -736,6 +738,16 @@ def convert(sid_path: str, log: Logger = print,
     layout are the other spelling of the same call. Off by default and per
     song (presets.EXCLUDED_FROM_ALWAYS): it moves the columns both ways, so
     adoption is a measurement per file.
+
+    testbit_firstwave is `aligned_firstwave` with the note-init call's frame
+    silent: every record that would open on its own waveform with the gate
+    clear opens on the test bit, its own sync and ring bits and the gate
+    clear (`$08 | (waveform & $06)`, `goatwriter.instruments.
+    silent_gate_off_firstwave`). The gate, the gatetimer trim and the
+    wavetable are `aligned_firstwave`'s, which it implies; what differs is
+    that the call does not sound the new note's waveform on the old note's
+    pitch. Off by default and per song (presets.EXCLUDED_FROM_ALWAYS);
+    byte-inert where it is off.
 
     named_firstwave lets the note-init call's frame carry the original's
     pitch step in a way siddump can read. siddump names a tie, a note or an
@@ -1227,7 +1239,10 @@ def convert(sid_path: str, log: Logger = print,
     calls more), and every instrument opens on the gate-off firstwave, so the
     gate, the wave and the pitch start on one call; the vibrato chains
     (`vibrato_phase`) start on each note's own second row. A row with no free
-    command cell is made up on the next. Declined where the second pass would
+    command cell is made up on the next, and a cell whose empty command ends a
+    tie or a slide is not free: the tempo goes to another voice. A tied note
+    names a clone whose vibrato delay is what the player's gate has left
+    behind the tie's own row. Declined where the second pass would
     start elsewhere in the gate's cycle. Needs row_schedule. Per song, off by
     default.
 
@@ -1571,6 +1586,8 @@ def convert(sid_path: str, log: Logger = print,
     subtune. See `_append_players`. `sid_path` may also be an already-loaded
     `SidFile`, which is how each player's view is converted.
     """
+    if testbit_firstwave:
+        aligned_firstwave = True
     if aligned_firstwave:
         no_test_restart = False
         named_firstwave = False
@@ -2904,6 +2921,7 @@ def convert(sid_path: str, log: Logger = print,
                          gate_off_firstwave_instruments=gate_off,
                          gatetimer_trim=1 if aligned_firstwave else 0,
                          named_firstwave=named_firstwave,
+                         testbit_firstwave=testbit_firstwave,
                          pitch_tie_phase=pitch_tie_phase,
                          vibrato_onset=vibrato_onset,
                          vibrato_early_delay=vibrato_early_delay,
@@ -3176,6 +3194,9 @@ def convert(sid_path: str, log: Logger = print,
             sng = _schedule_rows(sng, multiplier,
                                  find_song_speeds(sid, det), sid, log=log,
                                  done=scheduled_rows, timer=row_schedule_gap,
+                                 vibrato_onset=_gate_target_call(
+                                     det, max(1, multiplier), 1,
+                                     duration_onset=True),
                                  numbers=[c["subtune"] for c in subtune_census
                                           if c["fate"] in ("emitted",
                                                            "placeholder")])

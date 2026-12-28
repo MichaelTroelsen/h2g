@@ -19,14 +19,26 @@ What a stored pattern can stand for is then a matter of rows, not of place:
 the same rows elsewhere in the lap serve as well, from a tick of the same
 place in the loops' period.
 
-The patterns are spent by exchange (`carry_laps`): from the blocks' own
-choice, one stretch of a later lap written as the original has it, against
-the stored patterns that are missed least, as long as that brings the width
-nearer. The distance is `pulse_dwell`'s: our width to the original's own
-register, summed over ticks. No scored column enters it, and the ticks before
-`window` are left as they are. Mozart's three voices stood $113, $140 and $B9
-a tick off past the third minute and stand $FE, $121 and $A2 off, in the same
-208 patterns.
+The distance is `pulse_dwell`'s: our width to the original's own register,
+summed over ticks. No scored column enters it, and the ticks before `window`
+are left as they are.
+
+Mozart's ten minutes are 427 patterns in the fewest a lap goes in, and only 97
+without their pulse commands: 330 are there for where the loops turn. Five are
+another one transposed and one another one but for a width. So what can be
+shared is not a matter of finding equal ones but of what each merge costs, and
+`fill_laps` spends the 60 patterns the window leaves by that: one price a
+pattern for all the voices, each voice buying what takes more distance away
+than it costs (`price_laps`), and the price where they fill the file. Laps
+that play a place with one pattern pay for it once. A pattern can be bought as
+the lap has it or said over with a width of its own (`pulse_dwell_said`), so
+that it is worth its price behind any other.
+
+Mozart's three voices stood $113, $140 and $B9 a tick off past the third
+minute under the blocks and $FE, $121 and $A2 under an exchange of one stretch
+at a time (`carry_laps`, still what a song takes whose first minutes do not
+play its later laps); they stand $9A, $12E and $91 off, in the same 208
+patterns, a seventh less in all.
 
 What is left is the format's. The player's counter runs on by itself, a step
 on every tick but the one that fetches; a pulse program that turned by itself
@@ -35,6 +47,7 @@ would too, but a note holds it for one CALL of a tick's three (player.s
 command that set it right would have to know where it is.
 """
 from collections import Counter
+from itertools import combinations
 from typing import Dict, FrozenSet, List, NamedTuple, Optional, Tuple
 
 WIDTHS = 0x1000                    # the width register's range
@@ -46,6 +59,11 @@ STATES = 2       # widths kept at the end of a pattern: eight choose the same
 # How many patterns in a row an exchange writes. A record holds a voice for
 # many of them; a longer stretch is reached by several exchanges.
 STRETCHES = (1, 2, 4, 8)
+# `price_laps`: the ways through a lap kept, the patterns bought at one place;
+# `fill_laps`: the prices tried, each halving what is left between two.
+WAYS = 16
+BUYS = 2
+PRICES = 12
 
 
 class Tick(NamedTuple):
@@ -101,6 +119,7 @@ class LapVoice:
         self.ti = ti
         self.places = [(k * lap + a, k * lap + b) for k in range(laps)
                        for a, b in zip(cuts, cuts[1:])]
+        self.laps = laps
         self.ticks = ticks
         heard = [x.width for x in ticks if x is not None]
         self.least, self.most = min(heard), max(heard)
@@ -120,12 +139,27 @@ class LapVoice:
         for n in range(self.first, len(self.places)):
             for p in self.serves[n]:
                 self._reach[p] = (self._reach.get(p, (n,))[0], n)
+        # {place: the pattern that says it from no width (`say`)}
+        self.said: Dict[int, bytes] = {}
         # {place: {(pattern, state entered in): (distance, state left in)}}
         self._played: List[Dict[tuple, tuple]] = [{} for _ in self.places]
         # Where the last pattern before the window leaves the width.
         self.start: Tuple[Optional[int], int] = (None, 1)
         for n in range(self.first):
             self.start = self._after(self.serves[n][self.own[n]], self.start)
+
+    def say(self, n: int, pattern: bytes, ticks: List[Optional[Tick]]
+            ) -> None:
+        """Place `n` can be played by `pattern` too, as `ticks` say, and so
+        can every place of the same rows."""
+        self.said[n] = pattern
+        pool = self.serves[n]
+        if pattern in pool:
+            return
+        pool[pattern] = (_way(ticks, 1), _way(ticks, -1))
+        like = [k for k in range(self.first, len(self.places))
+                if self.serves[k] is pool]
+        self._reach[pattern] = (like[0], like[-1])
 
     @staticmethod
     def _after(ways: Tuple[_Way, _Way], state: Tuple[Optional[int], int]
@@ -137,6 +171,26 @@ class LapVoice:
         if rel is None or state[0] is None:
             return None, way.sign
         return (state[0] + rel) % WIDTHS, way.sign
+
+    def comes(self, n: int) -> Tuple[Optional[int], int]:
+        """The state place `n` is entered in where the original goes before."""
+        heard = next((x for x in reversed(self.ticks[:self.places[n][0]])
+                      if x is not None), None)
+        return (heard.width if heard else None), 1
+
+    def step(self, n: int, pattern: bytes, states: Dict[tuple, int]
+             ) -> Dict[tuple, int]:
+        """`states` ({a state: its distance}) after place `n` played by
+        `pattern`."""
+        out: Dict[tuple, int] = {}
+        for state, far in states.items():
+            got = self._played[n].get((pattern, state))
+            if got is None:
+                got = self._played[n][pattern, state] = self._play(
+                    n, pattern, state)
+            if got[1] not in out or far + got[0] < out[got[1]]:
+                out[got[1]] = far + got[0]
+        return out
 
     def _play(self, n: int, pattern: bytes,
               state: Tuple[Optional[int], int]) -> tuple:
@@ -227,6 +281,94 @@ class Parse(NamedTuple):
 
 def _so_far(step: tuple) -> int:
     return step[1][0]
+
+
+def price_laps(v: LapVoice, price: float) -> FrozenSet[bytes]:
+    """The patterns beside the window's to play the later laps with where each
+    costs `price`: a lap is gone through once, all the later ones side by side,
+    a place's new patterns being heard by every one of them."""
+    first = frozenset(v.own[:v.first])
+    each = len(v.places) // v.laps
+    late = range(v.first // each, v.laps)
+    # (distance and price so far, the patterns bought, per lap {the state it
+    # is in: its distance}); a lap comes from the one before as the original.
+    ways: List[tuple] = [(0.0, frozenset(), tuple(
+        {v.comes(k * each): 0} for k in late))]
+    for q in range(each):
+        plays = [(i, q + k * each) for i, k in enumerate(late)
+                 if q + k * each >= v.first]
+        if not plays:
+            continue
+        if q + late[0] * each == v.first:
+            ways = [(far, new, ({v.start: 0},) + on[1:])
+                    for far, new, on in ways]
+        offer = list(dict.fromkeys(
+            p for _, n in plays for p in (v.own[n], v.said.get(n))
+            if p is not None and p not in first))
+        # Rows that come again elsewhere in the lap have their patterns there.
+        had = [p for p in v.serves[plays[0][1]] if p in first]
+        best: Dict[tuple, tuple] = {}
+        for _, bought, on in ways:
+            old = had + [p for p in v.serves[plays[0][1]] if p in bought]
+            more = [p for p in offer if p not in bought]
+            after = {(i, p): v.step(n, p, on[i])
+                     for i, n in plays for p in old + more}
+            for k in range(min(BUYS, len(more)) + 1):
+                for buy in combinations(more, k):
+                    can = old + list(buy)
+                    if not can:
+                        continue
+                    now = list(on)
+                    for i, _ in plays:
+                        state: Dict[tuple, int] = {}
+                        for p in can:
+                            for at, far in after[i, p].items():
+                                if at not in state or far < state[at]:
+                                    state[at] = far
+                        now[i] = dict(sorted(state.items(),
+                                             key=lambda x: x[1])[:STATES])
+                    new = bought.union(buy)
+                    far = price * len(new) + sum(min(s.values()) for s in now)
+                    key = tuple(min(s, key=s.__getitem__) for s in now)
+                    if key not in best or far < best[key][0]:
+                        best[key] = (far, new, tuple(now))
+        ways = sorted(best.values(), key=lambda w: w[0])[:WAYS]
+    return ways[0][1] if ways else frozenset()
+
+
+def fill_laps(voices: List[LapVoice], room: int
+              ) -> Optional[Tuple[List[int], List[List[bytes]]]]:
+    """What `carry_laps` returns, with the patterns of the window and those
+    `price_laps` buys at one price for all the voices, the lowest at which
+    there is room for them; None where the window's alone are too many or do
+    not play the later laps."""
+    first = frozenset(p for v in voices for p in v.own[:v.first])
+    bare = [v.parse(first) for v in voices]
+    if len(first) > room or any(got is None for got in bare):
+        return None
+
+    def far(held: FrozenSet[bytes]) -> int:
+        return sum(v.parse(held).cost for v in voices)
+    # Nothing is worth more than all there is to take away.
+    low, high = 0.0, float(max(got.cost for got in bare))
+    fits, over = first, None
+    for _ in range(PRICES):
+        price = (low + high) / 2
+        held = first.union(*(price_laps(v, price) for v in voices))
+        if len(held) > room:
+            low, over = price, held
+        else:
+            high, fits = price, held
+        if len(held) == room:
+            break
+    # The next price asks a few too many: without those worth least.
+    while over is not None and len(over) > room:
+        out = [(far(over - {p}), p) for p in sorted(over - first)]
+        over = over - {min(out)[1]}
+    held = min((h for h in (fits, over) if h is not None), key=far)
+    got = [v.parse(held) for v in voices]
+    return [g.cost for g in got], [v.own[:v.first] + g.plays
+                                   for v, g in zip(voices, got)]
 
 
 def carry_laps(voices: List[LapVoice], held: FrozenSet[bytes], room: int

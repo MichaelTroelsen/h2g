@@ -97,6 +97,9 @@ def _arms(name: str, tmp_path: pathlib.Path):
     out = {}
     for arm, instrs in (("off", ()), ("gate_off", EVERY)):
         opts = fidelity._preset_opts(doc, name)
+        # v0.5.763: Food_Feud ships row_schedule and row_schedule_gap, which rewrite
+        # row lengths and note-end gaps; held off so this measures its own subject.
+        opts.update(row_schedule=False, row_schedule_gap=False)
         opts["gate_off_firstwave_instruments"] = instrs
         # A song the startup record phases takes this byte on every
         # instrument by itself (`convert`); the 'off' arm is the song without

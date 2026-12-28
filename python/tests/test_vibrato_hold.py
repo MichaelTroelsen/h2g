@@ -118,9 +118,12 @@ def _opts(name, on):
     doc = json.loads(PRESETS.read_text())
     # `slide_tie_row` is pinned off: it keys on a record's loop, which only the
     # held program gives, so a song that ships it would change the two arms'
-    # patterns by itself (Thanatos).
+    # patterns by itself (Thanatos). The row schedule is off in both arms: it
+    # adds a clone per tie delay only for a record with a vibrato pointer,
+    # which the held arm has none of.
     return dict(fidelity._preset_opts(doc, name), vibrato_hold=on,
-                slide_tie_row=False)
+                slide_tie_row=False, row_schedule=False,
+                row_schedule_gap=False)
 
 
 @needs_corpus

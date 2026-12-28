@@ -23,10 +23,17 @@ row's length: 3 frames after a row of 3, 2 after a row of 2. A KEYOFF is two
 calls more than that (its fetch call, and the note-init call the gate-off
 firstwave spends). Both players take the gatetimer from the instrument COLUMN
 on every tick 0 (player.s `mt_nonewpatt`, gplay.c TICK0), so a rest row that
-names another record changes the gatetimer and nothing else. The note's own
-record holds the shortest row's gatetimer, `row - 1`, and a longer last row
-names one shared record that holds its own; the row after it names the note's
-record again, before a shorter row could stall on it.
+names another record changes the gatetimer, and under an empty command the
+vibrato parameter. The note's own record holds the shortest row's gatetimer,
+`row - 1`, and a longer last row names one shared record that holds its own;
+the row after it names the note's record again, before a shorter row could
+stall on it.
+
+**An empty command is not always free** (`_speaking_blanks`): it puts the
+voice back on its instrument's vibrato, which is what ends a tie. A tempo is
+said on a voice that has nothing to end, the last row of a vibrating note keeps
+its effect under the gatetimer's record (`_hold_vibrato`), and a tie's vibrato
+delay is what the player's gate has left (`_tie_delays`).
 
 With `timer`, a row whose three command cells are all taken keeps the tempo in
 force and the next row that can say one takes the difference back
@@ -38,10 +45,12 @@ player's two counters run on through its loop and our orderlists cannot
 from __future__ import annotations
 
 import re
-from typing import Callable, Dict, List, Optional, Tuple
+from collections import Counter
+from typing import (AbstractSet, Callable, Dict, List, Optional, Sequence,
+                    Tuple)
 
 from ..sidfile import SidFile
-from .constants import (CMD_FUNKTEMPO, CMD_SETTEMPO, CMD_TONEPORTA,
+from .constants import (CMD_FUNKTEMPO, CMD_SETTEMPO, CMD_TONEPORTA, CMD_VIBRATO,
                         GT_FIRST_NOTE, GT_KEYOFF, GT_LAST_NOTE, GT_REST,
                         GT_TEMPO_INSTRUMENT, HEADER_LEN, OUTER_GATE,
                         OUTER_GATE_RTS, PACKED_PATTERN_LIMIT, SPEED_GATE,
@@ -56,6 +65,9 @@ _ROW_MAX_CALLS = 0x7F
 _ROW_MIN_CALLS = 3
 # How many play calls the counters are run for before a schedule is refused.
 _ROW_CALL_CAP = 1 << 20
+# The vibrato parameter's place in an instrument record, its delay behind it
+# (readme.txt, 6.1.3).
+_VIBRATO_AT = 5
 # The gate lead beside a KEYOFF row: the least a gatetimer can say.
 _ROW_GATETIMER = 1
 
@@ -192,11 +204,17 @@ class _Declined(Exception):
 
 def _plan_subtune(bodies: List[bytes], group: List[Tuple[int, bytes]],
                   frames: Callable[[int], Optional[List[int]]],
-                  multiplier: int, release: bool, timer: bool = False):
+                  multiplier: int, release: bool, timer: bool = False,
+                  vibrato: Sequence[Tuple[int, int]] = (),
+                  onset: Optional[int] = None):
     """`({(order offset, row): tempo}, {(order offset, row)} KEYOFFs, calls,
-    {(order offset, row): instrument column})` for one subtune's first pass
-    through its orderlists. With `timer` there are no KEYOFFs, and a column of
-    `-n` asks for the record that holds the gatetimer of an `n`-call row."""
+    {(order offset, row): instrument column}, {(order offset, row): (record,
+    vibrato delay, calls of a gatetimer's row or 0)})` for one subtune's first
+    pass through its orderlists: the last are clones to name there.
+    With `timer` there are no KEYOFFs, and a column of `-n` asks for the
+    record that holds the gatetimer of an `n`-call row. `vibrato` is each
+    record's vibrato parameter and delay, from number 1, and `onset` the call
+    of a note the player's own gate lets its vibrato start on."""
     laps = [_rg_lane(o, b, bodies, 1 << 16)[1] for o, b in group]
     lanes = [_rg_lane(o, b, bodies, max(laps))[0] for o, b in group]
 
@@ -249,8 +267,16 @@ def _plan_subtune(bodies: List[bytes], group: List[Tuple[int, bytes]],
         if again:
             raise _Declined("its second pass starts elsewhere in the gate's "
                             "cycle")
-        tempos, calls = _tempos_with_debt(lanes, cell, calls, visits, end)
-        return tempos, set(), calls, _timer_columns(lanes, cell, calls)
+        speaks = _speaking_blanks(group, bodies, lap, vibrato)
+        tempos, calls = _tempos_with_debt(lanes, cell, calls, visits, end,
+                                          speaks)
+        in_force = _records_in_force(group, bodies, lap)
+        columns = _timer_columns(lanes, cell, calls, in_force)
+        clones = _hold_vibrato(lanes, cell, calls, vibrato, columns, speaks,
+                               in_force, tempos)
+        clones.update(_tie_delays(lanes, cell, calls, vibrato, tempos, columns,
+                                  in_force, onset))
+        return tempos, set(), calls, columns, clones
     current = None
     # Past the last note the park still keeps the player's time, as far as a
     # row has a cell to say it in.
@@ -288,7 +314,7 @@ def _plan_subtune(bodies: List[bytes], group: List[Tuple[int, bytes]],
                 want = bool(ends and note == GT_REST and not named)
                 # Every visit of a row has to agree.
                 keyoffs[key] = keyoffs.get(key, want) and want
-    return tempos, {k for k, v in keyoffs.items() if v}, calls, {}
+    return tempos, {k for k, v in keyoffs.items() if v}, calls, {}, {}
 
 
 def _sched_loops_out_of_step(group: List[Tuple[int, bytes]], lanes,
@@ -304,14 +330,50 @@ def _sched_loops_out_of_step(group: List[Tuple[int, bytes]], lanes,
     return loops and (twice is None or twice[lap:] != twice[:lap])
 
 
+def _vibrato_of(vibrato: Sequence[Tuple[int, int]], ins: int) -> int:
+    return vibrato[ins - 1][0] if 0 < ins <= len(vibrato) else 0
+
+
+def _speaking_blanks(group: List[Tuple[int, bytes]], bodies: List[bytes],
+                     lap: int, vibrato: Sequence[Tuple[int, int]]) -> set:
+    """The `(order offset, row)` cells whose empty command does something.
+
+    Command 0 is not "no command": on every tick 0 it puts the voice back on
+    its instrument's vibrato (player.s `mt_tick0_0`). That is nothing where
+    the voice is there already, as a struck note leaves it (`mt_newnoteinit`
+    clears the effect), and it is what ends the toneportamento of a tied note
+    or a slide: a CMD_SETTEMPO in such a cell leaves the voice on the tie's
+    effect, still, for as long as the tempo commands go on (Shockway_Rider's
+    voice 0 lost 1225 of its vibrato steps in 180 s)."""
+    out: set = set()
+    for offset, order in group:
+        ins, state = 1, (0, _vibrato_of(vibrato, 1))
+        # Past the restart too: a pass begins on the state the last one left.
+        for entry, p, r in _rg_lane(offset, order, bodies, 2 * lap)[0]:
+            note, named, cmd, data = bodies[p][r * 4:r * 4 + 4]
+            ins = named or ins
+            own = (0, _vibrato_of(vibrato, ins))
+            if GT_FIRST_NOTE <= note <= GT_LAST_NOTE:
+                state = own
+            if cmd == 0:
+                if state != own:
+                    out.add((entry, r))
+                state = own
+            elif cmd <= CMD_VIBRATO:
+                state = (cmd, data)
+    return out
+
+
 def _tempos_with_debt(lanes, cell, calls: List[int],
-                      visits: Dict[Tuple[int, int], set], end: int
+                      visits: Dict[Tuple[int, int], set], end: int,
+                      speaks: AbstractSet[Tuple[int, int]] = frozenset()
                       ) -> Tuple[Dict[Tuple[int, int], Optional[int]],
                                  List[int]]:
     """`(tempos, the calls each row then lasts)`. A row with no free command
     cell keeps the tempo in force, and the next row that has one takes back
     what that row is off, so that the row after it starts on the player's call
-    again."""
+    again. An empty cell of `speaks` is taken only where no voice has another
+    (`_speaking_blanks`)."""
     plays: Dict[Tuple[int, int], int] = {}
     for lane in lanes:
         for at in lane:
@@ -346,10 +408,10 @@ def _tempos_with_debt(lanes, cell, calls: List[int],
                 tempos[key] = ask
                 said = True
         if not said and current != ask:
-            free = next((at for at in here if says(at)
-                         and (cell(at)[2:] == b"\0\0" or at in standing)
-                         and tempos.get((at[0], at[2]), ask) in (ask, None)),
-                        None)
+            free = min((at for at in here if says(at)
+                        and (cell(at)[2:] == b"\0\0" or at in standing)
+                        and tempos.get((at[0], at[2]), ask) in (ask, None)),
+                       key=lambda at: (at[0], at[2]) in speaks, default=None)
             if free is not None:
                 tempos[free[0], free[2]] = ask
                 said = True
@@ -368,11 +430,28 @@ def _tempos_with_debt(lanes, cell, calls: List[int],
     return tempos, played
 
 
-def _timer_columns(lanes, cell, calls: List[int]
+def _records_in_force(group: List[Tuple[int, bytes]], bodies: List[bytes],
+                      lap: int) -> Dict[Tuple[int, int], set]:
+    """`{(order offset, row): the records its plays have in force}`, 0 for a
+    row before the voice has named one. Over two passes: a voice comes back to
+    its opening rows with the record its last note left (ACE_II's voice 0
+    opens on 136 rows of rest)."""
+    out: Dict[Tuple[int, int], set] = {}
+    for offset, order in group:
+        held = 0
+        for entry, p, r in _rg_lane(offset, order, bodies, 2 * lap)[0]:
+            held = bodies[p][r * 4 + 1] or held
+            out.setdefault((entry, r), set()).add(held)
+    return out
+
+
+def _timer_columns(lanes, cell, calls: List[int],
+                   in_force: Dict[Tuple[int, int], set]
                    ) -> Dict[Tuple[int, int], int]:
     """The instrument columns that keep the gate off for a note's last row:
     `-n` on a last row of `n` calls, longer than the shortest, and the record
-    in force again on the row after it."""
+    in force again on the row after it, where every play of it has the same
+    one."""
     short = min(calls)
     # Per cell, what each of its visits asks: a column, or None to stay.
     asks: Dict[Tuple[int, int], set] = {}
@@ -405,21 +484,127 @@ def _timer_columns(lanes, cell, calls: List[int]
             continue
         after, held = next(iter(follows[key]))
         # The row after is named for every row that leads into it.
-        if all(follows.get(k) == {(after, held)} for k in before[after]):
+        if (in_force[after] == {held}
+                and all(follows.get(k) == {(after, held)}
+                        for k in before[after])):
             out[key] = want
             out[after] = held
     return out
 
 
-def _with_tempos(body: bytes, edits: Dict[int, int], keys,
+def _hold_vibrato(lanes, cell, calls: List[int],
+                  vibrato: Sequence[Tuple[int, int]],
+                  columns: Dict[Tuple[int, int], int],
+                  speaks: AbstractSet[Tuple[int, int]],
+                  in_force: Dict[Tuple[int, int], set],
+                  tempos: Dict[Tuple[int, int], Optional[int]]
+                  ) -> Dict[Tuple[int, int], Tuple[int, int, int]]:
+    """Restate the tempo in force on the last rows of a vibrating note that
+    name another record for its gatetimer.
+
+    An empty command reads the vibrato parameter of the record named on its
+    row, and the gatetimer's record has none. A command that says what already
+    holds leaves the voice's effect, and its delay count, as they are.
+
+    Where the empty command is what gives the voice its vibrato (`speaks`, the
+    second row of a tie of two) it stays, and the row asks for a clone of the
+    record in force that holds the gatetimer: returned."""
+    out: Dict[Tuple[int, int], Tuple[int, int, int]] = {}
+    for lane in lanes:
+        for i, at in enumerate(lane):
+            key = (at[0], at[2])
+            if columns.get(key, 0) >= 0 or cell(at)[2:] != b"\0\0":
+                continue
+            held = [k for k in in_force[key] if _vibrato_of(vibrato, k)]
+            if held and key not in speaks:
+                tempos.setdefault(key, calls[i])
+            elif held and not tempos.get(key) and len(in_force[key]) == 1:
+                out[key] = (held[0], vibrato[held[0] - 1][1], -columns[key])
+    return out
+
+
+def _tie_delays(lanes, cell, calls: List[int],
+                vibrato: Sequence[Tuple[int, int]],
+                tempos: Dict[Tuple[int, int], Optional[int]],
+                columns: Dict[Tuple[int, int], int],
+                in_force: Dict[Tuple[int, int], set], onset: Optional[int]
+                ) -> Dict[Tuple[int, int], Tuple[int, int, int]]:
+    """`{note cell: (record, delay, 0)}` of the tied notes whose vibrato the
+    record's own delay starts late, and in `columns` the record named again
+    on the row after each.
+
+    A tie (`3 00` on the note's row) reloads the vibrato delay and then keeps
+    the voice off the instrument's vibrato, which is what counts it down: the
+    count runs from the first empty command behind the note and the wobble
+    starts a row late (ACE_II, a gate of 4 frames: frame 7 of a tie behind a
+    row of 9 calls, frame 6 behind one of 6). The player's gate counts from
+    the fetch, tied or not, so the delay is what is left of `onset` there,
+    in calls that run effects (none on a row's tick 0)."""
+    if onset is None:
+        return {}
+    asks: Dict[Tuple[int, int], set] = {}
+    after: Dict[Tuple[int, int], Tuple[int, int]] = {}
+    for lane in lanes:
+        held = 1
+        for i, at in enumerate(lane):
+            note, named, cmd, data = cell(at)
+            held = named or held
+            key = (at[0], at[2])
+            want = None
+            if (GT_FIRST_NOTE <= note <= GT_LAST_NOTE
+                    and (cmd, data) == (CMD_TONEPORTA, 0)
+                    and _vibrato_of(vibrato, held) and vibrato[held - 1][1]):
+                delay = _delay_behind(lane, i, cell, calls, tempos, onset)
+                if delay is not None and delay != vibrato[held - 1][1]:
+                    want = (held, delay, 0)
+                    after[key] = (lane[i + 1][0], lane[i + 1][2])
+            asks.setdefault(key, set()).add(want)
+    out: Dict[Tuple[int, int], Tuple[int, int, int]] = {}
+    for key, wants in asks.items():
+        want = next(iter(wants))
+        if want is None or len(wants) != 1:
+            continue
+        # The next note may name no record: the tie's own delay ends here.
+        if (columns.get(key, want[0]) != want[0]
+                or in_force[after[key]] != {want[0]}):
+            continue
+        columns.setdefault(after[key], want[0])
+        out[key] = want
+    return out
+
+
+def _delay_behind(lane, i: int, cell, calls: List[int],
+                  tempos: Dict[Tuple[int, int], Optional[int]], onset: int
+                  ) -> Optional[int]:
+    """The delay that starts the vibrato of the tie on row `i` on call `onset`
+    of the note, or on the first call after it that can; None where the note
+    ends before its instrument's vibrato is asked for."""
+    at_call = calls[i]
+    waited = 0
+    counting = False
+    for j in range(i + 1, min(len(lane), len(calls))):
+        note, _named, cmd, _data = cell(lane[j])
+        key = (lane[j][0], lane[j][2])
+        if note != GT_REST or 0 < cmd <= CMD_VIBRATO:
+            break
+        counting = counting or (cmd == 0 and not tempos.get(key))
+        if counting:
+            # Effects run on calls 1..n - 1 of a row.
+            waited += max(0, min(calls[j] - 1, onset - at_call - 1))
+            if at_call + calls[j] > onset:
+                break
+        at_call += calls[j]
+    return min(waited + 1, 0xFF) if counting else None
+
+
+def _with_tempos(body: bytes, edits: Dict[int, bytes], keys,
                  renamed: Dict[int, int],
                  columns: Optional[Dict[int, int]] = None) -> bytes:
     out = bytearray(body)
     for r in range(len(out) // 4):
         out[r * 4 + 1] = renamed.get(out[r * 4 + 1], out[r * 4 + 1])
     for r, value in edits.items():
-        out[r * 4 + 2:r * 4 + 4] = (bytes((CMD_SETTEMPO, value))
-                                    if value else b"\0\0")
+        out[r * 4 + 2:r * 4 + 4] = value
     for r in keys:
         out[r * 4] = GT_KEYOFF
     for r, ins in (columns or {}).items():
@@ -452,15 +637,18 @@ def schedule_rows(blob: bytes, multiplier: int, speeds: Optional[SongSpeeds],
                   log: Optional[Callable[[str], None]] = None,
                   done: Optional[set] = None,
                   numbers: Optional[List[int]] = None,
-                  timer: bool = False) -> bytes:
+                  timer: bool = False,
+                  vibrato_onset: Optional[int] = None) -> bytes:
     """`blob` with each subtune's rows at the lengths its player gives them.
 
     A subtune is left alone where its rows are all one length, its counters are
     not read, it changes tempo itself, or a row that needs a command has no
     free cell. A position whose pattern another position wants otherwise gets
     a copy; a pattern the commands take past 256 packed bytes is cut in two.
-    `numbers` is the header's subtune behind each orderlist group (every one
-    of them where absent); `done` receives the subtunes written."""
+    `vibrato_onset` is the call of a note its player's vibrato starts on
+    (`_tie_delays`). `numbers` is the header's subtune behind each orderlist
+    group (every one of them where absent); `done` receives the subtunes
+    written."""
     if bytes(blob[:4]) != b"GTS5" or speeds is None:
         return bytes(blob)
     song = _RgSong(blob)
@@ -477,24 +665,37 @@ def schedule_rows(blob: bytes, multiplier: int, speeds: Optional[SongSpeeds],
     for _offset, order in written:
         orders.append((at, _sched_written_out(order)))
         at += len(orders[-1][1])
-    by_entry: Dict[int, Tuple[Dict[int, int], set]] = {}
+    by_entry: Dict[int, Tuple[Dict[int, bytes], set]] = {}
     named_at: Dict[int, Dict[int, int]] = {}    # order offset -> {row: column}
+    # order offset -> {row: (record, vibrato delay, gatetimer's row or 0)}
+    clone_at: Dict[int, Dict[int, Tuple[int, int, int]]] = {}
     scheduled: Dict[int, int] = {}
     seen_calls: set = set()
     refused: Dict[str, List[int]] = {}
+    from ..instrument_drop import _GATETIMER_AT, _GATETIMER_MASK, _RECORD_LEN
+    count = blob[song.instr_at]
+    recs = song.instr_at + 1
+    records = [bytearray(blob[recs + k * _RECORD_LEN:
+                              recs + (k + 1) * _RECORD_LEN])
+               for k in range(count)]
+    vibrato = [(rec[_VIBRATO_AT], rec[_VIBRATO_AT + 1]) for rec in records]
     for g in range(len(orders) // 3):
         try:
-            tempo_at, keys, calls, columns = _plan_subtune(
+            tempo_at, keys, calls, columns, clones = _plan_subtune(
                 bodies, orders[3 * g:3 * g + 3],
                 lambda n, s=numbers[g]: gate_rows(sid, speeds, s, n),
-                multiplier, release, timer)
+                multiplier, release, timer, vibrato,
+                vibrato_onset)
         except _Declined as why:
             refused.setdefault(str(why), []).append(numbers[g])
             continue
         scheduled[g] = len(calls)
         seen_calls.update(calls)
         for (entry, row), value in tempo_at.items():
-            by_entry.setdefault(entry, ({}, set()))[0][row] = value
+            by_entry.setdefault(entry, ({}, set()))[0][row] = (
+                bytes((CMD_SETTEMPO, value)) if value else b"\0\0")
+        for (entry, row), want in clones.items():
+            clone_at.setdefault(entry, {})[row] = want
         for entry, row in keys:
             by_entry.setdefault(entry, ({}, set()))[1].add(row)
         for (entry, row), ins in columns.items():
@@ -506,7 +707,6 @@ def schedule_rows(blob: bytes, multiplier: int, speeds: Optional[SongSpeeds],
                 for k, v in refused.items()))
         return bytes(blob)
 
-    from ..instrument_drop import _GATETIMER_AT, _GATETIMER_MASK, _RECORD_LEN
     # The records a scheduled subtune names take the one-call gatetimer: in
     # place, or on a clone where another subtune names them too.
     inside: set = set()
@@ -523,11 +723,6 @@ def schedule_rows(blob: bytes, multiplier: int, speeds: Optional[SongSpeeds],
                 scheduled_at.add(offset + j)
             else:
                 outside |= named
-    count = blob[song.instr_at]
-    recs = song.instr_at + 1
-    records = [bytearray(blob[recs + k * _RECORD_LEN:
-                              recs + (k + 1) * _RECORD_LEN])
-               for k in range(count)]
     renamed: Dict[int, int] = {}
     for k in sorted(inside):
         if not release or not 0 < k <= count:
@@ -549,8 +744,9 @@ def schedule_rows(blob: bytes, multiplier: int, speeds: Optional[SongSpeeds],
                     "is left")
             return bytes(blob)
 
-    # One record a length holds the gatetimer of a longer last row. Only its
-    # gatetimer is ever read: no note plays under it.
+    # One record a length holds the gatetimer of a longer last row. No note
+    # plays under it, but an empty command on its row reads its vibrato
+    # parameter (`_hold_vibrato`): none.
     timers: Dict[int, int] = {}
     for n in sorted({-ins for rows in named_at.values()
                      for ins in rows.values() if ins < 0}):
@@ -563,8 +759,33 @@ def schedule_rows(blob: bytes, multiplier: int, speeds: Optional[SongSpeeds],
         rec[0] = 0      # its AD, as number 63, would be a startup row's length
         rec[_GATETIMER_AT] = (rec[_GATETIMER_AT] & ~_GATETIMER_MASK & 0xFF
                               ) | (n - 1)
+        rec[_VIBRATO_AT] = 0
         records.append(rec)
         timers[-n] = len(records)
+
+    # A tie's own delay is a clone of its record (`_tie_delays`), and so is the
+    # gatetimer of a tie's vibrating last row (`_hold_vibrato`): the most asked
+    # for first, as far as there are numbers; number 63 is the startup record.
+    demand = Counter(want for rows in clone_at.values()
+                     for want in rows.values())
+    cloned: Dict[Tuple[int, int, int], int] = {}
+    for want in sorted(demand, key=lambda w: (-demand[w], w)):
+        if len(records) >= GT_TEMPO_INSTRUMENT - 1:
+            break
+        rec = bytearray(records[renamed.get(want[0], want[0]) - 1])
+        rec[_VIBRATO_AT + 1] = want[1]
+        if want[2]:
+            rec[_GATETIMER_AT] = (rec[_GATETIMER_AT] & ~_GATETIMER_MASK & 0xFF
+                                  ) | (want[2] - 1)
+        records.append(rec)
+        cloned[want] = len(records)
+    for entry, rows in clone_at.items():
+        for row, want in rows.items():
+            if want not in cloned and want[2]:
+                # No number left: the row says the vibrato itself, without
+                # what is left of its delay (Chain_Reaction, 63 records).
+                by_entry.setdefault(entry, ({}, set()))[0][row] = bytes(
+                    (CMD_VIBRATO, _vibrato_of(vibrato, want[0])))
 
     wanted: Dict[int, bytes] = {}       # order offset -> the body it needs
     users: Dict[int, List[int]] = {}    # pattern -> order offsets
@@ -579,8 +800,10 @@ def schedule_rows(blob: bytes, multiplier: int, speeds: Optional[SongSpeeds],
             wanted[at] = _with_tempos(
                 bodies[p], edits, keys,
                 renamed if at in scheduled_at else {},
-                {r: timers.get(i, renamed.get(i, i))
-                 for r, i in named_at.get(at, {}).items()})
+                {**{r: timers.get(i, renamed.get(i, i))
+                    for r, i in named_at.get(at, {}).items()},
+                 **{r: cloned[want] for r, want in clone_at.get(at, {}).items()
+                    if want in cloned}})
 
     out_patterns = list(bodies)
     number: Dict[bytes, int] = {}

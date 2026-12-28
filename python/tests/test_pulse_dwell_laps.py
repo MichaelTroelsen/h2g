@@ -99,7 +99,7 @@ def test_mozarts_later_laps_stand_nearer_the_original(monkeypatch):
     opts = fidelity._preset_opts(doc, "Mozart.sid")
     opts["pulse_dwell"] = True
     seen = {}
-    real, choose = pd.carry_laps, pd._choose_blocks
+    real, choose = pd.fill_laps, pd._choose_blocks
     blocks = []
 
     def pick(b, *a):
@@ -108,12 +108,12 @@ def test_mozarts_later_laps_stand_nearer_the_original(monkeypatch):
             blocks.append((sum(x.off(y) for x, y in zip(b, got)), b, got))
         return got
 
-    def carry(voices, held, room):
-        seen["got"] = real(voices, held, room)
+    def carry(voices, room):
+        seen["got"] = real(voices, room)
         seen["voices"], seen["room"] = voices, room
         return seen["got"]
     monkeypatch.setattr(pd, "_choose_blocks", pick)
-    monkeypatch.setattr(pd, "carry_laps", carry)
+    monkeypatch.setattr(pd, "fill_laps", carry)
     laid = {}
     lay = convert_module.lay_dwelling_loops
 

@@ -652,6 +652,13 @@ def main(argv=None) -> int:
              "Per song (a --presets entry's aligned_firstwave); off leaves "
              "every conversion byte-identical.")
     parser.add_argument(
+        "--testbit-firstwave", action="store_true",
+        help="--aligned-firstwave with a silent note-init frame: the test bit, "
+             "the record's own sync and ring bits and the gate clear ($08-$0E) "
+             "instead of its waveform. Implies --aligned-firstwave. Per song "
+             "(a --presets entry's testbit_firstwave); off leaves every "
+             "conversion byte-identical.")
+    parser.add_argument(
         "--named-firstwave", action="store_true",
         help="spend every instrument's note-init call on the record's "
              "waveform with the test bit and the gate CLEAR ($x8) instead of "
@@ -1371,6 +1378,7 @@ def main(argv=None) -> int:
                           ("--tie-restart", "tie_restart"),
                           ("--aligned-firstwave", "aligned_firstwave"),
                           ("--named-firstwave", "named_firstwave"),
+                          ("--testbit-firstwave", "testbit_firstwave"),
                           ("--pitch-tie-phase", "pitch_tie_phase"),
                           ("--pitch-lead-tie", "pitch_lead_tie"),
                           ("--drum-gate-off", "drum_gate_off"),
@@ -1573,6 +1581,7 @@ def main(argv=None) -> int:
                       tie_restart=args.tie_restart,
                       aligned_firstwave=args.aligned_firstwave,
                       named_firstwave=args.named_firstwave,
+                      testbit_firstwave=args.testbit_firstwave,
                       pitch_tie_phase=args.pitch_tie_phase,
                       pitch_lead_tie=args.pitch_lead_tie,
                       drum_gate_off=args.drum_gate_off,

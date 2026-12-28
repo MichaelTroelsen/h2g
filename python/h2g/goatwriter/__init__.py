@@ -91,6 +91,7 @@ from .hard_restart import (SINGLE_ROW_HARD_RESTART_TICKS,  # noqa: F401
 from .instruments import (_build_header, _field_bytes, _instruments_used,
                           _padded_name_bytes, gate_off_firstwave,
                           named_testbit_firstwave, record_envelope,
+                          silent_gate_off_firstwave,
                           adopter_firstwave, park_free_running,
                           _PLAIN_ZERO_WAVE_BLOCK, _is_plain_zero_block,
                           _table_length_byte, _write_instruments)  # noqa: F401
@@ -638,14 +639,17 @@ from .pulse_carry_stair import _notes  # noqa: F401
 from .pulse_dwell import (GT_MAX_PATTERN_ROWS, MODULATION_MAX,  # noqa: F401
                           MODULATION_MIN, PULSE_DWELL_SECONDS, Clock, Entry,
                           Loop, _apart, _Block, _blocks_of, _choose_blocks,
-                          _cut_lap, _enter, _first_lap_again, _lap_of,
-                          _lap_voice,
+                          _cut_lap, _cuts_of, _enter, _first_lap_again,
+                          _lap_of, _lap_voice,
                           _plan_voice, _read_voice, _Row, _rows_of,
-                          _share_widths, _song_of, _Voice, _ways_of,
+                          _say_laps, _share_widths, _song_of, _tick_of,
+                          _Voice, _ways_of,
                           lay_dwelling_loops, lay_loop, loop_calls, step_calls)
-from .pulse_dwell_laps import (OUTSIDE, STATES, STRETCHES,  # noqa: F401
-                               UNHEARD, WIDTHS, LapVoice, Parse, Tick,
-                               _so_far, _Way, _way, carry_laps)
+from .pulse_dwell_laps import (BUYS, OUTSIDE, PRICES,  # noqa: F401
+                               STATES, STRETCHES, UNHEARD, WAYS, WIDTHS,
+                               LapVoice, Parse, Tick, _so_far, _Way, _way,
+                               carry_laps, fill_laps, price_laps)
+from .pulse_dwell_said import Said, say_lap  # noqa: F401
 from .pulse_dwell_cover import (Ask, Cover, clone_notes,  # noqa: F401
                                 cover_table, name_rows, tie_rows,
                                 _asking_rows, _build, _COVERED,
@@ -708,11 +712,14 @@ from .row_gatetimer import (_RG_CHANNEL_TEMPO, _RG_FIRST_CALLS,  # noqa: F401
                             _RG_FUNK_STATES, _rg_calls, _rg_lane,
                             _rg_split_plays, _rg_ticks, _RgPlace, _RgSong,
                             fit_row_gatetimers, held_calls, HeldColumn)
-from .row_schedule import (_Declined, _expanded, _fits, _halves,
-                           _plan_subtune, _ROW_CALL_CAP, _ROW_GATETIMER,
+from .row_schedule import (_Declined, _expanded, _fits, _halves, _hold_vibrato,
+                           _plan_subtune, _records_in_force, _ROW_CALL_CAP,
+                           _ROW_GATETIMER,
                            _ROW_MAX_CALLS, _ROW_MIN_CALLS, _sched_orders,
                            _sched_loops_out_of_step, _sched_written_out,
-                           _tempos_with_debt, _timer_columns, _with_tempos,
+                           _speaking_blanks, _tempos_with_debt, _tie_delays,
+                           _delay_behind, _timer_columns,
+                           _VIBRATO_AT, _vibrato_of, _with_tempos,
                            gate_rows, schedule_rows)
 # Last: this module reads the finished song through `instrument_drop`, which
 # imports names from this package, so they must exist before it loads.

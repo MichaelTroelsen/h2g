@@ -40,9 +40,10 @@ all of 600 s is 427 patterns and 205 widths of two table rows, against 208 and
 * each later block is played by the stored one whose width stands nearest the
   original's, summed over its ticks, and the spare patterns go to the blocks
   that take the most of that distance away per pattern (`_choose_blocks`);
-* from there the later laps go pattern by pattern, the width carried from one
-  to the next, and patterns are exchanged while that brings it nearer
-  (`pulse_dwell_laps.carry_laps`).
+* where the first minutes' patterns play every later lap too, those go pattern
+  by pattern instead, the width carried from one to the next, and the spare
+  patterns are bought at one price for all the voices
+  (`pulse_dwell_laps.fill_laps`; else `carry_laps`, from the blocks).
 
 The distance is between the original's own register and ours; no scored column
 enters it. A cut that no longer falls inside a note also gives that note its
@@ -70,7 +71,8 @@ from .constants import (CMD_TONEPORTA, GT_FIRST_NOTE, GT_KEYOFF,
 from .pulse import (PACKED_PATTERN_LIMIT, _pulse_program, _setrow, is_hold,
                     packed_pattern_size)
 from .pulse_carry import _sim_at
-from .pulse_dwell_laps import LapVoice, Tick, carry_laps
+from .pulse_dwell_laps import LapVoice, Tick, carry_laps, fill_laps
+from .pulse_dwell_said import say_lap
 
 GT_MAX_PATTERN_ROWS = 128          # gcommon.h MAX_PATTROWS
 MODULATION_MAX = 0x7F              # a modulation row's signed speed, up
@@ -240,6 +242,7 @@ class _Voice:
         self.laps = 1
         self.source: List[List[int]] = []
         self.rows: List[_Row] = []
+        self.cuts: List[int] = []       # a lap in the fewest patterns
 
 
 def _rows_of(pattern: List[int]) -> int:
@@ -476,9 +479,14 @@ def _ways_of(v: _Voice, index: Dict[Entry, int], default: dict
         return most[b] - most[a] < PACKED_PATTERN_LIMIT or all(
             packed_pattern_size([tuple(r) for r in song[k + a:k + b]])
             <= PACKED_PATTERN_LIMIT for k in range(0, total, lap))
+    # Not at a note of a record that does not sweep: Mozart would go in two
+    # patterns a lap fewer, but a later pass that reads one pattern at a time
+    # then bends a few of its notes another way, from the first minute on.
     notes = [x.tick for x in v.rows if x.note and x.tick < lap]
+    every = _cut_lap(lap, v.plays + notes, free, fits)
+    v.cuts = every[0] if every else []
     cut = [_blocks_of(v, c, free, song, theirs, ours)
-           for c in _cut_lap(lap, v.plays + notes, free, fits)
+           for c in every
            if free & set(c[:-1])
            and v.laps * (len(c) - 1) + 2 <= MAX_TRACK_LEN - 1]
     return [(blocks, _first_lap_again(v, blocks)) for blocks in cut]
@@ -569,22 +577,52 @@ def _choose_blocks(blocks: List[_Block], others: List[_Block], window: float,
     return [every[t] for t in takes]
 
 
-def _lap_voice(v: _Voice, blocks: List[_Block], index: Dict[Entry, int],
-               default: dict, period: int, window: float) -> LapVoice:
-    """The voice for `carry_laps`, cut as `blocks` cut it."""
+def _cuts_of(v: _Voice, blocks: List[_Block]) -> List[int]:
+    """The rows `blocks` cut a lap of the voice at."""
     cuts, at = [0], 0
     for p in (p for b in blocks if b.voice == v.ti for p in b.plays):
         at += len(p) // 4
         if at <= v.lap:
             cuts.append(at)
+    return cuts
+
+
+def _tick_of(x: _Row, entry: Optional[Entry], default: dict) -> Tick:
+    """The row as `carry_laps` reads it with `entry` on it. A note whose
+    command column is taken starts on its record's own pointer."""
+    e = entry or (default[x.num] if x.note else None)
+    return Tick(e.loop.sign if e else None, x.loop.step if x.moves else 0,
+                entry.width if entry else None, x.width)
+
+
+def _say_laps(v: _Voice, voice: LapVoice, ways: Callable,
+              index: Dict[Entry, int], default: dict) -> None:
+    """Every pattern past the window said over (`say_lap`), for `voice`."""
+    from ..patterns import CMD_SETPULSEPTR
+    at = {x.tick: x for x in v.rows}
+    for n in range(voice.first, len(voice.places)):
+        rows = [at.get(t) for t in range(*voice.places[n])]
+        got = say_lap(rows, ways, default, voice.least, voice.most)
+        if got is None:
+            continue
+        song = []
+        for t, x, e in zip(range(*voice.places[n]), rows, got.entries):
+            row = list(v.source[t % v.lap])
+            if e is not None and not (x.note and e == default[x.num]):
+                row[2:] = [CMD_SETPULSEPTR, index[e]]
+            song.append(tuple(row))
+        if packed_pattern_size(song) <= PACKED_PATTERN_LIMIT:
+            voice.say(n, bytes(sum(map(list, song), [])),
+                      [x and _tick_of(x, e, default)
+                       for x, e in zip(rows, got.entries)])
+
+
+def _lap_voice(v: _Voice, cuts: List[int], index: Dict[Entry, int],
+               default: dict, period: int, window: float) -> LapVoice:
+    """The voice for `carry_laps`, a lap cut at `cuts`."""
     ticks: List[Optional[Tick]] = [None] * (v.lap * v.laps)
     for x in v.rows:
-        # A note whose command column is taken starts on its record's own
-        # pointer.
-        e = x.entry or (default[x.num] if x.note else None)
-        ticks[x.tick] = Tick(e.loop.sign if e else None,
-                             x.loop.step if x.moves else 0,
-                             x.entry.width if x.entry else None, x.width)
+        ticks[x.tick] = _tick_of(x, x.entry, default)
     plain, live = [], 0             # the rows, and what each note plays on
     for row in v.source * v.laps:
         live = row[1] or live
@@ -790,10 +828,35 @@ def lay_dwelling_loops(sid, det, instr_used: int, multiplier: int, plan: tuple,
     # what the pattern plays.
     period = lcm(*(len(speeds[e.loop]) // clocks[e.loop.group].row_calls
                    for e in index))
-    laps = [_lap_voice(v, blocks, index, default, period, window[v.ti])
+
+    known: Dict[tuple, tuple] = {}
+
+    def ways_at(x: _Row) -> tuple:
+        # A loop goes round in a frame's ticks at most (`loop_calls`).
+        key = (x.loop.step, x.loop.group, x.note, x.moves,
+               x.tick % multiplier)
+        if key in known:
+            return known[key]
+        out = []
+        for loop in (x.loop._replace(sign=1), x.loop._replace(sign=-1)):
+            plain, sets = (_enter(x, loop, w, clocks[loop.group],
+                                  speeds[loop]) for w in (None, 0))
+            out.append((plain if plain in index else None,
+                        said.get(shape(sets), ())))
+        known[key] = tuple(out)
+        return known[key]
+    # A lap in the fewest patterns leaves the later ones the most, and what
+    # they play is filled up from the window's own.
+    laps = [_lap_voice(v, v.cuts, index, default, period, window[v.ti])
             for v in voices]
-    carried = carry_laps(laps, frozenset(p for voice in laid for p in voice),
-                         room)
+    for v, voice in zip(voices, laps):
+        _say_laps(v, voice, ways_at, index, default)
+    carried = fill_laps(laps, room)
+    if carried is None:
+        laps = [_lap_voice(v, _cuts_of(v, blocks), index, default, period,
+                           window[v.ti]) for v in voices]
+        carried = carry_laps(laps, frozenset(p for voice in laid
+                                             for p in voice), room)
     if carried is not None:
         laid = carried[1]
 

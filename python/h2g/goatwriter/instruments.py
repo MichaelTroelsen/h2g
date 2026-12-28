@@ -180,6 +180,18 @@ def gate_off_firstwave(waveform: int) -> int:
     return fw if fw & 0xF0 and fw < 0xFE else FIRSTWAVE_TESTBIT
 
 
+def silent_gate_off_firstwave(waveform: int) -> int:
+    """`gate_off_firstwave`'s byte with no waveform selected: the test bit,
+    the record's own sync and ring bits (`waveform & $06`), gate CLEAR.
+
+    The frame is silent as `FIRSTWAVE_TESTBIT`'s is -- no select bit, the
+    oscillator held -- but the gate is off, as the original's is until the
+    note's fetch call, so it is spent like the other gate-off bytes
+    (`testbit_firstwave`, which takes `aligned_firstwave`'s gatetimer trim).
+    """
+    return FIRSTWAVE_DRUM_INIT | (waveform & 0x06)
+
+
 def named_testbit_firstwave(waveform: int) -> int:
     """The firstwave byte that keeps `FIRSTWAVE_TESTBIT`'s test bit and still
     lets siddump NAME the frame: the record's waveform with the test bit set
@@ -205,7 +217,8 @@ def named_testbit_firstwave(waveform: int) -> int:
 
 
 def adopter_firstwave(data, base: int, det: Detection, sfx_drum: bool,
-                      named_firstwave: bool, two_stage: bool = False) -> int:
+                      named_firstwave: bool, two_stage: bool = False,
+                      testbit_firstwave: bool = False) -> int:
     """The firstwave byte of a `gate_off_firstwave_instruments` adopter's
     record at `base` -- the one decision `_write_instruments` and
     `park_free_running` must agree on."""
@@ -213,6 +226,11 @@ def adopter_firstwave(data, base: int, det: Detection, sfx_drum: bool,
     # byte, so the frame is nameable and still resets the oscillator.
     firstwave = (named_testbit_firstwave if named_firstwave
                  else gate_off_firstwave)(data[base + 2])
+    # `testbit_firstwave`: the same record, the same gate, no waveform. A
+    # record with none to begin with keeps what it has (`$09`, or the
+    # free-running `$01` and the cases below).
+    if testbit_firstwave and firstwave & 0xF0 and firstwave < 0xFE:
+        firstwave = silent_gate_off_firstwave(data[base + 2])
     if (sfx_drum and firstwave == FIRSTWAVE_FREERUN
             and det.effect_bit80 == "sfx" and data[base + 7] & 0x80):
         # **The drum-alone record's init call keeps the gate CLEAR
@@ -338,7 +356,8 @@ def _write_instruments(out: bytearray, sid: SidFile, det: Detection,
                        sfx_drum: bool = False,
                        strike_entries: Optional[List[tuple]] = None,
                        two_stage: bool = False,
-                       release_ticks: Optional[dict] = None) -> int:
+                       release_ticks: Optional[dict] = None,
+                       testbit_firstwave: bool = False) -> int:
     out.append(instr_used)
     # **THIS ONE BYTE COSTS EVERY NOISE RUN ITS FIRST FRAME, and Action Biker
     # is where that was finally measured** (v0.5.453). `FIRSTWAVE_TESTBIT` is
@@ -602,7 +621,8 @@ def _write_instruments(out: bytearray, sid: SidFile, det: Detection,
             firstwave = (data[base + 2] | 0x01) & 0xFF
         elif gt_number in gate_off_firstwave_instruments:
             firstwave = adopter_firstwave(data, base, det, sfx_drum,
-                                          named_firstwave, two_stage)
+                                          named_firstwave, two_stage,
+                                          testbit_firstwave)
             own_gate_clear = (gate_clear_firstwave and data[base + 2] & 0xF0
                               and not data[base + 2] & 0x01
                               and data[base + 2] < 0xFE)

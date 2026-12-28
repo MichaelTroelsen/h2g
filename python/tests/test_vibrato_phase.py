@@ -174,7 +174,10 @@ def test_ace_ii_notes_start_in_all_eight_phases():
 
 def opts_for(name):
     doc = json.load(open(REPO_ROOT / "presets.json"))
-    return fidelity._preset_opts(doc, name)
+    # v0.5.763: ACE_II ships row_schedule and row_schedule_gap, which rewrite
+    # row lengths and note-end gaps; held off so this measures its own subject.
+    return {**fidelity._preset_opts(doc, name),
+            "row_schedule": False, "row_schedule_gap": False}
 
 
 @needs_corpus

@@ -18449,3 +18449,30 @@ Pinned by `tests/test_gate_gap_swell.py`, `tests/test_past_table_vibrato.py` and
 Moves the wrong way. Nemesis_the_Warlock's `bend` .992 -> .967 at 600 s: matched frame by frame, voice 0 has 20 extra pitch changes for 200 and misses 52 for 242, and the mean distance falls on all three voices. Zoolook's slides 5866 -> 5476 and `travel` .787 -> .772 (voice 0 misses 955 pitch changes for 855), `sync` .992 -> .968. Deep_Strike's `bend` .701 -> .686 and cutoff sweep 1.031 -> 1.057; 1808 of voice 2's pitch changes come more than a frame off, while the mean distance falls on all three voices. Thanatos' tie agreement .949 -> .849, a column that reads .68 to .95 when the same song starts one or two calls later.
 
 Pinned by `tests/test_row_schedule_gap.py` and `tests/test_pass_fill_nemesis.py`. (v0.5.762, historical.)
+
+### 7.NEW The empty cell that ended a slide, and a silent init frame (round 74)
+
+**A row's own tempo must not take a cell that speaks (`row_schedule`).** An empty command cell is what ends a tie's toneportamento and lets the vibrato run (`player.s` `mt_tick0_0`). The schedule wrote its tempo into the first voice's empty cell, so that voice stood still: Shockway_Rider missed 7248 of the original's pitch changes on voice 0 in ten minutes, against 0 without the option. The tempo now goes to a voice whose empty cell ends nothing. Three more causes were in the same pass: the record holding a longer last row's gatetimer copied record 1's vibrato; a tied note's vibrato delay counted from the row after the note, 2 to 3 frames late; and rows before a voice's first note named record 1 on the second lap. Missed pitch changes on voice 0 at 600 s, option off / before / after: Shockway_Rider 0 / 7248 / 0, Lightforce 16 / 1750 / 15, ACE_II 129 / 829 / 4, Chain_Reaction 132 / 457 / 116, Saboteur_II 15 / 238 / 0, Food_Feud 9 / 172 / 8. The six songs held in round 73 now ship it.
+
+**An init frame with the test bit and no gate (`testbit_firstwave`, Rasputin).** The note-init call writes `$08` plus the record's own sync and ring bits, so the gate stays clear until the pitch's own frame, as the player has it. `fidelity.py` forgives that frame as it does `$09`, only when it is our own init frame, silent, written on that frame, and the original does not set the test bit there; no other song's printed columns move.
+
+**A later lap's pattern sets its own width (Mozart).** A pattern bought for one lap kept the width error it was entered with. It now sets the width where its record comes on, using commands the pulse table already holds, and the three voices buy patterns by the register distance each one removes. The distance summed past minute 3 falls 13.9%.
+
+| Song | aud, 180 s | aud, 600 s | aud, 180-600 s |
+|---|---|---|---|
+| Chain_Reaction | .9425 -> .9511 | .9428 -> .9496 | .9425 -> .9490 |
+| Food_Feud | .9522 -> .9567 | same | .9551 -> .9591 |
+| Saboteur_II | .9540 -> .9570 | same | .9551 -> .9565 |
+| ACE_II | .9557 -> .9570 | .9543 -> .9562 | .9540 -> .9558 |
+| Lightforce | .9569 -> .9581 | .9488 -> .9501 | .9457 -> .9465 |
+| Shockway_Rider | .9542 -> .9553 | .9540 -> .9546 | .9537 -> .9545 |
+| Mozart | .9632 -> .9632 | .9491 -> .9508 | .9433 -> .9456 |
+| Rasputin | .9376 -> .9377 | .9330 -> .9345 | .9311 -> .9333 |
+| Zoolook | .9525 -> .9525 | .9525 -> .9525 | .9527 -> .9522 |
+| Deep_Strike | .9562 -> .9537 | .9534 -> .9529 | .9523 -> .9520 |
+
+Moves the wrong way. Deep_Strike's `aud`, with its mean pitch distance smaller on all three voices; the old build wobbled released notes the original holds still. Chain_Reaction's `bend` .698 -> .646 and `travel` .772 -> .707, ACE_II's `tie` .986 -> .953, Food_Feud's `bend` .863 -> .830, Saboteur_II's `bend` .821 -> .781 and Lightforce's gate .997 -> .994 at 600 s. Read on every play call instead of once a frame, most of the travel falls nearly vanish; Saboteur_II voice 0's (72864 -> 68184 at 180 s) is real. Rasputin's `loud` .979 -> .977. Mozart falls in three of the seven minutes after the third.
+
+**The write order that keeps three gaps wrong.** Zoids, Gerry_the_Germ and Chimera score worse with an exact release gap because the note-init call writes the record's sustain and release while the gate is still clear, and the envelope counter then has to wrap. The original writes them after the gate edge in the same call; Goattracker writes AD, SR, PW, FREQ, WAVE in that order in every call, so it cannot.
+
+Pinned by `tests/test_row_schedule_gap.py`, `tests/test_testbit_firstwave.py` and `tests/test_pulse_dwell_said.py`. (v0.5.763, historical.)

@@ -6519,18 +6519,43 @@ def _ours_firstwave_frame(t: list[int], f: int) -> bool:
     return (not t[f] & 0xF0) and bool(t[f] & WF_TEST) and bool(t[f] & GATE_BIT)
 
 
-def _ctrl_stats(pairs: list[tuple[list[int], list[int]]], lag: int) -> dict:
+def _ours_silent_init_frame(t: list[int], attacks: set[int], f: int) -> bool:
+    """The gate-CLEAR spelling of our `$09` frame (`testbit_firstwave`'s
+    `$08`-`$0E`), forgiven only as our own init frame and only while silent:
+    no waveform selected with the test bit set, our attack on the very next
+    frame, and written on this frame -- the same byte on the frame before is
+    a held silence (a rest's test bit), which is charged as before."""
+    return (not t[f] & GATE_BIT and _is_firstwave_frame(t, attacks, f)
+            and (f == 0 or t[f - 1] != t[f]))
+
+
+def _ctrl_stats(pairs: list[tuple[list[int], list[int]]], lag: int,
+                attacks: list[set[int]] | None = None) -> dict:
     """`ctrl_bits_compare`'s arithmetic on per-voice (orig, ours) $D404
     timelines, unaligned. Ours has its firstwave frames' test bit cleared
     first, so the `$09` that opens each note is charged to neither the test
-    count nor `ctrl`."""
+    count nor `ctrl`.
+
+    `attacks` is our voices' attack frames. With them the gate-CLEAR form of
+    the same frame is uncharged too (`_ours_silent_init_frame`), except where
+    the original sets the bit on the aligned frame itself. A test bit
+    anywhere else with the gate clear -- a silenced rest, a drum's tail -- is
+    charged as before. The `--vice` path passes none and forgives `$09`
+    alone."""
     o = {"sync": 0, "ring": 0, "test": 0}
     u = {"sync": 0, "ring": 0, "test": 0}
     fw = agree = total = 0
-    for ta, tb in pairs:
+    for vi, (ta, tb) in enumerate(pairs):
         tb = list(tb)
+        att = attacks[vi] if attacks else set()
         for f in range(len(tb)):
-            if _ours_firstwave_frame(tb, f):
+            # The gate-clear spelling is ours only where the original does
+            # not set the bit on that frame itself: where it does (a release
+            # that sets test, a drum's own `$08`) the two agree.
+            if (_ours_firstwave_frame(tb, f)
+                    or (_ours_silent_init_frame(tb, att, f)
+                        and not (0 <= f - lag < len(ta)
+                                 and ta[f - lag] & WF_TEST))):
                 tb[f] &= ~WF_TEST
                 fw += 1
         for side, t in ((o, ta), (u, tb)):
@@ -6566,8 +6591,9 @@ def ctrl_bits_compare(orig: list[Voice], ours: list[Voice], nframes: int,
     three bits a frame.
 
     The `$09` firstwave frame opening each of our notes
-    (`_ours_firstwave_frame`) carries the test bit by construction and is not
-    charged; `our_test_firstwave_frames` counts them. A test bit the ORIGINAL
+    (`_ours_firstwave_frame`), or its gate-clear spelling on the frame before
+    our attack, carries the test bit by construction and is not charged;
+    `our_test_firstwave_frames` counts them. A test bit the ORIGINAL
     sets is always charged. Caveat: under `no_test_restart` our firstwave is
     `$FF`-shaped (a waveform plus every control bit) and IS charged, ring and
     sync included -- that is the converter writing bits the player did not.
@@ -6575,7 +6601,8 @@ def ctrl_bits_compare(orig: list[Voice], ours: list[Voice], nframes: int,
     return _ctrl_stats(
         [(register_timeline(a.wf_events, nframes),
           register_timeline(b.wf_events, nframes))
-         for a, b in zip(orig, ours)], lag)
+         for a, b in zip(orig, ours)], lag,
+        [set(b.attack_frames) for b in ours])
 
 
 def _volume_stats(ta: list[int], tb: list[int]) -> dict:

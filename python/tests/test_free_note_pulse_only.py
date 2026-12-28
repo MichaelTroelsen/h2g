@@ -65,8 +65,11 @@ def _convert(name, pulse_only=True, **over):
         # clones are appended after (and renumber behind) the free-note
         # variants; this file measures the variants alone, so it is held off
         # (the free-note log line is the same either way).
+        # v0.5.763: Lightforce and Saboteur_II ship row_schedule and row_schedule_gap, which rewrite
+        # row lengths and note-end gaps; held off so this measures its own subject.
         sng = convert(str(CORPUS / name), log=lines.append,
                       **{**_preset_opts(name), "prev_class_firstwave": False,
+                         "row_schedule": False, "row_schedule_gap": False,
                          **over})
     finally:
         NP.free_note_attack_bits = real

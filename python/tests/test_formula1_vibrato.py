@@ -151,11 +151,14 @@ def test_deep_strike_keeps_its_delay_under_the_onset():
     program, so `vibrato_onset` leaves its delays at the floor's 4."""
     path = CORPUS / "Deep_Strike.sid"
     # Deep_Strike ships vibrato_early_delay (v0.5.678), one call earlier
-    # again (delay 3); this test reads vibrato_onset's floor alone.
+    # again (delay 3), and row_schedule_gap, whose tied notes name clones with
+    # delays of their own; this test reads vibrato_onset's floor alone.
     off = _vibrato_records(_song(path, vibrato_onset=False,
-                                 vibrato_early_delay=False))
+                                 vibrato_early_delay=False,
+                                 row_schedule_gap=False))
     on = _vibrato_records(_song(path, vibrato_onset=True,
-                                vibrato_early_delay=False))
+                                vibrato_early_delay=False,
+                                row_schedule_gap=False))
     assert off and {n: r.vib_delay for n, r in on.items()} == {
         n: r.vib_delay for n, r in off.items()} == {n: 4 for n in off}
 

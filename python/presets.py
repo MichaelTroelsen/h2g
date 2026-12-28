@@ -1063,6 +1063,11 @@ EXCLUDED_FROM_ALWAYS = {
     # Pinned with the songs whose gap was a call short, which
     # `max_hard_restart` reaches, in tests/test_gate_gap_swell.py.
     "aligned_firstwave",
+    # `testbit_firstwave`: `aligned_firstwave` with the init frame silent (the
+    # test bit, the record's sync and ring bits, gate clear; convert()'s
+    # docstring). Off by default and per song, as the option it implies is. A
+    # song entry `"testbit_firstwave": true`.
+    "testbit_firstwave",
     # `named_firstwave`: the init call's frame names the pitch step it carries
     # (convert()'s docstring). Off by default and per song: it moves the gate
     # rise onto the pitch's frame, which moves `gate` both ways, and at -S1 the

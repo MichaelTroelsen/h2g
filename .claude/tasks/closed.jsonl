@@ -2289,3 +2289,7 @@
 {"id":"gate-gap-that-varies-inside-the-song","title":"Notes that swell early or late where the original releases by different lengths","closed_by":"70e8c51","reason":"Round 73 joined (runs.jsonl); merged for the landing after v0.5.761."}
 {"id":"gate-gap-short-of-the-original","title":"Songs whose release is one or two calls too short and no setting lengthens","closed_by":"70e8c51","reason":"Round 73 joined (runs.jsonl); merged for the landing after v0.5.761."}
 {"id":"rasputin-gate-gap-records","title":"Rasputin: keep the exact release and drop the records it hurts","closed_by":"70e8c51","reason":"Round 73 joined (runs.jsonl); merged for the landing after v0.5.761."}
+{"id":"row-schedule-gap-lost-pitch-steps","title":"Voice 0 loses vibrato steps when rows play three, three and two frames","closed_by":"e0babd6","reason":"Round 74 joined (runs.jsonl); merged for the landing after v0.5.762."}
+{"id":"rasputin-testbit-init-frame","title":"Rasputin: a silent first frame spelled with the test bit alone","closed_by":"e0babd6","reason":"Round 74 joined (runs.jsonl); merged for the landing after v0.5.762."}
+{"id":"exact-gap-that-costs-aud","title":"Zoids, Gerry_the_Germ and Chimera sound worse when their release is exact","closed_by":"e0babd6","reason":"Round 74 joined (runs.jsonl); merged for the landing after v0.5.762."}
+{"id":"mozart-dwell-copies-that-can-be-shared","title":"Mozart: pulse copies that differ too little to need a pattern each","closed_by":"e0babd6","reason":"Round 74 joined (runs.jsonl); merged for the landing after v0.5.762."}

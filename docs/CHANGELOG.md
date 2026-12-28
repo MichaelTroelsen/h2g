@@ -4,6 +4,10 @@ Versioning: the single source of truth is `__version__` in
 `python/h2g/__init__.py`. Bump the patch on every commit with
 `python python/bump_version.py "short description"`.
 
+## 0.5.763 — 2026-12-28
+
+- Round 74: the vibrato steps the row schedule lost, 600 s aud: Chain_Reaction .9428 -> .9496, Food_Feud .9522 -> .9567, Saboteur_II .9540 -> .9570, ACE_II .9543 -> .9562, Mozart .9491 -> .9508, Rasputin .9330 -> .9345, Lightforce .9488 -> .9501, Shockway_Rider .9540 -> .9546
+
 ## 0.5.762 — 2026-12-28
 
 - Round 73: release gaps as long as the player's last row, 600 s aud: Zoolook .9405 -> .9525, Nemesis_the_Warlock .9580 -> .9640, Deep_Strike .9487 -> .9535, Thanatos .9587 -> .9614, Kings_of_the_Beach_ingame .9495 -> .9520

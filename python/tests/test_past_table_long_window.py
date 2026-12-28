@@ -79,7 +79,10 @@ def _layout_diffs(name: str, clone: bool, tmp_path: Path):
             # vibrato_phase (shipped on Saboteur_II since v0.5.683) builds
             # clones of its own whose layout this perturbation moves; held
             # off so the check measures the past-table clone alone.
+            # v0.5.763: Saboteur_II ships row_schedule and row_schedule_gap, which rewrite
+            # row lengths and note-end gaps; held off so this measures its own subject.
             kw = dict(fidelity._preset_opts(doc, name), vibrato_phase=False,
+                      row_schedule=False, row_schedule_gap=False,
                       **extra)
             blob = C.convert(str(corpus / name), log=lambda m: None, **kw)
             wd = tmp_path / f"{name}_{'clone' if clone else 'noclone'}_{tag}"

@@ -25,9 +25,11 @@ from h2g import vibrato_phase as vp  # noqa: E402
 from h2g.convert import convert  # noqa: E402
 from h2g.goatwriter import row_schedule as rs  # noqa: E402
 from h2g.goatwriter.arpeggio import _init_cells  # noqa: E402
-from h2g.goatwriter.constants import CMD_TONEPORTA  # noqa: E402
+from h2g.goatwriter.constants import (CMD_SETTEMPO,  # noqa: E402
+                                      CMD_TONEPORTA, CMD_VIBRATO)
 from h2g.instrument_drop import _RECORD_LEN  # noqa: E402
 from h2g.sidfile import load_sid  # noqa: E402
+import h2g.convert as cv  # noqa: E402
 from test_row_schedule import _rows, _struck, _subtune  # noqa: E402
 
 _BUILT: dict = {}
@@ -178,3 +180,137 @@ def test_the_timer_record_strikes_nothing():
     named = [body[r * 4] for body in song.bodies
              for r in range(len(body) // 4) if body[r * 4 + 1] == count]
     assert named and not any(_struck(n) for n in named)
+
+
+# --- what a command column says when it is empty -------------------------
+
+def _effects(blob, laps=2):
+    """Per voice, `((effect, parameter), instrument, struck)` after each row's
+    tick 0 over `laps` passes of subtune 0 (player.s: `mt_newnoteinit` clears
+    the effect, command 0 is the named record's vibrato, 5-F leave it)."""
+    song = rs._RgSong(blob)
+    param = {k + 1: blob[song.instr_at + 1 + k * _RECORD_LEN + 5]
+             for k in range(blob[song.instr_at])}
+    orders = rs._sched_orders(blob)[:3]
+    lap = max(rs._rg_lane(o, b, song.bodies, 1 << 16)[1] for o, b in orders)
+    out = []
+    for o, b in orders:
+        ins, state, seen = 1, (0, 0), []
+        for _entry, p, r in rs._rg_lane(o, b, song.bodies, laps * lap)[0]:
+            note, named, cmd, data = song.bodies[p][r * 4:r * 4 + 4]
+            ins = named or ins
+            if _struck(note):
+                state = (0, param[ins])
+            if cmd == 0:
+                state = (0, param[ins])
+            elif cmd <= CMD_VIBRATO:
+                state = (cmd, data)
+            # Parameter 0 is no vibrato, by either command.
+            seen.append(((0, 0) if state in ((0, 0), (CMD_VIBRATO, 0))
+                         else state, ins, _struck(note)))
+        out.append(seen)
+    return out
+
+
+def _both_sides(name):
+    """The song as the schedule got it and as it left it."""
+    key = ("sides", name)
+    if key not in _BUILT:
+        sides = []
+        real = cv._schedule_rows
+
+        def spy(blob, *args, **kw):
+            res = real(blob, *args, **kw)
+            sides.append((bytes(blob), bytes(res)))
+            return res
+
+        cv._schedule_rows = spy
+        try:
+            _BUILT.pop((name, (("row_schedule", True),
+                               ("row_schedule_gap", True))), None)
+            _on(name)
+        finally:
+            cv._schedule_rows = real
+        _BUILT[key] = sides[-1]
+    return _BUILT[key]
+
+
+@needs_corpus
+@pytest.mark.parametrize("name, spoken", [
+    ("Shockway_Rider.sid", 0), ("Lightforce.sid", 0), ("ACE_II.sid", 0),
+    ("Food_Feud.sid", 0), ("Deep_Strike.sid", 0), ("Zoolook.sid", 0),
+    # Rows whose three voices all need their cell, two passes of them.
+    ("Saboteur_II.sid", 24),
+])
+def test_the_schedule_leaves_every_voice_its_effect(name, spoken):
+    """A tempo command in the cell that ends a tie kept the voice still for as
+    long as the tempos went on: Shockway_Rider's voice 0 missed 7248 of the
+    original's pitch changes in 600 s, 0 with the option off."""
+    before, after = map(_effects, _both_sides(name))
+    off = 0
+    for voice, was in enumerate(before):
+        first = next(i for i, (_s, _i, note) in enumerate(was) if note)
+        for (state, _i, _n), (now, _j, _m) in zip(was[first:],
+                                                  after[voice][first:]):
+            # `4 p` is the instrument's vibrato without its delay (no number
+            # was left for the record that would hold it).
+            if now != state and now != (CMD_VIBRATO, state[1]):
+                off += 1
+    assert off <= spoken
+
+
+@needs_corpus
+def test_the_second_pass_opens_on_the_record_the_first_left():
+    # ACE_II's voice 0 opens on 136 rows of rest. Named there, record 1 took
+    # the vibrato from the note the second pass comes in on: 177 changes.
+    before, after = _both_sides("ACE_II.sid")
+    was, now = _effects(before)[0], _effects(after)[0]
+    lap = len(was) // 2
+    first = next(i for i, (_s, _i, note) in enumerate(was) if note)
+    assert first == 136
+    assert was[lap + first - 2][0][1] and was[first - 2][0] == (0, 0)
+    assert [s for s, _i, _n in now[lap:lap + first]] \
+        == [s for s, _i, _n in was[lap:lap + first]]
+
+
+@needs_corpus
+def test_a_tied_notes_vibrato_starts_on_the_players_frame():
+    # ACE_II's gate is 4 frames: call 13 at -S3. The delay of a tie counts
+    # from the row behind it, where the record's own 10 made that call 20
+    # after a row of 9 calls and 17 after one of 6.
+    blob = _on("ACE_II.sid")[0]
+    song = rs._RgSong(blob)
+    recs = [blob[song.instr_at + 1 + k * _RECORD_LEN:][:_RECORD_LEN]
+            for k in range(blob[song.instr_at])]
+    orders = rs._sched_orders(blob)[:3]
+    calls = _lengths(_subtune(blob, 0))
+    lane = rs._rg_lane(*orders[0], song.bodies, len(calls))[0]
+    cells = [song.bodies[p][r * 4:r * 4 + 4] for _e, p, r in lane]
+    starts, ins = {}, 1
+    for i, (note, named, cmd, data) in enumerate(cells):
+        ins = named or ins
+        if not (_struck(note) and (cmd, data) == (CMD_TONEPORTA, 0)
+                and recs[ins - 1][5]):
+            continue
+        left, call, counting = recs[ins - 1][6], calls[i], False
+        for j in range(i + 1, len(calls)):
+            if _struck(cells[j][0]) or 0 < cells[j][2] <= CMD_VIBRATO:
+                break
+            counting = counting or cells[j][2] == 0
+            if counting and left <= calls[j] - 1:
+                starts.setdefault(calls[i], set()).add(call + left)
+                break
+            left -= (calls[j] - 1) * counting
+            call += calls[j]
+    assert starts[9] == {13} and starts[6] == {13}
+
+
+@needs_corpus
+def test_a_tempo_is_said_where_nothing_else_is():
+    # Every length of Shockway_Rider's rows is still said, by some voice.
+    before, after = _both_sides("Shockway_Rider.sid")
+    song = rs._RgSong(after)
+    said = {body[r * 4 + 3] for body in song.bodies
+            for r in range(len(body) // 4) if body[r * 4 + 2] == CMD_SETTEMPO}
+    assert {4, 6} <= said
+    assert set(_lengths(_subtune(after, 0))) >= {4, 6}

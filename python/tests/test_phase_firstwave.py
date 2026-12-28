@@ -54,6 +54,9 @@ def _doc() -> dict:
 
 def _build(name: str, flag: bool, **over) -> bytes:
     opts = fidelity._preset_opts(_doc(), name)
+    # v0.5.763: Food_Feud and Chain_Reaction ship row_schedule and row_schedule_gap, which rewrite
+    # row lengths and note-end gaps; held off so this measures its own subject.
+    opts.update(row_schedule=False, row_schedule_gap=False)
     opts.update(over)
     saved = call_phase.GATE_OFF_FIRSTWAVE
     call_phase.GATE_OFF_FIRSTWAVE = flag

@@ -125,7 +125,9 @@
       "prev_class_firstwave": true,
       "pulse_resync": true,
       "row_hard_restart": true,
-      "vibrato_phase": true
+      "vibrato_phase": true,
+      "row_schedule": true,
+      "row_schedule_gap": true
     },
     "Action_Biker.sid": {
       "max_rows": 128,
@@ -590,7 +592,9 @@
       "phase_split_over_passes": true,
       "pitch_tie_phase": true,
       "prev_class_firstwave": true,
-      "vibrato_phase": true
+      "vibrato_phase": true,
+      "row_schedule": true,
+      "row_schedule_gap": true
     },
     "Chicken_Song.sid": {
       "max_rows": 128,
@@ -1261,7 +1265,9 @@
       "pulse_resync": true,
       "pulse_tie_hold": true,
       "vibrato_exact_speed": true,
-      "vibrato_phase": true
+      "vibrato_phase": true,
+      "row_schedule": true,
+      "row_schedule_gap": true
     },
     "Formula_1_Simulator.sid": {
       "max_rows": 128,
@@ -2537,7 +2543,9 @@
       "pitch_tie_phase": true,
       "prev_class_firstwave": true,
       "pulse_tie_hold": true,
-      "vibrato_phase": true
+      "vibrato_phase": true,
+      "row_schedule": true,
+      "row_schedule_gap": true
     },
     "Lion_Heart.sid": {
       "max_rows": 94,
@@ -3471,7 +3479,9 @@
       "bytes": 37553,
       "subtunes": 2,
       "rows": 21596,
-      "multiplier": 2
+      "multiplier": 2,
+      "testbit_firstwave": true,
+      "max_hard_restart": true
     },
     "Ricochet.sid": {
       "max_rows": 128,
@@ -3591,7 +3601,9 @@
       "prev_class_firstwave": true,
       "pulse_resync": true,
       "pulse_tie_hold": true,
-      "vibrato_phase": true
+      "vibrato_phase": true,
+      "row_schedule": true,
+      "row_schedule_gap": true
     },
     "Samantha_Fox_Strip_Poker.sid": {
       "max_rows": 94,
@@ -3771,7 +3783,9 @@
       "phase_split_over_passes": true,
       "prev_class_firstwave": true,
       "pulse_resync": true,
-      "rest_envelope_silence": true
+      "rest_envelope_silence": true,
+      "row_schedule": true,
+      "row_schedule_gap": true
     },
     "Sigma_Seven.sid": {
       "max_rows": 94,
