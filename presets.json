@@ -1,5 +1,5 @@
 {
-  "generator": "h2g 0.5.762 presets.py",
+  "generator": "h2g 0.5.763 presets.py",
   "corpus": "..\\..\\c64server\\SIDM2\\SID\\Hubbard_Rob",
   "always": {
     "format": "gts5",
@@ -125,9 +125,9 @@
       "prev_class_firstwave": true,
       "pulse_resync": true,
       "row_hard_restart": true,
-      "vibrato_phase": true,
       "row_schedule": true,
-      "row_schedule_gap": true
+      "row_schedule_gap": true,
+      "vibrato_phase": true
     },
     "Action_Biker.sid": {
       "max_rows": 128,
@@ -592,9 +592,9 @@
       "phase_split_over_passes": true,
       "pitch_tie_phase": true,
       "prev_class_firstwave": true,
-      "vibrato_phase": true,
       "row_schedule": true,
-      "row_schedule_gap": true
+      "row_schedule_gap": true,
+      "vibrato_phase": true
     },
     "Chicken_Song.sid": {
       "max_rows": 128,
@@ -1264,10 +1264,10 @@
       "pulse_phase": true,
       "pulse_resync": true,
       "pulse_tie_hold": true,
-      "vibrato_exact_speed": true,
-      "vibrato_phase": true,
       "row_schedule": true,
-      "row_schedule_gap": true
+      "row_schedule_gap": true,
+      "vibrato_exact_speed": true,
+      "vibrato_phase": true
     },
     "Formula_1_Simulator.sid": {
       "max_rows": 128,
@@ -2543,9 +2543,9 @@
       "pitch_tie_phase": true,
       "prev_class_firstwave": true,
       "pulse_tie_hold": true,
-      "vibrato_phase": true,
       "row_schedule": true,
-      "row_schedule_gap": true
+      "row_schedule_gap": true,
+      "vibrato_phase": true
     },
     "Lion_Heart.sid": {
       "max_rows": 94,
@@ -3480,8 +3480,8 @@
       "subtunes": 2,
       "rows": 21596,
       "multiplier": 2,
-      "testbit_firstwave": true,
-      "max_hard_restart": true
+      "max_hard_restart": true,
+      "testbit_firstwave": true
     },
     "Ricochet.sid": {
       "max_rows": 128,
@@ -3601,9 +3601,9 @@
       "prev_class_firstwave": true,
       "pulse_resync": true,
       "pulse_tie_hold": true,
-      "vibrato_phase": true,
       "row_schedule": true,
-      "row_schedule_gap": true
+      "row_schedule_gap": true,
+      "vibrato_phase": true
     },
     "Samantha_Fox_Strip_Poker.sid": {
       "max_rows": 94,
