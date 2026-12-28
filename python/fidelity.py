@@ -2147,9 +2147,38 @@ def gate_compare(orig: list[Voice], ours: list[Voice],
     return out
 
 
+def _one_short_notes(v: Voice, nframes: int):
+    """`(attack, next attack, waveform timeline)` for every whole note of `v`
+    that keeps a waveform up to exactly one frame short of its slot."""
+    wf = register_timeline(v.wf_events, nframes)
+    attacks = sorted(x for x in v.attack_frames if 0 <= x < nframes)
+    for at, stop in zip(attacks, attacks[1:]):      # the last note is cut
+        held = 0
+        while at + held < stop and wf[at + held] & 0xF0:
+            held += 1
+        if held == stop - at - 1 and held > 0:
+            yield at, stop, wf
+
+
+def _fetch_given_back(voices: list[Voice], nframes: int) -> list[Voice]:
+    """`voices` with every note's `$09` fetch frame (`_ours_firstwave_frame`
+    on the last frame of a one-short note) replaced by the frame before it."""
+    out = []
+    for v in voices:
+        lost = [stop - 1 for _, stop, wf in _one_short_notes(v, nframes)
+                if _ours_firstwave_frame(wf, stop - 1)]
+        if lost:
+            wf = register_timeline(v.wf_events, nframes)
+            for f in lost:
+                wf[f] = wf[f - 1]
+            v = dataclasses.replace(v, wf_events=list(enumerate(wf)))
+        out.append(v)
+    return out
+
+
 def fetch_frames(orig: list[Voice], ours: list[Voice],
                  nframes: int, lag: int | None = None) -> list[set[int]]:
-    """Per OUR voice, the frames a `fetch`-kind note loses to the next-note fetch.
+    """Per OUR voice, the frames a note loses to the next-note fetch.
 
     Goattracker fetches the next note `gatetimer & $3f` play calls early
     (gplay.c:905) and writes the instrument's firstwave then, so the note
@@ -2160,32 +2189,39 @@ def fetch_frames(orig: list[Voice], ours: list[Voice],
     of its slot (`held == slot - 1`). A note of a `fetch` instrument that is
     not short that way is left out, as is every note of any other kind --
     `slot`, `short`, `long` ... are real differences and keep their charge.
+
+    **One exception: an instrument that differs by its `$09` frames only.**
+    The fetch is a fact about the note that FOLLOWS -- its instrument's
+    firstwave -- while the kind is a mode over the instrument's notes. Where
+    only some records gate off early (`gate_off_firstwave_instruments`), a
+    note followed by one of them keeps a waveform on its last frame and a
+    note followed by a `$09` record does not, so the mode reads `match` (or a
+    third length takes it) and the `$09` frames of the rest were charged
+    (Chimera, 600 s: 553 of them, and no new disagreement). So the census is
+    taken a second time with those frames given back (`_fetch_given_back`),
+    and an instrument that is `match` or `fetch` there has its `$09` frames
+    returned too.
     """
-    recs = hold_census(orig, ours, nframes, lag=lag)
-    # `hold_populations` is what `hold_census` is built over, one record per
-    # population and in its order -- and it, not `paired_keys`, knows the
-    # pairs `key_split` adds.
-    fetch_keys = {uk for (_, uk, _, _), r
-                  in zip(hold_populations(orig, ours, nframes, lag), recs)
-                  if r["kind"] == "fetch"}
+    def keys(side: list[Voice], kinds: tuple[str, ...]) -> set:
+        # `hold_populations` is what `hold_census` is built over, one record
+        # per population and in its order -- and it, not `paired_keys`, knows
+        # the pairs `key_split` adds.
+        return {uk for (_, uk, _, _), r
+                in zip(hold_populations(orig, side, nframes, lag),
+                       hold_census(orig, side, nframes, lag=lag))
+                if r["kind"] in kinds}
+
+    fetch_keys = keys(ours, ("fetch",))
+    back_keys = keys(_fetch_given_back(ours, nframes), ("match", "fetch"))
     out: list[set[int]] = []
     for v in ours:
         frames: set[int] = set()
-        if fetch_keys:
-            wf = register_timeline(v.wf_events, nframes)
-            adsr = register_timeline(v.adsr_events, nframes)
-            attacks = sorted(x for x in v.attack_frames if 0 <= x < nframes)
-            for i, at in enumerate(attacks):
-                stop = attacks[i + 1] if i + 1 < len(attacks) else nframes
-                if stop >= nframes:
-                    continue                  # cut by the window
-                if adsr[min(at + 1, nframes - 1)] not in fetch_keys:
-                    continue
-                held = 0
-                while at + held < stop and wf[at + held] & 0xF0:
-                    held += 1
-                if held == stop - at - 1 and held > 0:
-                    frames.add(stop - 1)
+        adsr = register_timeline(v.adsr_events, nframes)
+        for at, stop, wf in _one_short_notes(v, nframes):
+            key = adsr[min(at + 1, nframes - 1)]
+            if key in fetch_keys or (key in back_keys and
+                                     _ours_firstwave_frame(wf, stop - 1)):
+                frames.add(stop - 1)
         out.append(frames)
     return out
 
@@ -5625,12 +5661,23 @@ def sound_run_agreement_nofetch(orig: list[Voice], ours: list[Voice],
     misses is `slot`, `short`, `long` and the rest, not the fetch frame. It
     is **blind to a one-frame fetch difference by construction**, so it cannot
     be used to judge `--no-test-restart`; `hold` is the column for that.
+
+    **An instrument that is `match` or `fetch` once the `$09` frames are
+    given back also agrees** (`_fetch_given_back`, `fetch_frames`' reading),
+    and counts in `sound_run_fetch`. Where only some records gate off early
+    one instrument's notes end both ways, the two lengths split its bin and a
+    third can take the mode: Chimera `$080A`, 9- and 18-frame notes, every
+    one exact or one `$09` frame short, read 8 against 18, `slot`.
     """
     recs = hold_census(orig, ours, nframes, lag=lag)
     if not recs:
         return {"sound_run_agreement_nofetch": None, "sound_run_fetch": 0}
-    fetch = sum(1 for r in recs if r["kind"] == "fetch")
-    ok = sum(1 for r in recs if r["kind"] in ("match", "fetch"))
+    agree = {r["adsr"] for r in recs if r["kind"] in ("match", "fetch")}
+    back = {r["adsr"] for r in hold_census(
+        orig, _fetch_given_back(ours, nframes), nframes, lag=lag)
+        if r["kind"] in ("match", "fetch")} - agree
+    fetch = sum(1 for r in recs if r["kind"] == "fetch" or r["adsr"] in back)
+    ok = sum(1 for r in recs if r["adsr"] in agree | back)
     return {"sound_run_agreement_nofetch": ok / len(recs),
             "sound_run_fetch": fetch}
 
@@ -8062,15 +8109,17 @@ DIMENSIONS = (
               "correct"),
     # `gate` with the next-note fetch frame not charged; `gate` is untouched.
     Dimension("gate_nofetch", "gatenf", ("$D404",), "fraction",
-              "`gate`, but the last frame of a note of a `fetch`-kind "
-              "instrument (`hold_census`: one frame short in an unchanged "
-              "slot -- Goattracker's next-note fetch) is not charged when we "
-              "have the gate set there and the original has it released; "
-              "that frame is inaudible (user ruling 2026-10-31). **Blind to "
-              "a one-frame fetch difference by construction**, and to any "
-              "fetch on an instrument the census does not call `fetch` "
-              "(`slot`, `short`, `gap` ... keep their charge) -- do not use "
-              "it to judge `--no-test-restart`; `gate` is the column for "
+              "`gate`, but Goattracker's next-note fetch frame is not "
+              "charged when we have the gate set there and the original has "
+              "it released: the last frame of a note one short of its slot, "
+              "for a `fetch`-kind instrument (`hold_census`), or where that "
+              "frame is our `$09` firstwave and the instrument agrees once "
+              "the `$09` frames are given back. That frame is inaudible "
+              "(user ruling 2026-10-31). **Blind to a one-frame fetch "
+              "difference by construction**, and to any fetch on an "
+              "instrument that still disagrees (`slot`, `short`, `gap` ... "
+              "keep their charge) -- do not use it to judge "
+              "`--no-test-restart`; `gate` is the column for "
               "that. Inherits `gate`'s blindness: **rises when notes are "
               "removed**, not a note-length measure. Equals `gate` where "
               "the census finds no `fetch` instrument"),

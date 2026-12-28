@@ -41,6 +41,14 @@ force and the next row that can say one takes the difference back
 second pass would start on another row of the gate's cycle is left alone: the
 player's two counters run on through its loop and our orderlists cannot
 (Thundercats 4672 rows, Dragons_Lair_Part_II 1144, under a cycle of three).
+
+**What was timed from the row's old length is timed again.** A row that makes
+up a debt is longer than the player's, so its gatetimer is the player's own row
+(`_player_gaps`; Go_Go_Dash plays 53 rows of 16 calls at 20 and was silent a
+frame early on 118 last rows). `pre_note_hr`'s wavetable program waits from the
+start of its row, so its delay moves by what the row's length moved
+(`_retimed_hr`; Go_Go_Dash's pair, written for rows of 15 calls, landed 3 calls
+late on rows of 12 and 5 calls early on rows of 20).
 """
 from __future__ import annotations
 
@@ -50,11 +58,12 @@ from typing import (AbstractSet, Callable, Dict, List, Optional, Sequence,
                     Tuple)
 
 from ..sidfile import SidFile
-from .constants import (CMD_FUNKTEMPO, CMD_SETTEMPO, CMD_TONEPORTA, CMD_VIBRATO,
-                        GT_FIRST_NOTE, GT_KEYOFF, GT_LAST_NOTE, GT_REST,
+from .constants import (CMD_FUNKTEMPO, CMD_SETTEMPO, CMD_SETWAVEPTR,
+                        CMD_TONEPORTA, CMD_VIBRATO, GT_FIRST_NOTE, GT_KEYOFF, GT_LAST_NOTE, GT_REST,
                         GT_TEMPO_INSTRUMENT, HEADER_LEN, OUTER_GATE,
                         OUTER_GATE_RTS, PACKED_PATTERN_LIMIT, SPEED_GATE,
                         _SONG_MAX_PATTERNS)
+from .pre_note_hr import WAVE_CMD_SETAD, WAVE_CMD_SETSR, delay_rows
 from .pulse import packed_pattern_size, pattern_rows
 from .row_gatetimer import _rg_lane, _RgSong
 from .tempo import SongSpeeds, outer_gate_match
@@ -215,8 +224,7 @@ def _plan_subtune(bodies: List[bytes], group: List[Tuple[int, bytes]],
     record that holds the gatetimer of an `n`-call row. `vibrato` is each
     record's vibrato parameter and delay, from number 1, and `onset` the call
     of a note the player's own gate lets its vibrato start on."""
-    laps = [_rg_lane(o, b, bodies, 1 << 16)[1] for o, b in group]
-    lanes = [_rg_lane(o, b, bodies, max(laps))[0] for o, b in group]
+    lanes = _sched_lanes(group, bodies)
 
     def cell(at) -> bytes:
         entry, p, r = at
@@ -268,10 +276,12 @@ def _plan_subtune(bodies: List[bytes], group: List[Tuple[int, bytes]],
             raise _Declined("its second pass starts elsewhere in the gate's "
                             "cycle")
         speaks = _speaking_blanks(group, bodies, lap, vibrato)
+        own = calls
         tempos, calls = _tempos_with_debt(lanes, cell, calls, visits, end,
                                           speaks)
         in_force = _records_in_force(group, bodies, lap)
-        columns = _timer_columns(lanes, cell, calls, in_force)
+        columns = _timer_columns(lanes, cell, calls, in_force,
+                                 _player_gaps(own, calls))
         clones = _hold_vibrato(lanes, cell, calls, vibrato, columns, speaks,
                                in_force, tempos)
         clones.update(_tie_delays(lanes, cell, calls, vibrato, tempos, columns,
@@ -315,6 +325,64 @@ def _plan_subtune(bodies: List[bytes], group: List[Tuple[int, bytes]],
                 # Every visit of a row has to agree.
                 keyoffs[key] = keyoffs.get(key, want) and want
     return tempos, {k for k, v in keyoffs.items() if v}, calls, {}, {}
+
+
+def _sched_lanes(group: List[Tuple[int, bytes]], bodies: List[bytes]):
+    """The three voices' `(entry, pattern, row)` over the longest one's pass."""
+    laps = [_rg_lane(o, b, bodies, 1 << 16)[1] for o, b in group]
+    return [_rg_lane(o, b, bodies, max(laps))[0] for o, b in group]
+
+
+def _player_gaps(own: Sequence[int], played: Sequence[int]) -> List[int]:
+    """The calls before each next row on which the player's gate falls, where
+    `own` are its rows and `played` ours. The gate falls as the player's row
+    starts; a row of ours that pays back a debt ends on the player's call, so
+    the last `own` calls of it are the gap, never more than the row."""
+    out: List[int] = []
+    late = 0
+    for want, got in zip(own, played):
+        late += got - want
+        out.append(min(got, want + late))
+    return out
+
+
+def _hr_delay(wtbl: Sequence[Tuple[int, int]], ptr: int,
+              pair: Tuple[int, int]) -> Optional[int]:
+    """The calls `pre_note_hr`'s program at 1-based row `ptr` waits before it
+    writes `pair`, or None where the program there is another."""
+    waited, i = 0, ptr - 1
+    while 0 <= i < len(wtbl) and wtbl[i][0] <= 0x0F and wtbl[i][1] == 0x80:
+        waited += wtbl[i][0] + 1
+        i += 1
+    tail = [(WAVE_CMD_SETSR, pair[1]), (WAVE_CMD_SETAD, pair[0]), (0xFF, 0)]
+    return waited if waited and list(wtbl[i:i + 3]) == tail else None
+
+
+def _retimed_hr(lanes, cell, calls: Sequence[int], base: int,
+                wtbl: Sequence[Tuple[int, int]], pair: Tuple[int, int]
+                ) -> Dict[Tuple[int, int], int]:
+    """`{(order offset, row): the delay}` of the pre-note programs on rows of
+    another length than the `base` they were written for: `pre_note_hr` counts
+    from the row's start to a lead before the next note, so the delay moves by
+    what the row's length moved (one call at least, the least a delay says)."""
+    lengths: Dict[Tuple[int, int], set] = {}
+    delays: Dict[Tuple[int, int], int] = {}
+    for lane in lanes:
+        for i, at in enumerate(lane):
+            _note, _ins, cmd, data = cell(at)
+            waited = (_hr_delay(wtbl, data, pair)
+                      if cmd == CMD_SETWAVEPTR else None)
+            if waited is None:
+                continue
+            key = (at[0], at[2])
+            delays[key] = waited
+            lengths.setdefault(key, set()).add(calls[i])
+    out: Dict[Tuple[int, int], int] = {}
+    for key, seen in lengths.items():
+        n = next(iter(seen))
+        if len(seen) == 1 and n != base:
+            out[key] = max(1, delays[key] + n - base)
+    return out
 
 
 def _sched_loops_out_of_step(group: List[Tuple[int, bytes]], lanes,
@@ -446,12 +514,13 @@ def _records_in_force(group: List[Tuple[int, bytes]], bodies: List[bytes],
 
 
 def _timer_columns(lanes, cell, calls: List[int],
-                   in_force: Dict[Tuple[int, int], set]
-                   ) -> Dict[Tuple[int, int], int]:
+                   in_force: Dict[Tuple[int, int], set],
+                   gaps: Sequence[int]) -> Dict[Tuple[int, int], int]:
     """The instrument columns that keep the gate off for a note's last row:
     `-n` on a last row of `n` calls, longer than the shortest, and the record
     in force again on the row after it, where every play of it has the same
-    one."""
+    one. `gaps` are the calls each row's gate is off for (`_player_gaps`),
+    `calls` the rows' lengths."""
     short = min(calls)
     # Per cell, what each of its visits asks: a column, or None to stay.
     asks: Dict[Tuple[int, int], set] = {}
@@ -468,8 +537,8 @@ def _timer_columns(lanes, cell, calls: List[int],
                 following, _ins, cmd, _data = cell(nxt)
                 if ((following == GT_KEYOFF
                      or (GT_FIRST_NOTE <= following <= GT_LAST_NOTE
-                         and cmd != CMD_TONEPORTA)) and calls[i] > short):
-                    want = -calls[i]
+                         and cmd != CMD_TONEPORTA)) and gaps[i] > short):
+                    want = -gaps[i]
                 follows.setdefault(key, set()).add(
                     ((nxt[0], nxt[2]), cell(nxt)[1] or held))
             asks.setdefault(key, set()).add(want)
@@ -638,7 +707,8 @@ def schedule_rows(blob: bytes, multiplier: int, speeds: Optional[SongSpeeds],
                   done: Optional[set] = None,
                   numbers: Optional[List[int]] = None,
                   timer: bool = False,
-                  vibrato_onset: Optional[int] = None) -> bytes:
+                  vibrato_onset: Optional[int] = None,
+                  pre_note: Optional[Tuple[int, int]] = None) -> bytes:
     """`blob` with each subtune's rows at the lengths its player gives them.
 
     A subtune is left alone where its rows are all one length, its counters are
@@ -646,7 +716,8 @@ def schedule_rows(blob: bytes, multiplier: int, speeds: Optional[SongSpeeds],
     free cell. A position whose pattern another position wants otherwise gets
     a copy; a pattern the commands take past 256 packed bytes is cut in two.
     `vibrato_onset` is the call of a note its player's vibrato starts on
-    (`_tie_delays`). `numbers` is the header's subtune behind each orderlist
+    (`_tie_delays`). `pre_note` is the pair `pre_note_hr` wrote, where it
+    ran (`_retimed_hr`). `numbers` is the header's subtune behind each orderlist
     group (every one of them where absent); `done` receives the subtunes
     written."""
     if bytes(blob[:4]) != b"GTS5" or speeds is None:
@@ -672,6 +743,12 @@ def schedule_rows(blob: bytes, multiplier: int, speeds: Optional[SongSpeeds],
     scheduled: Dict[int, int] = {}
     seen_calls: set = set()
     refused: Dict[str, List[int]] = {}
+    size = blob[song.tables_at]
+    wtbl = list(zip(blob[song.tables_at + 1:song.tables_at + 1 + size],
+                    blob[song.tables_at + 1 + size:
+                         song.tables_at + 1 + 2 * size]))
+    added: List[Tuple[int, int]] = []       # wavetable rows of retimed pairs
+    programs: Dict[int, int] = {}           # delay -> 1-based wavetable row
     from ..instrument_drop import _GATETIMER_AT, _GATETIMER_MASK, _RECORD_LEN
     count = blob[song.instr_at]
     recs = song.instr_at + 1
@@ -700,6 +777,29 @@ def schedule_rows(blob: bytes, multiplier: int, speeds: Optional[SongSpeeds],
             by_entry.setdefault(entry, ({}, set()))[1].add(row)
         for (entry, row), ins in columns.items():
             named_at.setdefault(entry, {})[row] = ins
+        if pre_note is None:
+            continue
+        lanes = _sched_lanes(orders[3 * g:3 * g + 3], bodies)
+
+        def cell(at):
+            return bodies[at[1]][at[2] * 4:at[2] * 4 + 4]
+
+        # The one tempo the song is written at (`_plan_subtune` holds it to
+        # one), the row length `pre_note_hr` counted with.
+        base = next(cell(at)[3] for lane in lanes for at in lane
+                    if cell(at)[2] == CMD_SETTEMPO)
+        for (entry, row), delay in sorted(_retimed_hr(
+                lanes, cell, calls, base, wtbl, pre_note).items()):
+            if delay not in programs:
+                new = delay_rows(delay) + [(WAVE_CMD_SETSR, pre_note[1]),
+                                           (WAVE_CMD_SETAD, pre_note[0]),
+                                           (0xFF, 0)]
+                if size + len(added) + len(new) > 0xFF:
+                    continue        # no table room: this row keeps its delay
+                programs[delay] = size + len(added) + 1
+                added += new
+            by_entry.setdefault(entry, ({}, set()))[0][row] = bytes(
+                (CMD_SETWAVEPTR, programs[delay]))
     if not scheduled:
         if log and refused:
             log("Row schedule............: none, " + "; ".join(
@@ -859,7 +959,10 @@ def schedule_rows(blob: bytes, multiplier: int, speeds: Optional[SongSpeeds],
     res.append(len(records))
     for rec in records:
         res += rec
-    res += blob[song.tables_at:song.patt_at]
+    res.append(size + len(added))
+    res += bytes(l for l, _r in wtbl + added)
+    res += bytes(r for _l, r in wtbl + added)
+    res += blob[song.tables_at + 1 + 2 * size:song.patt_at]
     res.append(len(out_patterns))
     for body in out_patterns:
         res.append(len(body) // 4)

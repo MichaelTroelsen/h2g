@@ -646,6 +646,10 @@ EXCLUDED_FROM_ALWAYS = {
     # after a row of 3, 2 after a row of 2, as the player's length counter
     # leaves it. Pinned in tests/test_row_schedule_gap.py.
     "row_schedule_gap",
+    # Per song and never a default: a tied note names a clone whose vibrato
+    # delay is what the player's own gate has left at the tie
+    # (`goatwriter.tie_vibrato`). Pinned in tests/test_tie_vibrato.py.
+    "tie_vibrato_delay",
     # Per song and never a default: a `--rest-wave-silence` rest on one
     # instrument with a looping wavetable program points at a silent stepping
     # twin of the loop (`goatwriter.rest_park.twin_loops`), keeping the pitch

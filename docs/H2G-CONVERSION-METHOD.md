@@ -18476,3 +18476,23 @@ Moves the wrong way. Deep_Strike's `aud`, with its mean pitch distance smaller o
 **The write order that keeps three gaps wrong.** Zoids, Gerry_the_Germ and Chimera score worse with an exact release gap because the note-init call writes the record's sustain and release while the gate is still clear, and the envelope counter then has to wrap. The original writes them after the gate edge in the same call; Goattracker writes AD, SR, PW, FREQ, WAVE in that order in every call, so it cannot.
 
 Pinned by `tests/test_row_schedule_gap.py`, `tests/test_testbit_firstwave.py` and `tests/test_pulse_dwell_said.py`. (v0.5.763, historical.)
+
+### 7.NEW A tied note's vibrato delay, and phase classes in fewer rows (round 75)
+
+**A tie's vibrato starts when the player's gate lets it (`tie_vibrato_delay`).** The player tests a note's age, and what a tie does to that age is read from its code bytes: a length gate has nothing left to wait for, a counter zeroed at every fetch waits the whole gate, and a counter zeroed only in the instrument start (which a tie skips) waits what is left. Each tied note on a vibrating record names a clone with that delay. W_A_R ships it: 31 of 31 ties were late, 14 of 31 now are, by one frame.
+
+**Phase classes under a row schedule in fewer wavetable rows (`vibrato_phase.OWN_ROWS_EXPLICIT`).** With `row_schedule_gap` a note's second row is 6 or 9 calls on, so every class was due two chains and the 255 rows ran out. An explicit triangle loop serves both, duplicate programs are merged, and records of one bound and shift share loops. First-lap notes in phase: Food_Feud 69 -> 226, Saboteur_II 133 -> 172. ACE_II is left out by name: it gains in its first lap (180 s aud .9570 -> .9591) and loses in minutes 3 to 10, where its phases differ and its pattern list is full.
+
+**Two faults of the schedule itself.** A pre-note hard restart waited a fixed row length while the rows vary, and a row that repaid a tempo debt had its gap read off its own longer length. Both now use the player's row. No shipped file moves (Go_Go_Dash and Lion_Heart, which show them, do not ship the key).
+
+**The scorer's fetch frame where an instrument's notes end both ways.** `gatenf`, `adsrnf` and `holdnf` forgave the next-note fetch by instrument, by the most common note length, so where only some records gate off early the `$09` frames of the rest were charged. The census is taken a second time with those frames given back. `gate`, `adsr` and `hold` are untouched. Of the shipped files only Skate_or_Die_intro's cells move (`gatenf` 95 -> 100%, `adsrnf` 99 -> 100%), with its bytes unchanged.
+
+| Song | aud, 180 s | aud, 600 s | aud, 180-600 s |
+|---|---|---|---|
+| Food_Feud | .9567 -> .9582 | same | .9591 -> .9590 |
+| Saboteur_II | .9570 -> .9581 | same | .9565 -> .9577 |
+| W_A_R | .9567 -> .9568 | .9510 -> .9513 | .9489 -> .9488 |
+
+Moves the wrong way: W_A_R's `cents` .922 -> .918 (180 s) and .900 -> .897 (600 s); Saboteur_II's per-call `depth` .668 -> .654; Food_Feud ties on 8 more frames the original does not (91 -> 99).
+
+Pinned by `tests/test_tie_vibrato.py`, `tests/test_vibrato_phase_scheduled_rows.py`, `tests/test_row_schedule_gap.py` and `tests/test_fetch_frames_mixed_firstwave.py`. (v0.5.764, historical.)

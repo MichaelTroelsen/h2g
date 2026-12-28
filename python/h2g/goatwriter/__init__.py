@@ -720,7 +720,11 @@ from .row_schedule import (_Declined, _expanded, _fits, _halves, _hold_vibrato,
                            _speaking_blanks, _tempos_with_debt, _tie_delays,
                            _delay_behind, _timer_columns,
                            _VIBRATO_AT, _vibrato_of, _with_tempos,
+                           _hr_delay, _player_gaps, _retimed_hr, _sched_lanes,
                            gate_rows, schedule_rows)
+from .tie_vibrato import (_TIE_TEST_WINDOW, _TieNote,  # noqa: F401
+                          _tv_calls, _tv_plays, tie_keeps_age,
+                          tie_vibrato_delays)
 # Last: this module reads the finished song through `instrument_drop`, which
 # imports names from this package, so they must exist before it loads.
 from .triangle_swing import (_fall_notes, _is_plain, _swing_hold, _swing_notes,  # noqa: F401

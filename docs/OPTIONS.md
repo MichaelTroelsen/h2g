@@ -5043,10 +5043,12 @@ player's release gap is the note's last row. This gives that row a record whose 
 is its own length less one, and starts vibrato chains on the note's own second row. Per
 song: Zoolook, Deep_Strike, Thanatos and Kings_of_the_Beach_ingame ship it, and since
 v0.5.763 Chain_Reaction, Food_Feud, ACE_II, Saboteur_II, Shockway_Rider and Lightforce,
-once the row's tempo stopped taking the empty cell that ends a slide. Measured before that
-fix, and not re-measured since: do not key it on Go_Go_Dash
-(.9352 -> .9301), Lion_Heart, Dragons_Lair_Part_II or W_A_R_Preview, nor together with
-`--release-row` on Thanatos (.9614 -> .9478) (`tests/test_row_schedule_gap.py`).
+once the row's tempo stopped taking the empty cell that ends a slide. Do not key it on
+Go_Go_Dash (600 s aud .9351 -> .9334), Dragons_Lair_Part_II (.9574 -> .9573) or
+W_A_R_Preview (.9612 -> .9609), all v0.5.764. Lion_Heart rises (.9328 -> .9345, with
+`--release-row` off) but adds pitch changes the original does not make. Do not key it
+together with `--release-row` on Thanatos (.9614 -> .9478)
+(`tests/test_row_schedule_gap.py`).
 
 ## `--testbit-firstwave` (a silent init frame)
 
@@ -5055,3 +5057,12 @@ sync and ring bits, gate clear, instead of the record's waveform. Implies
 `--aligned-firstwave`. Per song: Rasputin ships it with `--max-hard-restart`, which it needs
 there (alone it gives aud .9365 for .9376). `aud` falls with it on Chimera, Gerry_the_Germ,
 Zoids and Commando (`tests/test_testbit_firstwave.py`).
+
+## `--tie-vibrato-delay` (vibrato behind a tie)
+
+A tied note on a vibrating record names a clone whose vibrato delay is what the player's own
+gate has left at the tie; the row behind it names the record again. Per song: W_A_R ships it.
+Trades, not shipped (600 s aud): Sun_Never_Shines .9348 -> .9359, Radio_ACE .9481 -> .9489,
+Flash_Gordon .9504 -> .9509, Pygmies_Revenge .9507 -> .9511, each with a pitch column further
+from the original. Does nothing where `--row-schedule-gap` is on, which sets the same delays
+itself (`tests/test_tie_vibrato.py`).

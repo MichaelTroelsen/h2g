@@ -378,6 +378,12 @@ def main(argv=None) -> int:
              "names instead of a KEYOFF; needs --row-schedule. Per song. Off "
              "by default")
     parser.add_argument(
+        "--tie-vibrato-delay", action="store_true",
+        help="a tied note on a vibrating record names a clone whose vibrato "
+             "delay is what the player's own gate has left at the tie, "
+             "instead of the record's whole delay counted from the row after "
+             "it. Needs --format gts5. Per song. Off by default")
+    parser.add_argument(
         "--filter-priority", action="store_true",
         help="classic filter: a higher voice's filtered note under a lower "
              "voice's live filtered record gets a filter-less clone of its "
@@ -1350,6 +1356,7 @@ def main(argv=None) -> int:
                           ("--filter-priority", "filter_priority"),
                           ("--row-schedule", "row_schedule"),
                           ("--row-schedule-gap", "row_schedule_gap"),
+                          ("--tie-vibrato-delay", "tie_vibrato_delay"),
                           ("--rest-park-twin", "rest_park_twin"),
                           ("--fold-transpose", "fold_transpose"),
                           ("--initial-instrument", "initial_instrument"),
@@ -1539,6 +1546,7 @@ def main(argv=None) -> int:
                       filter_priority=args.filter_priority,
                       row_schedule=args.row_schedule,
                       row_schedule_gap=args.row_schedule_gap,
+                      tie_vibrato_delay=args.tie_vibrato_delay,
                       rest_park_twin=args.rest_park_twin,
                       skip_gate=args.skip_gate,
                       real_firstwave_instruments=real_firstwave_instruments,

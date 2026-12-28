@@ -4325,7 +4325,8 @@
       "hard_restart_frames": 3,
       "pulse_resync": true,
       "release_row": true,
-      "rest_wave_restart": true
+      "rest_wave_restart": true,
+      "tie_vibrato_delay": true
     },
     "W_A_R_Preview.sid": {
       "max_rows": 128,

@@ -64,6 +64,7 @@ from .goatwriter.pulse_dwell_ticks import dwell_song, read_dwell
 from .goatwriter.lo_run import lay_lo_run, read_lo_run
 from .goatwriter.drum_two_row import read_two_row, ring_two_row_drums
 from .goatwriter.tie_landing import strike_landings
+from .goatwriter.tie_vibrato import tie_vibrato_delays
 from .goatwriter.slow_step import lay_slow_steps
 from .goatwriter.pulse_lap import (lay_spare_laps, read_lap_plans,
                                    window_rows)
@@ -580,6 +581,7 @@ def convert(sid_path: str, log: Logger = print,
             filter_priority: bool = False,
             row_schedule: bool = False,
             row_schedule_gap: bool = False,
+            tie_vibrato_delay: bool = False,
             testbit_firstwave: bool = False) -> bytes:
     """Convert a .sid to .sng bytes.
 
@@ -1244,7 +1246,15 @@ def convert(sid_path: str, log: Logger = print,
     names a clone whose vibrato delay is what the player's gate has left
     behind the tie's own row. Declined where the second pass would
     start elsewhere in the gate's cycle. Needs row_schedule. Per song, off by
-    default.
+    default. Not beside release_row, whose KEYOFF a row early then closes the
+    gate twice and cuts a note of one row (Lion_Heart: melody .991 -> .654).
+
+    tie_vibrato_delay names, on each tied note of a vibrating record, a clone
+    whose vibrato delay is what the player's own gate has left there
+    (`goatwriter.tie_vibrato`): nothing under a length gate, the whole gate
+    where every fetch zeroes its counter, the gate less the note's age where a
+    tie skips the zeroing. `row_schedule_gap` does it on the songs it writes,
+    which this leaves alone. Per song, off by default.
 
     filter_strike_lag writes a classic filter record's resonance/routing byte
     ($D417) a frame after the strike instead of on it
@@ -3194,6 +3204,8 @@ def convert(sid_path: str, log: Logger = print,
             sng = _schedule_rows(sng, multiplier,
                                  find_song_speeds(sid, det), sid, log=log,
                                  done=scheduled_rows, timer=row_schedule_gap,
+                                 pre_note=(_find_hr_pair(sid.data)
+                                           if pre_note_hr else None),
                                  vibrato_onset=_gate_target_call(
                                      det, max(1, multiplier), 1,
                                      duration_onset=True),
@@ -3226,6 +3238,12 @@ def convert(sid_path: str, log: Logger = print,
             # Last: every planner that counts what the orderlists play has
             # seen one pass, and the first pass keeps its bytes.
             sng = _write_passes(sng, log)
+        if tie_vibrato_delay and vibrato and not (row_schedule_gap
+                                                  and scheduled_rows):
+            # Last of all: it reads which empty command first runs a tie's
+            # vibrato, and takes only the record numbers every other pass
+            # left (the gatetimer fit wants eight on Knucklebusters).
+            sng = tie_vibrato_delays(sng, sid, det, max(1, multiplier), log)
         return sng
 
     dwell_declined: List[bool] = []

@@ -26,7 +26,9 @@ from h2g.convert import convert  # noqa: E402
 from h2g.goatwriter import row_schedule as rs  # noqa: E402
 from h2g.goatwriter.arpeggio import _init_cells  # noqa: E402
 from h2g.goatwriter.constants import (CMD_SETTEMPO,  # noqa: E402
-                                      CMD_TONEPORTA, CMD_VIBRATO)
+                                      CMD_SETWAVEPTR, CMD_TONEPORTA,
+                                      CMD_VIBRATO)
+from h2g.goatwriter.pre_note_hr import find_hr_pair  # noqa: E402
 from h2g.instrument_drop import _RECORD_LEN  # noqa: E402
 from h2g.sidfile import load_sid  # noqa: E402
 import h2g.convert as cv  # noqa: E402
@@ -314,3 +316,70 @@ def test_a_tempo_is_said_where_nothing_else_is():
             for r in range(len(body) // 4) if body[r * 4 + 2] == CMD_SETTEMPO}
     assert {4, 6} <= said
     assert set(_lengths(_subtune(after, 0))) >= {4, 6}
+
+
+# --- what was timed from the row's old length ----------------------------
+
+@needs_corpus
+def test_a_row_that_pays_back_a_debt_is_silent_for_the_players_own_row():
+    # Go_Go_Dash plays 53 rows of 16 calls at 20 (a row before them had no
+    # free cell): the gate falls as the player's row starts, 16 calls before
+    # the next one, not 20.
+    walked = _subtune(_on("Go_Go_Dash.sid")[0], 0)
+    calls = _lengths(walked)
+    music = max(i for i, (_c, row) in enumerate(walked)
+                if any(_struck(n) for n, _cmd, _t in row))
+    frames = _rows("Go_Go_Dash.sid", 0, music)
+    longer = 0
+    for v in range(3):
+        for i, ((_c, row), (_d, after)) in enumerate(
+                zip(walked[:music], walked[1:music + 1])):
+            struck, cmd, _t = after[v]
+            if (not _struck(struck) or cmd == CMD_TONEPORTA
+                    or _struck(row[v][0]) or not _struck_since(walked, v, i)):
+                continue
+            gap = row[v][2] + 1
+            assert gap <= min(calls[i], 4 * frames[i]), (v, i)
+            longer += calls[i] > 4 * frames[i] and gap == 4 * frames[i]
+    assert longer > 50
+
+
+@needs_corpus
+@pytest.mark.parametrize("name, base, lead, opts", [
+    ("Go_Go_Dash.sid", 15, 8, {}),
+    # `release_row` puts a gate-off of its own a row early: off beside the gap.
+    ("Lion_Heart.sid", 8, 6, {"release_row": False}),
+])
+def test_the_pre_note_pair_is_timed_on_the_row_as_played(name, base, lead,
+                                                         opts):
+    # `pre_note_hr` waits from the row's start to 2 frames before the next
+    # note: the wait is the row's own length less the lead (a note's gate edge
+    # shows a call after its tick 0, and the write takes one), 1 at least.
+    blob = _build(name, row_schedule=True, row_schedule_gap=True, **opts)[0]
+    pair = find_hr_pair(load_sid(str(SIDS / name)).data)
+    song = rs._RgSong(blob)
+    at = song.tables_at
+    wtbl = list(zip(blob[at + 1:at + 1 + blob[at]],
+                    blob[at + 1 + blob[at]:at + 1 + 2 * blob[at]]))
+    orders = rs._sched_orders(blob)[:3]
+    calls = _lengths(_subtune(blob, 0))
+    lanes = [rs._rg_lane(o, b, song.bodies, len(calls))[0] for o, b in orders]
+    visits: dict = {}
+    for lane in lanes:
+        for i, (entry, p, r) in enumerate(lane[:len(calls)]):
+            _note, _ins, cmd, data = song.bodies[p][r * 4:r * 4 + 4]
+            waited = (rs._hr_delay(wtbl, data, pair)
+                      if cmd == CMD_SETWAVEPTR else None)
+            if waited is not None:
+                visits.setdefault((entry, r), set()).add((waited, calls[i]))
+    seen = [next(iter(s)) for s in visits.values() if len(s) == 1]
+    # Rows of other lengths than the one tempo the pass counted with.
+    assert len(seen) > 100 and {n for _w, n in seen} - {base}
+    assert all(waited == max(1, n - lead) for waited, n in seen)
+
+
+def test_a_debt_is_no_part_of_the_players_gap():
+    # A row with no free cell keeps the row before it (12 for 16); the next
+    # pays it back (20 for 16), and the one after is on time.
+    assert rs._player_gaps([12, 16, 16, 16], [12, 12, 20, 16]) \
+        == [12, 12, 16, 16]

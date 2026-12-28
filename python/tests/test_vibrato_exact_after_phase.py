@@ -26,7 +26,7 @@ from h2g import vibrato_phase as vp                          # noqa: E402
 from h2g.convert import convert                              # noqa: E402
 from h2g.goatwriter.constants import (CMD_SETWAVEPTR,        # noqa: E402
                                       CMD_VIBRATO, GT_FIRST_NOTE,
-                                      GT_LAST_NOTE)
+                                      GT_LAST_NOTE, GT_REST)
 
 NAME = "Food_Feud.sid"
 
@@ -76,8 +76,11 @@ def test_a_phased_note_takes_no_exact_speed():
         phased = False
         for r, (note, _instr, cmd, _data) in enumerate(rows):
             if GT_FIRST_NOTE <= note <= GT_LAST_NOTE:
-                # the class's chain starts from the note's second row
-                phased = r + 1 < n and rows[r + 1][2] == CMD_SETWAVEPTR
+                # the class's chain starts from the note's fourth row, the
+                # last before the swing (`vibrato_phase.OWN_ROWS_EXPLICIT`)
+                phased = (r + 3 < n and rows[r + 3][2] == CMD_SETWAVEPTR
+                          and all(row[0] == GT_REST
+                                  for row in rows[r + 1:r + 4]))
                 if phased:
                     seen += 1
             if phased:

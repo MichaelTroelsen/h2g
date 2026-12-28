@@ -81,10 +81,10 @@ REFUSED = {
             "goatwriter/drum_long.py:drum_long_plan: min(k, chain)",
         ],
         ("vibrato_phase.phase_classic_vibrato", "wave"): [
-            "vibrato_phase.py:_phase_first_lap: len(wtbl) + cost > GT_MAX_TABLELEN - row_reserve",
+            "vibrato_phase.py:lay: len(wtbl) + cost > GT_MAX_TABLELEN - row_reserve",
         ],
         ("vibrato_phase.phase_classic_vibrato", "instr"): [
-            "vibrato_phase.py:_phase_first_lap: count + len(bases) < limit",
+            "vibrato_phase.py:lay: count + len(bases) < limit",
         ],
     },
 }
