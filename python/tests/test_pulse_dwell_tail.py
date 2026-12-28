@@ -21,6 +21,7 @@ import fidelity  # noqa: E402
 from corpus import CORPUS, needs_corpus  # noqa: E402
 from h2g.convert import convert  # noqa: E402
 from h2g.goatwriter import pulse_dwell_tail as dt  # noqa: E402
+from h2g.goatwriter import pulse_dwell_ticks as dt_ticks  # noqa: E402
 from h2g.goatwriter.constants import CMD_SETPULSEPTR  # noqa: E402
 from h2g.goatwriter.pulse import pattern_rows  # noqa: E402
 from h2g.goatwriter.pulse_resync import _rs_read  # noqa: E402
@@ -158,3 +159,37 @@ def test_only_the_width_moves_and_it_comes_nearer(builds, tmp_path):
         assert now[v][2][:end] == was[v][2][:end]
         assert off_by(now, v) < off_by(was, v)
     assert off_by(now, 2) < .75 * off_by(was, 2)
+
+
+V8 = CORPUS / "Last_V8.sid"
+
+
+@needs_corpus
+def test_the_band_stops_at_the_seconds_the_tail_plays():
+    """The walk a tail is planned from runs two laps past its ten minutes.
+    Last_V8's voice 1 reaches $040 and $FE0 there and $8A0-$EC0 inside them,
+    so without `pulse_dwell_tail_band` a later pass turned a step past $EC0
+    (last-v8-late-loss). SABOTAGE TARGET: `_tail_voices` ignoring
+    `covered`."""
+    if not pathlib.Path(fidelity.SIDDUMP).exists():
+        pytest.skip("siddump not built")
+    seen: list = []
+    real = dt.tail_orders
+
+    def spy(voices, *args):
+        seen.append({v.ti: (v.least, v.most) for v in voices})
+        return real(voices, *args)
+
+    doc = json.loads(PRESETS.read_text(encoding="utf-8"))
+    opts = fidelity._preset_opts(doc, V8.name)
+    opts.update(pulse_dwell_tail=True)
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(dt_ticks, "tail_orders", spy)
+        for band in (False, True):
+            opts.update(pulse_dwell_tail_band=band)
+            convert(str(V8), log=lambda m: None, **opts)
+    wide, held = seen[-2][0], seen[-1][0]
+    theirs = fidelity.run_siddump(V8, 600, 0, fidelity.SIDDUMP)[0]
+    heard = [w for _, w in theirs.pulse_events]
+    assert wide[0] < held[0] and held[1] < wide[1]
+    assert held[1] == max(heard) == 0xEC0

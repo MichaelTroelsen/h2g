@@ -64,6 +64,7 @@ from .goatwriter.pulse_dwell_ticks import dwell_song, read_dwell
 from .goatwriter.lo_run import lay_lo_run, read_lo_run
 from .goatwriter.drum_two_row import read_two_row, ring_two_row_drums
 from .goatwriter.tie_landing import strike_landings
+from .goatwriter.slow_step import lay_slow_steps
 from .goatwriter.pulse_lap import (lay_spare_laps, read_lap_plans,
                                    window_rows)
 from .goatwriter.pulse_recut import (LAP_REACH_TICKS, lay_recut_laps,
@@ -112,6 +113,7 @@ from .goatwriter.pre_note_hr import (
     write_pre_note_hr as _pre_note_hr_pass)
 from .goatwriter.drum_pre_onset import (
     write_drum_pre_onset as _drum_pre_onset_pass)
+from .pass_fill import fill_passes
 from .regrid_passes import pass_tracks, write_regrid_passes
 from .goatwriter.slide_command import (
     write_slide_commands as _slide_command_pass)
@@ -501,6 +503,7 @@ def convert(sid_path: str, log: Logger = print,
             regrid_phase: bool = False,
             regrid_phase_passes: bool = False,
             regrid_passes_first: bool = False,
+            pass_fill: bool = False,
             regrid_floored: bool = False,
             first_rows: bool = False,
             aligned_firstwave: bool = False,
@@ -564,6 +567,7 @@ def convert(sid_path: str, log: Logger = print,
             pulse_dwell_long: bool = False,
             pulse_dwell_cover: bool = False,
             pulse_dwell_tail: bool = False,
+            pulse_dwell_tail_band: bool = False,
             pulse_lo_phase: bool = False,
             pulse_lo_run: bool = False,
             tie_landing: bool = False,
@@ -1320,6 +1324,13 @@ def convert(sid_path: str, log: Logger = print,
     song, off by default (proposed for Battle_of_Britain and
     Thing_on_a_Spring).
 
+    pulse_dwell_tail_band holds that tail to the widths the original has in
+    the ten minutes it plays. Without it a width counts as the original's if
+    the walk the tail is planned from reaches it, and that walk runs two laps
+    further: on Last_V8 voice 1's band is $040-$FE0 against $8A0-$EC0, and
+    the tail turned one step past $EC0. Needs `pulse_dwell_tail`. Per song,
+    off by default (proposed for Last_V8).
+
     pulse_lo_run lays the accumulate pulse engine's sweeps as loops that run
     on across the notes (`goatwriter.lo_run`): its low byte lives in the
     instrument record and nothing reseeds it, folded by an `ORA` or not, so
@@ -1497,6 +1508,15 @@ def convert(sid_path: str, log: Logger = print,
     copy the first pass's phased rows and replay its phases. Every pass after
     `vibrato_phase` then sees the passes too. Inert without
     `regrid_phase_passes`. Off by default, per song (Pandora).
+
+    pass_fill fills each looping orderlist with as much of its next pass as it
+    holds and restarts it one lap before its end (`pass_fill`), so the long
+    rows, the pitch phases and the vibrato phases of that stretch are read off
+    the original's free-running counters and are not the first pass's again.
+    For a loop of more than half an orderlist, which `regrid_phase_passes`
+    cannot write out twice (Bangkok_Knights: 600 s aud .9378 -> .9461). The
+    first pass keeps its rows. Not on a song with `$FE nn` tempo steps. Off by
+    default, per song.
 
     regrid_unshare_rest gives voice 0 its own copy of every rest-only pattern
     it shares with another voice, before the budget runs. The compensation is
@@ -1945,6 +1965,13 @@ def convert(sid_path: str, log: Logger = print,
     if all(t == DEFAULT_TRACK for t in tracks):
         raise UnsupportedSidError(
             "EVERY SUBTUNE'S ORDERLIST EXCEEDS GOATTRACKER'S LIMIT, CAN'T CONVERT")
+
+    if pass_fill and not step_tempos:
+        # Before the first pass that reads where a row falls on the player's
+        # free-running counters, so all of them read the second pass's rows.
+        # Not beside `$FE nn` tempo steps, which are keyed by orderlist
+        # position and would not be there on the rows added.
+        fill_passes(tracks, new_patterns, log)
 
     # The gt2reloc -S factor this tune needs, where it is derivable. The pulse
     # table is stepped per play call, so a sweep written for one call a frame
@@ -3061,7 +3088,8 @@ def convert(sid_path: str, log: Logger = print,
                 sng, dwell_reading, multiplier, log,
                 reach=PULSE_DWELL_SECONDS if pulse_dwell_long else 0.0,
                 cover=pulse_dwell_cover,
-                tail=PULSE_DWELL_SECONDS if pulse_dwell_tail else 0.0)
+                tail=PULSE_DWELL_SECONDS if pulse_dwell_tail else 0.0,
+                tail_band=pulse_dwell_tail_band)
             if dwelt is None:
                 dwell_declined.append(True)
             sng = dwelt or sng
@@ -3101,6 +3129,9 @@ def convert(sid_path: str, log: Logger = print,
                 left = {t: p for t, p in left.items() if t not in laid}
             if left and pulse_phase_spare_laps:
                 sng = lay_spare_laps(sng, left, first_group, lap_window, log)
+        if pulse and pulse_plan is None and group_tempos:
+            sng = lay_slow_steps(sng, sid, det, multiplier, phase_lead,
+                                 max(group_tempos), log)
         if lo_reading is not None:
             # Behind them too: it reads what the orderlists play, all passes.
             sng = lay_lo_run(sng, lo_reading, multiplier, log)

@@ -4952,7 +4952,10 @@ the pulse table that runs on across the notes: its records get pulse pointer 0, 
 drifted (`goatwriter/lo_run.py`). Planned for ten minutes of the start subtune. Takes
 `--pulse-lo-phase`'s place where the player can be read. Chimera (beside
 `--pulse-dwell`, `-long` and `-cover`), Geoff_Capes_Strongman_Challenge and
-One_Man_and_his_Droid ship it. Not on Zoids, Phantoms_of_the_Asteroid,
+One_Man_and_his_Droid ship it. Also reads the player whose vibrato counts per voice
+(`goatwriter/voice_vib.py`): the carry its add meets comes from each voice's own
+counter, replayed from the song's start; International_Karate and Proteus ship it, and
+Warhawk does not (600 s `aud` .9294 -> .9288). Not on Zoids, Phantoms_of_the_Asteroid,
 Last_V8_C128_version or Game_Killer, where a pulse column or the ten-minute `aud`
 falls (`tests/test_lo_run.py`).
 
@@ -4990,3 +4993,20 @@ note is left alone where its row has another command, its pattern's plays disagr
 wavetable has no room. Per song; International_Karate and Formula_1_Simulator ship it. Thrust
 is the only other song with such notes and has no room (251 rows used, 6 needed, 255 the
 most) (`tests/test_drum_two_row.py`).
+
+## `--pulse-dwell-tail-band` (the tail's width limits from what it plays)
+
+`--pulse-dwell-tail` read a voice's lowest and highest width over its whole walk, two laps
+past the ten minutes it plans, and so let a width run past the original's turn. This reads
+them over the seconds the tail plays. Needs `--pulse-dwell-tail`. Per song; Last_V8 ships
+both (`tests/test_pulse_dwell_tail.py`).
+
+## `--pass-fill` (the next lap's head in the room an orderlist has left)
+
+A looping song on a free-running row schedule replays its first lap's long rows and its
+first lap's pitch and vibrato phases, while the original's counters run on. This fills each
+looping orderlist with the head of its next lap and restarts exactly one lap before the
+end, before the phase passes plan (`h2g/pass_fill.py`); the length is what 254 bytes hold.
+Skipped where a song has `$FE nn` tempo steps. Per song; Bangkok_Knights and Wiz ship it.
+Not on Auf_Wiedersehen_Monty (600 s `aud` .9575 -> .9236, past the pattern budget) or
+Nemesis_the_Warlock (travel and bend fall) (`tests/test_pass_fill.py`).

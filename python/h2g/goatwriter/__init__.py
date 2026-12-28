@@ -659,6 +659,10 @@ from .lo_run import (LEAD, LoRunSim, MOST_LAPS, RunLoop,  # noqa: F401
                      RunReading, Span, lattice, lay_lo_run, read_lo_run,
                      run_sims, _best, _lay, _loops, _off, _plan, _read_notes,
                      _run_score, _share_room, _shut_notes, _write_run)
+from .voice_vib import (VoiceVibrato, VoiceVibratoRun,  # noqa: F401
+                        read_voice_vibrato, _VOICE_VIB)
+from .slow_step import (lay_slow_steps, slow_steps, SlowStep,  # noqa: F401
+                        _note_zeroes_wait, _step_loop, _sung, _Sung, _TRI_WAIT)
 from .pulse_dwell_ticks import (_join, ANCHORS, DwellReading,  # noqa: F401
                                 Lead,
                                 STILL, StepLoop, TickRow, Track, Use,

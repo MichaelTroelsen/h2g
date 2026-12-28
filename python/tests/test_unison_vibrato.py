@@ -46,6 +46,8 @@ def _opts(name, on, **over):
     # records; the counts below are pinned on the pre-adoption spelling, and
     # test_the_shipped_tie_clones_get_their_own_lagging_clone pins the shipped one.
     over.setdefault("tie_pulse_restart", False)
+    # `pulse_lo_run` cuts the third voice's patterns anew, up to all 208.
+    over.setdefault("pulse_lo_run", False)
     return dict(fidelity._preset_opts(doc, name), unison_vibrato_phase=on, **over)
 
 
@@ -100,8 +102,10 @@ def test_the_lagging_voice_plays_a_later_vibdelay_clone():
     a, b = songview.parse_sng(off), songview.parse_sng(on)
     base = a.instruments[6]                          # GT 7, record 6's
     assert base.vib_ptr and base.vib_delay == 11
+    # Not the copy whose notes outlast the first ascent (`slow_step`).
     clones = [i for i in b.instruments
-              if i.name == base.name and i.number != base.number]
+              if i.name == base.name and i.number != base.number
+              and i.pulse_ptr == base.pulse_ptr]
     assert len(clones) == 1
     c = clones[0]
     assert c.vib_delay == base.vib_delay + 21        # 2/10 of 106 calls
@@ -222,7 +226,8 @@ def test_the_shipped_tie_clones_get_their_own_lagging_clone():
     assert {v[1] for v in got.values()} == {2}
     a = songview.parse_sng(off)
     base = a.instruments[6]
-    twins = [i for i in a.instruments if i.name == base.name]
+    twins = [i for i in a.instruments if i.name == base.name
+             and i.pulse_ptr == base.pulse_ptr]     # not `slow_step`'s copies
     assert len(twins) == 2 and {i.vib_delay for i in twins} == {11}
     on = convert(str(CORPUS / IK), log=lambda m: None,
                  **_opts(IK, True, tie_pulse_restart=True))

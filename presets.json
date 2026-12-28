@@ -325,6 +325,7 @@
       "multiplier": 1,
       "sfx_drum": true,
       "wave_program": true,
+      "pass_fill": true,
       "pitch_seq": true,
       "gate_off_firstwave_instruments": [
         1,
@@ -1921,6 +1922,7 @@
       "drum_pre_onset": true,
       "drum_two_row": true,
       "hard_restart_frames": 3,
+      "pulse_lo_run": true,
       "tie_pulse_restart": true
     },
     "Kentilla.sid": {
@@ -2350,6 +2352,8 @@
       "pre_note_wave": true,
       "prev_class_firstwave": true,
       "pulse_dwell": true,
+      "pulse_dwell_tail": true,
+      "pulse_dwell_tail_band": true,
       "pulse_lo_phase": true,
       "pulse_phase": true,
       "pulse_phase_passes": true,
@@ -3402,6 +3406,7 @@
       "drum_gate_off": true,
       "drum_held": true,
       "drum_sustain_gate_off": true,
+      "pulse_lo_run": true,
       "stored_wave_steps": true,
       "vibrato_phase": true
     },
@@ -4334,6 +4339,7 @@
       "subtunes": 3,
       "rows": 20376,
       "multiplier": 1,
+      "pass_fill": true,
       "no_test_restart": true,
       "two_stage": true,
       "wave_program": true,

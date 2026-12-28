@@ -103,7 +103,8 @@ def _corpus_ledger(monkeypatch, name):
     opts = fidelity._preset_opts(doc, name)
     opts.update(regrid=True, regrid_per_play=True, regrid_prepay=0,
                 regrid_park=False,      # Star_Paws ships the park; this walk is without it
-                regrid_phase=False)     # I_Ball ships it; this pins regrid_tempos
+                regrid_phase=False,     # I_Ball ships it; this pins regrid_tempos
+                pass_fill=False)        # one pass of the loop, not the filled list
     seen = {}
     real = C.regrid_tempos
 

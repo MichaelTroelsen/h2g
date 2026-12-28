@@ -18387,3 +18387,25 @@ Pinned by `tests/test_thing_frame_rise.py`. (v0.5.757, historical.)
 Moves the wrong way: Devils_Galop slides 14574 -> 14709 (original 14041) and bend 1.00 -> 1.02, because a surplus elsewhere is no longer offset by the missing fall: inside record 10's notes slides go 0 -> 135 against the original's 129. Formula_1_Simulator's 180 s fall is the renderer: the old render slips 88 samples at 82.5 s, and with them put back it reads .9370.
 
 Pinned by `tests/test_devils_frame_fall.py` and `tests/test_drum_two_row.py`. (v0.5.758, historical.)
+
+### 7.NEW What runs on where our loop starts again (round 71)
+
+**The next lap's head (`pass_fill`).** Bangkok_Knights' skip counter runs over the restart: 6336 rows against a 112-row schedule close after 7 laps. Our loop replayed the first lap's long rows, so from frame 19178 the rows sat 0 and 1 frame off in turn, and the bit-$10 pitch cell ran at the first lap's phase. `h2g/pass_fill.py` fills each looping orderlist with the head of its next lap and restarts one lap before the end, before the phase passes plan. 254 bytes hold about 70% of Bangkok's second lap; later laps still replay earlier phases.
+
+**A pulse carry counted per voice (International_Karate, Proteus).** The vibrato counter that supplies the carry of record 2's pulse add is per voice ($B2DD,X), not global. `goatwriter/voice_vib.py` replays it; against an emulation of ten minutes it is wrong on 0 of 19807 ticks (International_Karate) and 0 of 4720 (Proteus). `pulse_lo_run` then lays the sweep that is never reseeded.
+
+**A triangle slower than one unit a call.** International_Karate's record 6 moves 16 units in 55 calls and a pulse row cannot move less than 1 a call, so ours swept 3.4 times too fast. `goatwriter/slow_step.py` lays the step itself: hold, then 16 at once. No option; it also moves one note of Warhawk's subtune 8.
+
+**The tail's width limits (`pulse_dwell_tail_band`).** Read over the seconds the tail plays and not over the whole walk, Last_V8's widths turn where the original's do.
+
+| Song | aud, 180 s | aud, 600 s | aud, 180-600 s |
+|---|---|---|---|
+| Bangkok_Knights | .9474 -> .9472 | .9378 -> .9461 | .9338 -> .9456 |
+| International_Karate | .9288 -> .9355 | .9181 -> .9237 | .9139 -> .9186 |
+| Last_V8 | .9479 -> .9470 | .9421 -> .9441 | .9392 -> .9421 |
+| Wiz | .9665 -> .9666 | .9648 -> .9660 | .9637 -> .9652 |
+| Proteus | .9406 -> .9408 | .9381 -> .9389 | .9370 -> .9379 |
+
+Moves the wrong way: Last_V8's pulse changes 34386 -> 34415 (original 32637) and Wiz's slides 21173 -> 21163 (original 34959). Matched frame by frame, both old counts held changes the original does not make: Last_V8's voice 1 goes from 266 extra and 331 missed to 62 and 123, its width right on 96% of frames against 66%; Wiz's extra pitch changes go 31 -> 1. The 180 s falls of Bangkok_Knights and Last_V8 have identical registers: pattern layout alone.
+
+Pinned by `tests/test_pass_fill.py`, `tests/test_voice_vib.py`, `tests/test_slow_step.py` and `tests/test_pulse_dwell_tail.py`. (v0.5.760, historical.)

@@ -30,7 +30,8 @@ and at each entry between.
 carry the vibrato block leaves (`detect._pulse_lo_vib_carry`), one unit more
 on the frames whose folded counter is 0 under a note long enough. The walk
 takes it from the player's bytes, so the loop's rate and every comparison are
-with the width the chip has.
+with the width the chip has. A player whose vibrato counts per voice is read
+by `voice_vib`, where the first reading finds nothing.
 
 **What is chosen, and by what.** The original's width is known tick by tick
 (`RunReading.walk`) and ours call by call (`RunLoop.widths`); everything is
@@ -60,6 +61,7 @@ from .pulse_carry import MAX_RUN
 from .pulse_dwell import PULSE_DWELL_SECONDS
 from .pulse_dwell_ticks import (_free_rows, _join, _keep_low_nibble, _Order,
                                 _orderlist, _packs, _silent_twins)
+from .voice_vib import VoiceVibrato, read_voice_vibrato
 
 _RECORD_PULSE = 3                  # an instrument record's pulse pointer
 # Laps of the sweep one loop of the table may hold: the calls of a loop are
@@ -101,17 +103,19 @@ def lattice(rate: int, fold: int) -> Optional[List[int]]:
     return places
 
 
-def run_sims(sid, det, lead: int) -> Dict[int, LoRunSim]:
+def run_sims(sid, det, lead: int, vibrato: Optional[VoiceVibrato] = None
+             ) -> Dict[int, LoRunSim]:
     """{instrument byte: its sweep} for every accumulate record the player's
-    arithmetic is read exactly for."""
+    arithmetic is read exactly for. Under `vibrato` the walk hands every
+    record its carry."""
     from ..detect import _pulse_lo_vib_carry
     if det.pulse_lo_base < 0:
         return {}
     vib = (det.triangle_vibrato if det.pulse_lo_fold
            else det.pulse_lo_skip_field)
-    if vib is None or not 0 <= vib < det.instr_stride:
+    if vibrato is None and (vib is None or not 0 <= vib < det.instr_stride):
         return {}
-    carry = _pulse_lo_vib_carry(
+    carry = () if vibrato is not None else _pulse_lo_vib_carry(
         sid, det, lambda counter: frame_counter_base(sid, counter))
     d = sid.data
     out: Dict[int, LoRunSim] = {}
@@ -121,13 +125,14 @@ def run_sims(sid, det, lead: int) -> Dict[int, LoRunSim]:
             break
         if not d[rec + 7] & 0x08 or not 0 < d[rec + 6] < 0x80:
             continue                    # no sweep, or one that runs backwards
-        if d[rec + vib] and not carry:
+        swings = vibrato is None and d[rec + vib] != 0
+        if swings and not carry:
             continue
         if lattice(d[rec + 6], det.pulse_lo_fold) is None:
             continue
         out[i + 1 + lead] = LoRunSim(
             (d[rec + 1] & 0x0F) << 8 | d[rec], d[rec + 6], det.pulse_lo_fold,
-            carry if d[rec + vib] else ())
+            carry if swings else ())
     return out
 
 
@@ -152,10 +157,14 @@ def read_lo_run(sid, det, multiplier: int, tracks, patterns,
     from ..patterns import GT_ORDER_RESTART, _expand_repeats
     from .pulse import pattern_rows, triangle_start
     from .pulse_dwell_ticks import walk_group
-    sims = run_sims(sid, det, lead)
+    sims, vibrato = run_sims(sid, det, lead), None
+    begin = triangle_start(sid, det, lead) if sims else None
+    if not sims:
+        vibrato = read_voice_vibrato(sid, det, lead)
+        if vibrato is not None:
+            sims, begin = run_sims(sid, det, lead, vibrato), vibrato.start
     if not sims:
         return "no accumulate record whose step is read"
-    begin = triangle_start(sid, det, lead)
     if begin is None:
         return "the player's start state cannot be read"
     # The passes after this one write into both.
@@ -170,7 +179,8 @@ def read_lo_run(sid, det, multiplier: int, tracks, patterns,
             read = walk_group(g, plain, bodies, sims, ticks, (
                 begin.prefetch(ticks), tuple(
                     (begin.instruments[x],) + begin.cells[x]
-                    for x in range(3))), event_rows, rows, carries=True)
+                    for x in range(3))), event_rows, rows, carries=True,
+                vibrato=vibrato)
             done[g] = rows, [[
                 (row[4] if row[4] in sims
                  and all(w is not None for w, _ in row[5]) else None,

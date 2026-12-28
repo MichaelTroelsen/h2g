@@ -431,6 +431,10 @@ EXCLUDED_FROM_ALWAYS = {
     # `regrid_passes_first`; Pandora. Nineteen trades travel for it). Inert
     # without `regrid_phase_passes`.
     "regrid_passes_first",
+    # Per song: each looping orderlist filled with the head of its next pass,
+    # phased by the original's own counters (convert's `pass_fill`;
+    # Bangkok_Knights, whose loop is too long to be written out twice).
+    "pass_fill",
     # Per song: also pays an exact row the multiplier does not carry and the
     # tempo floored (convert's `regrid_floored`; Knucklebusters subtune 2).
     # Inert without `regrid`.
@@ -597,6 +601,10 @@ EXCLUDED_FROM_ALWAYS = {
     # (`goatwriter.pulse_dwell_tail`). Needs `pulse_dwell`. Proposed for
     # Battle_of_Britain and Thing_on_a_Spring beside `pulse_dwell_long`.
     "pulse_dwell_tail",
+    # Per song and never a default: that tail held to the widths the original
+    # has in the ten minutes it plays, not in the two laps more it is planned
+    # from. Needs `pulse_dwell_tail`. Proposed for Last_V8.
+    "pulse_dwell_tail_band",
     # Per song and never a default: the plain accumulate pulse engine's phase
     # planned like the triangle's (`goatwriter.lo_phase`), each note opening
     # on the width the record's never-reseeded low byte has reached. Needs

@@ -146,13 +146,14 @@ def loop_shape(loop: StepLoop, multiplier: int) -> Optional[List[int]]:
 
 def walk_group(g: int, tracks, patterns, sims: dict, ticks: int, start: tuple,
                event_rows: Optional[dict], rows: int,
-               carries: bool = False) -> List[list]:
+               carries: bool = False, vibrato=None) -> List[list]:
     """[voice][row] of the group's first `rows` rows, each (pass, position,
     pattern row, kind, instrument, [(width on the chip or None, step or
     None)] a tick): `patterns._walk_triangle_group`'s loop with the reading it
     throws away. `step` is (size, delay) of the record on a tick it steps.
     `carries`: a record's sweep is handed the carry its add meets
-    (`lo_phase.PulseLoSim.carry_for`), as that loop does."""
+    (`lo_phase.PulseLoSim.carry_for`), as that loop does. `vibrato`: that
+    carry out of the voices' own counters (`voice_vib.VoiceVibrato`)."""
     from ..patterns import GT_ORDER_RESTART, _NoteDur, _triangle_rows
     prefetch, voices = start
     cells = [PulseVoiceCell(*v[1:]) for v in voices]
@@ -160,10 +161,17 @@ def walk_group(g: int, tracks, patterns, sims: dict, ticks: int, start: tuple,
     recs = {n: s.clone() for n, s in sims.items()}
     carried = [s for s in recs.values()
                if carries and getattr(s, "VIB_CARRY", False)]
+    swing = vibrato.run() if vibrato is not None else None
     for n in range(prefetch):
         for x in (2, 1, 0):
-            sim = recs.get(first[x])
+            sim, carry = recs.get(first[x]), 0
+            if swing is not None:
+                if n == 0 and x == vibrato.mute:
+                    continue
+                carry = swing.carry(x, first[x], vibrato.durs[x])
             if sim is not None:
+                if swing is not None:
+                    sim.pending_carry = carry
                 sim.cell = cells[x]
                 if sim in carried:
                     sim.pending_carry = sim.carry_for(n, sim.lead_dur[x])
@@ -177,6 +185,8 @@ def walk_group(g: int, tracks, patterns, sims: dict, ticks: int, start: tuple,
             patterns, event_rows))
         if carried:
             its[x] = _NoteDur(its[x], carried[0].lead_dur[x])
+        elif swing is not None:
+            its[x] = _NoteDur(its[x], vibrato.durs[x])
     out: List[list] = [[], [], []]
     chip: List[Optional[int]] = [None] * 3
     for at_row in range(rows):
@@ -189,6 +199,8 @@ def walk_group(g: int, tracks, patterns, sims: dict, ticks: int, start: tuple,
                     continue
                 kind, instr, fetch = at[3:]
                 sim, step = recs.get(instr or first[x]), None
+                carry = (0 if swing is None or k == 0 and fetch else
+                         swing.carry(x, instr or first[x], its[x].last_dur))
                 if sim is None:
                     chip[x] = None
                 elif k == 0 and fetch:
@@ -200,6 +212,8 @@ def walk_group(g: int, tracks, patterns, sims: dict, ticks: int, start: tuple,
                     if sim in carried:
                         sim.pending_carry = sim.carry_for(
                             prefetch + at_row * ticks + k, its[x].last_dur)
+                    elif swing is not None:
+                        sim.pending_carry = carry
                     sim.advance(1)
                     if sim.width != before:
                         chip[x] = sim.width
@@ -1004,7 +1018,8 @@ def _furthest(blob: bytes, reading: DwellReading, multiplier: int,
 
 def dwell_song(blob: bytes, reading: DwellReading, multiplier: int,
                log=None, reach: float = 0.0, cover: bool = False,
-               tail: float = 0.0) -> Optional[bytes]:
+               tail: float = 0.0, tail_band: bool = False
+               ) -> Optional[bytes]:
     """`blob` with every sweeping record on loops that dwell as the player
     does, or None where that cannot be said. A song whose plays do not fit is
     planned for one lap of each orderlist alone.
@@ -1021,14 +1036,17 @@ def dwell_song(blob: bytes, reading: DwellReading, multiplier: int,
     fit for no such stretch, as without.
 
     `tail`: from where that plan ends up to here, in seconds, the passes are
-    played by the patterns it has (`pulse_dwell_tail`)."""
+    played by the patterns it has (`pulse_dwell_tail`). `tail_band`: a width
+    is one the original has where it has it within `tail` seconds, not within
+    the longer walk the tail is planned from."""
     further, covered = _furthest(blob, reading, multiplier, reach, cover), cover
     if cover and further is None:
         further, covered = _furthest(blob, reading, multiplier, reach), False
     if further is not None:
         if tail:
             further = (further[0],) + _dwell_song(
-                blob, reading, multiplier, further[0], True, covered, tail)
+                blob, reading, multiplier, further[0], True, covered, tail,
+                tail_band)
         if log:
             log(f"Pulse dwell.............: planned for {further[0]} s")
             log(f"Pulse dwell.............: {further[2]}")
@@ -1051,7 +1069,7 @@ def dwell_song(blob: bytes, reading: DwellReading, multiplier: int,
         covered = isinstance(made, tuple)
     if tail:
         got = _dwell_song(blob, reading, multiplier, seconds,
-                          cover=covered, tail=tail)
+                          cover=covered, tail=tail, tail_band=tail_band)
     if log:
         log(f"Pulse dwell.............: {got[1]}")
     return got[0]
@@ -1195,7 +1213,7 @@ def _orderlist(order: _Order, starts: Dict[int, int], pieces: List[int],
 
 def _dwell_song(blob: bytes, reading: DwellReading, multiplier: int,
                 seconds: float, shorten: bool = False, cover: bool = False,
-                tail: float = 0.0):
+                tail: float = 0.0, tail_band: bool = False):
     """(the song, what was done) or why not, planned for `seconds`. `shorten`:
     an orderlist too long for its plays has them joined until it is not.
     `cover`: every width said, or why not (`pulse_dwell_cover`). `tail`: the
@@ -1477,7 +1495,8 @@ def _dwell_song(blob: bytes, reading: DwellReading, multiplier: int,
     if tail:
         later = tail_orders(*_tail_voices(
             reading, multiplier, tail, voices, plain, song.records,
-            [[(slot[bytes(b)], b) for b in voice] for voice in laid]),
+            [[(slot[bytes(b)], b) for b in voice] for voice in laid],
+            tail_band),
             song.tables[1], song.records, first, GT_MAX_SONG_LEN,
             GT_TRANSPOSE_UP)
     for (ti, order, *_), voice, pieces, starts in zip(voices, laid, at_piece,
@@ -1510,9 +1529,11 @@ def _dwell_song(blob: bytes, reading: DwellReading, multiplier: int,
 
 
 def _tail_voices(reading: DwellReading, multiplier: int, seconds: float,
-                 voices, plain: Dict[int, List[tuple]], records, laid):
+                 voices, plain: Dict[int, List[tuple]], records, laid,
+                 covered: bool = False):
     """What `tail_orders` asks of the planned `voices`: (each written out a
-    lap past `seconds`, how many rows that is without the lap)."""
+    lap past `seconds`, how many rows that is without the lap). `covered`:
+    a voice's `least` and `most` are read over `seconds` alone."""
     out, wanted = [], {}
     for (ti, order, _, _, calls), patterns in zip(voices, laid):
         body = plain[ti]
@@ -1555,10 +1576,14 @@ def _tail_voices(reading: DwellReading, multiplier: int, seconds: float,
             over = 0 if order.rejoin is None else len(stood)
             if over:
                 stood += [p for p in pieces if p.row >= back]
+        # `total` runs two laps past `seconds`, so the walk's widths reach
+        # past what the tail plays; `covered` bounds them by the latter.
+        end = reading.first + calls * wanted[ti] if covered else None
+        band = [w for c, w in width.items() if end is None or c < end]
         out.append(TailVoice(ti, calls, lap, back, rows, held, moved, width,
                              pieces, stood, over,
-                             min(width.values(), default=0),
-                             max(width.values(), default=0)))
+                             min(band, default=0),
+                             max(band, default=0)))
     return out, wanted
 
 

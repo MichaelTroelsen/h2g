@@ -108,6 +108,8 @@ def _corpus_ledger(monkeypatch, name, **force):
     # adoption) pays the debt itself and zeroes the deficit, so
     # `regrid_tempos` below would never be called.
     opts["regrid_phase"] = False
+    # ... and one pass of the loop, not the filled orderlist (`pass_fill`).
+    opts["pass_fill"] = False
     opts.update(force)
     seen = {}
     real = C.regrid_tempos
