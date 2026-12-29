@@ -63,6 +63,10 @@ def test_the_legato_bit_is_on_the_record_so_an_untied_landing_shares_it():
     import songview
     doc = json.loads((PYTHON_ROOT.parent / "presets.json").read_text())
     opts = fidelity._preset_opts(doc, "Chimera.sid")
+    # The subject is the `gate_clear_firstwave` branch: a key naming record 8
+    # for the gate-off firstwave moves its byte (`fetch_gate_firstwave`,
+    # tests/test_gate_clear_fetch_firstwave.py).
+    opts.pop("gate_off_firstwave_instruments", None)
     song = songview.parse_sng(
         C.convert(str(CORPUS / "Chimera.sid"), log=lambda m: None, **opts))
     rec8 = [i for i in song.instruments if i.gatetimer & GATETIMER_LEGATO]

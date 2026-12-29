@@ -72,8 +72,8 @@ it played under, in a copy of its pattern where the pattern before left a
 clone live. Patterns are copied once per orderlist position that needs a
 distinct set of rows, as the chorus pass copies them, and only the first lap of
 an orderlist is walked -- the second lap of a looping tune meets the triangle
-in other phases, which no fixed pattern copy can name. ACE_II's lap is 313 s;
-every fidelity figure is taken over its first 180.
+in other phases, which no fixed pattern copy can name. ACE_II's lap is 313 s,
+and is written out twice for it (`settle_laps`).
 
 Measured, ACE_II `-t 180 --presets --sound`, forced on (historical, C:/t/ace-ii-
 free-running-vibrato-phase; the shipped values in brackets): `depth` 1.05
@@ -539,16 +539,35 @@ note whose rest has no chain is left out, since its clone would go flat there.
 
 Notes in phase, 0.5.762 with the gap keyed -> this (historical): Saboteur_II 133
 -> 172, Food_Feud 69 -> 226; `aud` at `-t 180` .9570 -> .9581 and .9567 ->
-.9582. ACE_II is left out: 399 -> 496 and .9570 -> .9591, but the classes are
-the first lap's, and its original starts the second in another phase for 160 s
-(minutes 3 to 10 lose .0003, `tiefr` 90 -> 89% at `-t 600`).
+.9582.
+
+**A loop that starts in another phase** (`settle_laps`, `tie_runs`; ACE_II).
+Its lap is 5880 rows, 313 s, and 357 of the 660 notes and tied segments of voice
+0 start in another phase in the second: the lap ends under a record that swings
+and the song begins under one that does not, so the counter reaches the first
+vibrating note elsewhere. From frame 7991 of the lap it is on the first one's
+course again, and the third is the second. Four things make the room:
+
+* the loop is written out until it starts where it started before, twice here,
+  and the orderlist goes back to the second copy;
+* `row_schedule` cuts the patterns anew where their copies pass 208
+  (`_fold_plays`: 251 patterns asked for, most of them a quarter full);
+* the song's own programs are said in 73 rows of 126 (`_fitted`; every register
+  equal on 49500 play calls), and a program ends on another's last wait;
+* a note tied to its own pitch, which the loop's steps run on under, says its
+  chain on the tie's row, as do the rests behind it.
+
+Measured with all of it (0.5.763 tree, historical, C:/t/ace-ii-second-lap-
+phase-copies): 1074 of 1320 notes of the two laps in phase; `aud` .9570 -> .9593
+at `-t 180`; at `-t 600` .9562 -> .9598, minutes 0-3 .9577 -> .9591 and 3-10
+.9558 -> .9599. With the first lap's classes alone minutes 3-10 lost .0003.
 """
 import copy
 import dataclasses
 import re
 from collections import Counter
 from fractions import Fraction
-from typing import Callable, Dict, List, Optional, Tuple
+from typing import Callable, Dict, List, NamedTuple, Optional, Tuple
 
 from . import unison_vibrato as _uv
 from .detect import (Detection, VIBRATO_BOUND_MASK, VIBRATO_BOUND_SHIFT,
@@ -703,6 +722,21 @@ CELL_INDEX_VERIFIED = frozenset({"W.A.R. Preview"})
 # differently): Lightforce's writer leaves room for two classes and 6 of its
 # 234 vibrating notes.
 SHARE_EARLY_VERIFIED = frozenset({"Lightforce"})
+# Room for an early class, in two places, for the files named: two records whose
+# class programs are the same rows start on the same row (Deep_Strike's records
+# 0 and 1, eight classes each), and the song's duplicate programs go first
+# (`share_programs`). Deep_Strike's drums (`drum_note_fall`) take rows the
+# classes had: 417 of its 764 notes start in the original's phase beside
+# them without this, 439 with it.
+#
+# Not lifted for it: `EARLY_SKIP_TIED` also leaves out a note before a STILL one
+# (`CMD_VIBRATO 00`, the duration gate's), which is no tie; 169 notes of
+# Deep_Strike. In the classes they are the original's on the first pass only,
+# whose counter stands 1 to 4 frames of the 8 elsewhere on the second (the lap
+# is 10752 frames, a pass of ours repeats and the counter does not), and
+# aud reads .9563 -> .9569 over 180 s and .9538 -> .9533 over 600 s.
+EARLY_ROOM = True
+EARLY_ROOM_VERIFIED = frozenset({"Deep Strike"})
 # The duration-gated files whose song packs at ONE call a frame, where an early
 # class's delay rows have no call: `vibrato_s1.phase_one_call` lays them. Sanxion's
 # counter and direction equal the watched cells (`$B000,X` / `$B006,X`, siddump
@@ -852,11 +886,20 @@ CARRY_VERIFIED = frozenset({"Auf Wiedersehen Monty", "Nineteen",
 # False restores one `$F4` loop a record and a stem a clone
 # (tests/test_vibrato_phase_scheduled_rows.py).
 OWN_ROWS_EXPLICIT = True
-# ... for these. ACE II gains in its first lap and loses in its second, whose
-# phases its full pattern list cannot say.
-OWN_ROWS_VERIFIED = frozenset({"Food Feud", "Saboteur II"})
+# ... for these.
+OWN_ROWS_VERIFIED = frozenset({"ACE II", "Food Feud", "Saboteur II"})
+# Write a loop out until the triangle starts it where it did before
+# (`settle_laps`). False replays the first pass's phases in every later one.
+SETTLE_LAPS = True
+SETTLE_LAPS_VERIFIED = frozenset({"ACE II"})
 # ... with at most this many loops to choose among: each set of them is tried.
 LOOP_SETS = 6
+# A note tied to its own pitch (`compact`): the tie row says the chain itself
+# (`tie_runs`, `lay_tie_chains`). False leaves such notes their record's own.
+TIE_RUNS = True
+TIE_RUNS_VERIFIED = frozenset({"ACE II"})
+# The program time a chain a tie row says starts on: its row's own first call.
+_TIE_CALL = -1
 CMD_PORTAUP, CMD_PORTADOWN = 1, 2           # gcommon.h
 _AGE_GATE = bytes([0xC9, FIRST_ACTIVE, 0x90])     # CMP #4 / BCC
 # The three-frame age gate (`CMP #3 / BCC`), read for the files named here
@@ -2026,7 +2069,13 @@ def _note_phases(blob: bytes, sid: SidFile, det: Detection,
         ev_f0 = 0
         if trace is not None:
             trace.setdefault("after", {})[v] = after
-            trace["frames"] = frames
+            if len(frames) > len(trace.get("frames", ())):
+                trace["frames"] = frames
+            # What a row starts under, where it names no record of its own.
+            trace.setdefault("held", {})[v] = [
+                None if e[8] else byte for e, byte in zip(
+                    lane, [_record_byte(sid, det, first)] + rowbyte)] + [
+                        rowbyte[-1]]
         for idx, (fetch, cur_, _b, c, place, nbyte, _tr, cdata, _k
                   ) in enumerate(lane):
             f0, f1 = frames[idx], frames[idx + 1]
@@ -2077,6 +2126,7 @@ def _note_phases(blob: bytes, sid: SidFile, det: Detection,
             row0 = (ours[v][idx + 1] - ours[v][idx]
                     if ours is not None and idx + 1 < len(ours[v]) else None)
             starts = blank = rests = None
+            tail: List[dict] = []
             if getattr(det, "rows_scheduled", False) and entry is None:
                 # `row_schedule` lays each row at the player's own length.
                 row0 = frames[idx + 1] - frames[idx]
@@ -2084,6 +2134,8 @@ def _note_phases(blob: bytes, sid: SidFile, det: Detection,
                 blank = _blank_rows(lane, idx, end_row)
                 rests = _rest_segments(lane, frames, after, idx, end_row, nxt,
                                        bound)
+                tail = _silent_rests(lane, frames, after, end_row, nxt, bound,
+                                     swing_from) if ties else []
             # The tied segment, from the tie row's fetch to the next fetch: the
             # same counter (a fetch frame steps none of it, so the frame after
             # resumes where it was), read as a note of its own where the row
@@ -2117,7 +2169,7 @@ def _note_phases(blob: bytes, sid: SidFile, det: Detection,
                             tick=f0, offsets=offs, first=swing_from,
                             tie_next=tie_next, rows=end_row - idx,
                             tie_place=tie_place, pitch=pitch, row0=row0,
-                            starts=starts, blank=blank, rests=rests,
+                            starts=starts, blank=blank, rests=rests, tail=tail,
                             tie2=tie2, tie=tied, rest=rest))
     return out
 
@@ -2155,6 +2207,23 @@ def _rest_segments(lane: list, frames: List[int], after: Dict[int, tuple],
             offsets={j: after[f0 + j][0] - (bound >> 1)
                      for j in range(1, frames[until] - f0)}))
         end_row = until
+    return out
+
+
+def _silent_rests(lane: list, frames: List[int], after: Dict[int, tuple],
+                  row: int, nxt: Dict[int, int], bound: int, first: int
+                  ) -> List[dict]:
+    """The rests from lane row `row` on, to the next note, whose command cell
+    says nothing or an instant tie, each read as `_rest_segments` reads one."""
+    out: List[dict] = []
+    while row in nxt and lane[row][5] == GT_KEYOFF and not lane[row][8] and (
+            lane[row][3] in (0, CMD_TONEPORTA) and not lane[row][7]):
+        f0, until = frames[row], nxt[row]
+        out.append(dict(
+            place=lane[row][4], frame=f0, life=frames[until] - f0, bound=bound,
+            first=first, offsets={j: after[f0 + j][0] - (bound >> 1)
+                                  for j in range(1, frames[until] - f0)}))
+        row = until
     return out
 
 
@@ -2777,10 +2846,25 @@ def share_programs(blob: bytes, drums_own: bool = False) -> bytes:
     return bytes(res + out[patt_at:])
 
 
-def fit_programs(blob: bytes, row_calls: int) -> bytes:
+def _fitted(blob: bytes, sid: SidFile, det: Detection, multiplier: int
+            ) -> bytes:
+    """`blob` with its wavetable programs in the fewest rows (`fit_programs`),
+    for rows of the player's own lengths: any number of them ends less than a
+    frame off as many mean ones."""
+    speeds = _gw_tempo.find_song_speeds(sid, det)
+    row = speeds.exact_row(0) if speeds is not None else None
+    if row is None or (row * multiplier).denominator != 1:
+        return blob
+    drums_own = getattr(det, "drums_own", False)
+    return share_programs(fit_programs(
+        share_programs(blob, drums_own), int(row * multiplier), multiplier),
+        drums_own)
+
+
+def fit_programs(blob: bytes, row_calls: int, slack: int = 0) -> bytes:
     """`blob` with each wavetable program said in the fewest rows that play the
     same (`held_stair.fit_program`): a song whose rows are all `row_calls`
-    calls long, else unchanged.
+    calls long, else unchanged. `slack`: the calls a stretch of them may be off.
 
     How long a program runs is the longest stretch from what starts it, a note
     that is no tie or a `CMD_SETWAVEPTR` row, to the next such note, over every
@@ -2819,7 +2903,7 @@ def fit_programs(blob: bytes, row_calls: int) -> bytes:
             for ptr, began in live.items():
                 longest[ptr] = max(longest.get(ptr, 0),
                                    _LONG if row is None
-                                   else (row - began) * row_calls)
+                                   else (row - began) * row_calls + slack)
 
         for r, (n, k, c, data) in enumerate(lane):
             cur = k or cur
@@ -2839,7 +2923,7 @@ def fit_programs(blob: bytes, row_calls: int) -> bytes:
                     for calls in ((still,) if c == CMD_VIBRATO and not data
                                   else (still, quiet)):
                         calls[ptr] = min(calls.get(ptr, _LONG),
-                                         (r - began) * row_calls)
+                                         (r - began) * row_calls - slack)
         else:
             ended(None)
     entered = {blob[at] for at in at_cmd}
@@ -3508,6 +3592,201 @@ def tie_chains(notes: list, classes: dict, made: dict, taken: dict,
                       if key in chain_at}
 
 
+class TieRun(NamedTuple):
+    """What holds a note on: `(place, class)` of each tie to its own pitch, of
+    the rests its class asks for a chain on, and of those it does not."""
+    ties: List[Tuple[tuple, tuple]]
+    rests: List[Tuple[tuple, tuple]]
+    more: List[Tuple[tuple, tuple]]
+
+
+def tie_runs(notes: list, taken: Dict[int, dict], quiet_from: int
+             ) -> Tuple[Dict[tuple, TieRun], Dict[tuple, dict]]:
+    """`({note: its TieRun}, {class: its entry of `classes`})` of the notes
+    that run into a tie, or a rest that says one. A note is left out where one
+    of its ties goes to another pitch, leaves the pattern or is no segment
+    read, or its record writes another waveform than its last from call
+    `quiet_from` on.
+
+    The player's tie holds the note's pitch for four frames and swings on from
+    where the counter stands. Goattracker's (`CMD_TONEPORTA` 0) puts the pitch
+    back on every call until the next blank row, over the loop's own steps, and
+    a chain can start only behind that row, up to two frames after the
+    player's swing. A tie to the pitch already sounding does nothing else,
+    so its row can say the chain in its place: back on the note, the four
+    frames, and the loop from the original's step."""
+    by_place = {n["place"]: n for n in notes}
+    out: Dict[tuple, TieRun] = {}
+    classes: Dict[tuple, dict] = {}
+    for note in notes:
+        info = taken.get(note["record"])
+        if (note["tie"] or note["tie_place"] is None or info is None
+                or any(t >= quiet_from and row != (
+                    _last_wave(info["kept"], 1 << 30), GT_WAVE_NO_NOTE)
+                       for t, row in info["kept"].items())):
+            continue
+
+        def read(segment):
+            """The segment's place and class."""
+            cls = classify(on_triangle(dict(segment, first=note["first"])),
+                           explicit=info["explicit"])
+            return (None if cls is None else
+                    (segment["place"], (note["record"],) + cls + (_TIE_CALL,)))
+
+        held, here = [note], note
+        while here["tie_place"] is not None and not here["tail"]:
+            tie = by_place.get(here["tie_place"])
+            if (tie is None or not tie["tie"] or here["slid"]
+                    or tie["place"][:3] != note["place"][:3]
+                    or (tie["record"], tie["byte"], tie["pitch"])
+                    != (note["record"], note["byte"], note["pitch"])):
+                break
+            held.append(tie)
+            here = tie
+        else:
+            asked = here["tail"][:here["tie_place"] is not None]
+            ties = [read(tie) for tie in held[1:]]
+            rests = [read(rest) for rest in asked]
+            more = [read(rest) for rest in here["tail"][len(asked):]]
+            if here["slid"] or None in ties + rests:
+                continue
+            out[note["place"]] = TieRun(ties, rests,
+                                        [got for got in more if got])
+            chains = ties + rests
+            spans = [note] + held[1:] + asked
+            # The note's own frames hang on the first chain behind it.
+            for at, (_place, key) in enumerate(chains):
+                frames = sum(s["life"] * (1 if s["frame"] < WEIGHT_WINDOW
+                                          else LATE_WEIGHT)
+                             for s in spans[at + (at > 0):at + 2])
+                entry = classes.setdefault(key, dict(
+                    weight=0, notes=[], offsets=note["offsets"]))
+                entry["weight"] += (frames * note["bound"]
+                                    / (1 << note["shift"]))
+    return out, classes
+
+
+def lay_tie_chains(blob: bytes, marks: Dict[int, Dict[int, int]],
+                   log: Optional[Callable[[str], None]] = None) -> bytes:
+    """`blob` with the rows `marks` names (orderlist -> {row of its play:
+    wavetable row}) saying their chain, `CMD_SETWAVEPTR`: a tie's row with no
+    note any more, a rest's where nothing took its command cell. Written behind
+    the passes that read a tie as a fetch: the pulse passes hold the width over
+    one."""
+    if not marks:
+        return blob
+    instr_at, _tables_at, patt_at, pats = _layout(blob)
+    out = bytearray(blob)
+    bodies = [bytes(blob[start:start + nrows * 4]) for start, nrows in pats]
+    users: Dict[int, Dict[tuple, List[int]]] = {}
+    left = 0
+    spans, tracks = _tracks_of(blob)
+    for ti, ((start, _end), order) in enumerate(zip(spans, tracks)):
+        at = 0
+        for i, p, rep, _trans, rows in _uv._rows(bytes(order), pats, blob):
+            plays = []
+            for _play in range(rep):
+                plays.append(tuple(
+                    (r, marks[ti][at + r]) for r in range(len(rows))
+                    if at + r in marks.get(ti, ())
+                    and (rows[r][2] == CMD_TONEPORTA
+                         or rows[r][0] == GT_KEYOFF and not rows[r][2])
+                    and bodies[p][r * 4 + 3] == 0))
+                at += len(rows)
+            if len(set(plays)) > 1:
+                left += sum(map(len, plays))
+                plays = [()]
+            users.setdefault(p, {}).setdefault(plays[0], []).append(start + i)
+    laid = 0
+    for p, wants in sorted(users.items()):
+        # The number stays with the plays that say no chain.
+        for n, (want, places) in enumerate(sorted(wants.items())):
+            if not want:
+                continue
+            body = bytearray(bodies[p])
+            for r, ptr in want:
+                if body[r * 4] != GT_KEYOFF:
+                    body[r * 4] = GT_REST
+                body[r * 4 + 2:r * 4 + 4] = bytes((CMD_SETWAVEPTR, ptr))
+            to = p
+            if n:
+                if len(bodies) >= MAX_PATTERNS:
+                    left += len(want) * len(places)
+                    continue
+                to = len(bodies)
+                bodies.append(b"")
+            bodies[to] = bytes(body)
+            for place in places:
+                out[place] = to
+            laid += len(want) * len(places)
+    if log:
+        log(f"Phased vibrato..........: {laid} tie(s) and rest(s) say their "
+            "chain" + (f", {left} do not" if left else ""))
+    res = bytearray(out[:patt_at])
+    res.append(len(bodies))
+    for body in bodies:
+        res.append(len(body) // 4)
+        res += body
+    return bytes(res)
+
+
+def settle_laps(blob: bytes, sid: SidFile, det: Detection) -> Optional[bytes]:
+    """`blob` with a voice's loop written out until the player's triangle
+    starts it where it started the time before, the orderlist's end going to
+    that last copy; or None where no voice wants or has the room for one.
+
+    A phase class is laid on a play of a pattern, so what a loop replays it
+    replays in the phases of its first pass. The counter runs on through the
+    player's loop, and its bounds, which cut every record's swing to size,
+    bring it back to one course: ACE_II's voice 0 starts its second pass in
+    another phase, is on the first one's course from frame 7991 of it, and so
+    starts its third where it started its second. Two passes are then the
+    whole tune."""
+    read = read_subtune(blob, sid)
+    clock = _clock_cells(sid, read[0]) if read is not None else None
+    if read is None or clock is None:
+        return None
+    sub = read[1]
+    spans, tracks = _tracks_of(blob)
+    vibrates = {n["place"][0] for n in note_phases(blob, sid, det)}
+
+    def laid(orders: Dict[int, bytes]) -> bytes:
+        out = bytearray(blob[:spans[0][0] - 1])
+        for t, order in enumerate(tracks):
+            order = bytes(orders.get(t, order))
+            out += bytes([len(order) - 1]) + order
+        return bytes(out + blob[spans[-1][1]:])
+
+    settled: Dict[int, bytes] = {}
+    for v in range(3):
+        t = 3 * sub + v
+        body, back = bytes(tracks[t][:-2]), tracks[t][-1]
+        loop = body[back:]
+        if t not in vibrates or not loop:
+            continue
+        order = body
+        while len(order) <= GT_MAX_SONG_LEN:
+            trial = laid({t: order + bytes((GT_ORDER_RESTART, 0))})
+            pats = _layout(trial)[3]
+            ends, per = (sum(rep * len(rows) for _i, _p, rep, _t, rows
+                             in _uv._rows(part, pats, trial))
+                         for part in (order, loop))
+            trace: dict = {}
+            note_phases(trial, sid, det, trace=trace)
+            frames, after = trace["frames"], trace["after"][v]
+            held = trace["held"][v]
+            ticks = _clock_ticks(clock, frames[ends] + 1)
+            last, then = ((ticks[f], after.get(f - 1, after.get(f)))
+                          for f in (frames[ends - per], frames[ends]))
+            if last == then and held[ends - per] in (None, held[ends]):
+                if order != body:
+                    settled[t] = order + bytes((GT_ORDER_RESTART,
+                                                len(order) - len(loop)))
+                break
+            order += loop
+    return laid(settled) if settled else None
+
+
 def record_count(blob: bytes) -> int:
     """The instrument records `blob` holds."""
     return blob[_layout(blob)[0]]
@@ -3568,6 +3847,13 @@ def phase_classic_vibrato(blob: bytes, sid: SidFile, det: Detection,
         return phase_one_call(blob, sid, det, log)
     longer = unroll_laps(blob, sid, det) if UNROLL_LAPS else None
     if longer is None:
+        settled = (settle_laps(blob, sid, det) if SETTLE_LAPS
+                   and sid.name in SETTLE_LAPS_VERIFIED
+                   and own_rows_compact(sid, det, multiplier) else None)
+        if settled is not None:
+            settled = _fitted(settled, sid, det, multiplier)
+            out = _phase_with_joins(settled, sid, det, multiplier, log)
+            return blob if out == settled else out
         return _phase_with_joins(blob, sid, det, multiplier, log)
     out = _phase_first_lap(longer, sid, det, multiplier, log)
     return blob if out == longer else out
@@ -3590,6 +3876,7 @@ def _phase_with_joins(blob: bytes, sid: SidFile, det: Detection,
             or getattr(det, "passes_filled", False)
             and sid.name in SHARE_FILLED_VERIFIED)
             or sid.name in SHARE_EARLY_VERIFIED
+            or EARLY_ROOM and sid.name in EARLY_ROOM_VERIFIED
             or own_rows_compact(sid, det, multiplier)):
         blob = share_programs(blob, getattr(det, "drums_own", False))
     out, most, said, joined = blob, 0.0, [], 0
@@ -3598,10 +3885,12 @@ def _phase_with_joins(blob: bytes, sid: SidFile, det: Detection,
     while True:
         lines: List[str] = []
         weight, short = [0.0], [0]
+        marks: Dict[int, Dict[int, int]] = {}
         built = _phase_first_lap(room, sid, det, multiplier, lines.append,
-                                 weight=weight, short=short)
+                                 weight=weight, short=short, marks=marks)
         if first or built != room and weight[0] > most:
             out, most, said = built, weight[0], lines
+            det.tie_marks = marks
             if joined:
                 said = said + [f"Phased vibrato..........: {joined} pattern(s)"
                                " joined onto the one they always follow, for "
@@ -3629,11 +3918,14 @@ def _phase_first_lap(blob: bytes, sid: SidFile, det: Detection,
                      one_loop: bool = False,
                      weight: Optional[List[float]] = None,
                      held: bool = False,
-                     short: Optional[List[int]] = None) -> bytes:
+                     short: Optional[List[int]] = None,
+                     marks: Optional[Dict[int, Dict[int, int]]] = None
+                     ) -> bytes:
     """`phase_classic_vibrato` over the orderlists as they are. `one_loop`: a
     `TickGrid` of uneven ticks has one loop a record's bound and shift, and a
     class that enters it on the other tick of the pattern plays its short and
-    long ticks in the other order. `weight` receives the frames covered,
+    long ticks in the other order. `marks` receives the chains the tie rows are
+    to say (`lay_tie_chains`), `weight` the frames covered,
     `short` how many patterns the copies of every note are over the budget by.
 
     `held`: the classes and their loops are `goatwriter.held_stair`'s, stepped
@@ -3672,6 +3964,7 @@ def _phase_first_lap(blob: bytes, sid: SidFile, det: Detection,
     early = first == EARLY_FIRST_ACTIVE
     if early and m < EARLY_MIN_MULTIPLIER:
         return blob
+    roomy = early and EARLY_ROOM and sid.name in EARLY_ROOM_VERIFIED
     # The calls of a tick of the update: a frame's, or the grid of a player
     # that ticks behind the gate it enters (`_entry_clock`).
     read = read_subtune(blob, sid)
@@ -3747,6 +4040,8 @@ def _phase_first_lap(blob: bytes, sid: SidFile, det: Detection,
         pointer is taken no later than the record's own swing begins."""
         return t_row is not None and 1 < t_row <= rec_first * m
 
+    runs_said = (compact and marks is not None and TIE_RUNS
+                 and sid.name in TIE_RUNS_VERIFIED)
     # The records whose program a class can start from.
     taken: Dict[int, dict] = {}
     for k in {n["record"] for n in notes}:
@@ -3760,7 +4055,7 @@ def _phase_first_lap(blob: bytes, sid: SidFile, det: Detection,
         if bound < 2 or stbl[vptr - 1][0] < SPEED_NOTE_RELATIVE:
             continue
         prog = _program(wtbl, wptr)
-        if held and prog is None:
+        if (held or runs_said) and prog is None:
             # `fit_programs` may have sent its last rows to another program's.
             got = _gw_held.unwind(wtbl, wptr)
             if got is not None and got[1] is None:
@@ -3843,18 +4138,30 @@ def _phase_first_lap(blob: bytes, sid: SidFile, det: Detection,
             segment, first=segment["starts"][row] + 1)), explicit=True)
         return None if cls is None else ((k,) + cls + (begins,), row)
 
+    runs: Dict[tuple, TieRun] = {}         # note -> what holds it on
+    run_ties: set = set()
+    if runs_said:
+        quiet = min((n["starts"][ptr_row] for n in notes
+                     if len(n["starts"]) > ptr_row), default=first) * m - 1
+        runs, tied_classes = tie_runs(notes, taken, quiet)
+        run_ties = {tie for run in runs.values() for tie, _key in run.ties}
+
     ptr_at: Dict[tuple, int] = {}   # place -> its pointer's row, not `ptr_row`
     # Every class, its weight in frames and its notes.
-    classes: Dict[tuple, dict] = {}
+    classes: Dict[tuple, dict] = dict(tied_classes) if runs else {}
     for note in notes:
         k = note["record"]
         if held:
             if note["tone_next"] or note["slid"]:
                 continue
-        elif (early and EARLY_SKIP_TIED and note.get("tie_next")
+        elif (early and EARLY_SKIP_TIED
+                and note.get("tie_next")
                 and sid.name not in EARLY_TIED_VERIFIED):
             continue
-        if compact and (note["slid"] or note["tie_place"] is not None):
+        if note["place"] in run_ties:
+            continue
+        if compact and (note["slid"] or note["tie_place"] is not None
+                        and note["place"] not in runs):
             # The loop's rows starve a slide, and step on under a tie until a
             # row that says nothing ends its effect (Saboteur_II, 20 pitch
             # changes the player does not make): these keep the record's own.
@@ -3932,7 +4239,8 @@ def _phase_first_lap(blob: bytes, sid: SidFile, det: Detection,
 
     # A base clone serves classes that start on different calls: its stem runs
     # to the last of them, and takes its null steps before the first.
-    starts_at = [trow(key) for key in classes] if own_rows else []
+    starts_at = [trow(key) for key in classes
+                 if trow(key) != _TIE_CALL] if own_rows else []
     stem_to = max(starts_at, default=t_row)
     nulls_to = min(starts_at, default=t_row)
 
@@ -4076,9 +4384,22 @@ def _phase_first_lap(blob: bytes, sid: SidFile, det: Detection,
                          stem_to, end, _last_wave(kept, stem_to))
         return rows, at
 
+    def as_note(key):
+        """The class a tie's chain ends as: its note's, from the earliest call
+        one starts on."""
+        return key[:3] + (nulls_to,) if trow(key) == _TIE_CALL else key
+
     def chain_spec(key):
         k, n, a = key[:3]
         info = taken[k]
+        if trow(key) == _TIE_CALL:
+            # Back on the note, on the call a note's own pitch is written on,
+            # and what its clone runs up to the chain.
+            nb = split(key)[0]
+            rows = [(1, 0)] + [(_SYM_NULL, 0)] * nb
+            _wait(rows, [_last_wave(info["kept"], 1 << 30)],
+                  nulls_to - (_TIE_CALL + 2) - nb)
+            return rows + chain_spec(as_note(key))
         if info.get("explicit"):
             return explicit_spec(key)[0]
         if held:
@@ -4155,10 +4476,16 @@ def _phase_first_lap(blob: bytes, sid: SidFile, det: Detection,
         if early:
             return early_entry(key[0], key[1])
         if taken[key[0]].get("explicit"):
-            return explicit_spec(key)[1]
+            return explicit_spec(as_note(key))[1]
         if folded(key):
             return (key[1] - 1) % (2 * taken[key[0]]["bound"])
         return key[1] if m == 1 else 0
+
+    def clone_there(key) -> bool:
+        """Whether the class needs no clone of its own any more. A tie's is
+        the one its note plays under."""
+        return (trow(key) == _TIE_CALL
+                or (key[0], split(key)[0]) in bases)
 
     def loop_turn(info, rot):
         """The tick of the grid's pattern the shared loop's first step falls
@@ -4216,12 +4543,14 @@ def _phase_first_lap(blob: bytes, sid: SidFile, det: Detection,
         best = rows
         for prog in programs.get(lkey, ()):
             prows = prog["rows"]
-            if entry is not None and prog["full"] == rows:
+            if (entry is not None or roomy) and prog["full"] == rows:
                 return []                   # the very program: its row is it
             for i in range(1, len(rows) - 1):
                 t_x = start + sum(calls_of(r) for r in rows[:i])
                 for j in range(len(prows) - 1):
-                    if prows[j:] == rows[i:] and (
+                    # Before the jump `share` cut it at, its rows are its own.
+                    if (prows[j:] == rows[i:] or runs_said
+                            and prog["full"][j:] == rows[i:]) and (
                             lkey[0] == "explicit"
                             or prog["tr"] + sum(calls_of(r) for r in prows[:j])
                             == t_x):
@@ -4267,9 +4596,7 @@ def _phase_first_lap(blob: bytes, sid: SidFile, det: Detection,
         row 0 is a call longer than the song's takes the later row of the
         class's chain, the record's own slide it already ran left out, and
         needs no row of its own."""
-        if (key[0], split(key)[0]) not in bases:
-            return None
-        return laid_at(key)
+        return laid_at(key) if clone_there(key) else None
 
     def laid_at(key) -> Optional[int]:
         """`derive`, whether or not the class's record has its clone yet."""
@@ -4330,7 +4657,7 @@ def _phase_first_lap(blob: bytes, sid: SidFile, det: Detection,
                         continue
                 if compact and laid_at(key) is not None:
                     shared = []             # another record's class: its clone alone
-                if not early and (key[0], nb) not in bases and not own_base(nb):
+                if not early and not clone_there(key) and not own_base(nb):
                     try:
                         stem = stem_rows(info["kept"], nb, stem_to, (_SYM_NULL, 0),
                                          nulls_to)
@@ -4359,7 +4686,7 @@ def _phase_first_lap(blob: bytes, sid: SidFile, det: Detection,
             if lkey not in loops:
                 loops[lkey] = len(wtbl) + 1
                 wtbl.extend(concrete(loop_rows_for(lkey, len(wtbl) + 1), info))
-            if not early and (key[0], nb) not in bases:
+            if not early and not clone_there(key):
                 if own_base(nb):
                     bases[(key[0], nb)] = info["wptr"]
                 else:
@@ -4372,8 +4699,14 @@ def _phase_first_lap(blob: bytes, sid: SidFile, det: Detection,
                         # loop will do and two records with the same events share
                         # the rows.
                         stems[skey] = len(wtbl) + 1
-                        wtbl.extend(concrete(stem, info))
-                        wtbl.append((GT_WAVE_JUMP, min(loops.values())))
+                        said = concrete(stem, info)
+                        end = min(loops.values())
+                        if (runs_said and said[-1] in wtbl
+                                and said[-1][0] <= GT_WAVE_LAST_DELAY):
+                            # Its last wait is another program's.
+                            end = wtbl.index(said.pop()) + 1
+                        wtbl.extend(said)
+                        wtbl.append((GT_WAVE_JUMP, end))
                     bases[(key[0], nb)] = stems[skey]
                 rec = bytearray(recs[key[0] - 1])
                 rec[_WAVE_AT] = bases[(key[0], nb)]
@@ -4506,6 +4839,10 @@ def _phase_first_lap(blob: bytes, sid: SidFile, det: Detection,
                 if any(back not in made
                        for _r, _at, back in resumes.get(place, ())):
                     continue            # its clone would leave the rest flat
+                run = runs.get(place)
+                if run and any(tie not in made
+                               for _at, tie in run.ties + run.rests):
+                    continue            # it would step on under the tie
                 (ti, i, play, r) = place
                 want.setdefault((ti, i, play), {})[r] = (key[0], nb, made[key])
                 tp = tie_place.get(place)
@@ -4774,6 +5111,10 @@ def _phase_first_lap(blob: bytes, sid: SidFile, det: Detection,
                             if ties.get(tr_, (0, 0, ch))[2] != ch:
                                 ch = None
                             ties[tr_] = mapping[r][:2] + (ch,)
+                for r in mapping:
+                    if (ti, i, 0, r) in runs:
+                        for tie, _key in runs[ti, i, 0, r].ties:
+                            ties[tie[3]] = mapping[r][:2] + (None,)
                 body, live = respell(bytearray(blob[start:start + nrows * 4]),
                                      nrows, mapping, forced.get((ti, e)), ties,
                                      held)
@@ -4974,6 +5315,29 @@ def _phase_first_lap(blob: bytes, sid: SidFile, det: Detection,
             log(f"Phased vibrato..........: carried across {carried['tie']} "
                 f"instant tie(s) (counted as notes above) and into "
                 f"{carried['rest']} rest(s)")
+    if runs and marks is not None:
+        rows_at: Dict[Tuple[int, int], int] = {}
+        for ti, (_off, order) in enumerate(tracks):
+            at = 0
+            for i, _p, rep, _trans, rows in _uv._rows(order, pats, blob):
+                rows_at[ti, i] = at, len(rows)
+                at += rep * len(rows)
+        said = Counter()
+        for _o, _p, mapping, _b, _n, (ti, i, rep), _ties in plans:
+            for head in ((ti, i, play, r) for play in range(rep)
+                         for r in mapping):
+                run = runs.get(head)
+                for (_t, i2, play2, r2), key in (
+                        run.ties + run.rests + run.more if run else ()):
+                    if key in made:
+                        at, size = rows_at[ti, i2]
+                        marks.setdefault(ti, {})[
+                            at + play2 * size + r2] = made[key]
+                        said[(ti, i2, play2, r2) in run_ties] += 1
+        if log and said:
+            log(f"Phased vibrato..........: carried across {said[True]} "
+                f"tie(s) to the note's own pitch and {said[False]} rest(s) "
+                "behind them")
     if weight is not None:
         planned = {(ti, i, play, r) for _o, _p, mp, _b, _n, (ti, i, rep), _ties
                    in plans for r in mp for play in range(rep)

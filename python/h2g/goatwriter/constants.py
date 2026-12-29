@@ -169,6 +169,7 @@ DRUM_DEEPEN_MARGIN = 32
 # `cptr->wave` alone. So `$FF` opens the gate -- the note still attacks -- and
 # the frame keeps whatever waveform was already there instead of going quiet.
 # Anything below `$FE` is written to the waveform and forces the gate on.
+GATE_ON_NO_WAVE = 0xFF
 # How long the gate is closed before each note, in *frames*. It is the low
 # six bits of the instrument's gatetimer: Goattracker fetches the next note
 # that many calls early and holds the gate off for them (gplay.c:905), which

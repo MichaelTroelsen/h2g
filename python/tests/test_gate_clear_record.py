@@ -31,7 +31,8 @@ sys.path.insert(0, str(PYTHON_ROOT))
 
 import fidelity                                              # noqa: E402
 from h2g.detect import detect                                # noqa: E402
-from h2g.goatwriter.constants import GATETIMER_LEGATO        # noqa: E402
+from h2g.goatwriter.constants import (GATETIMER_LEGATO,       # noqa: E402
+                                      GATE_ON_NO_WAVE)
 from h2g.patterns import (CMD_TONEPORTA, _build_raw_pattern,  # noqa: E402
                           record_gate_clear)
 from h2g.sidfile import load_sid                             # noqa: E402
@@ -101,12 +102,16 @@ def test_record_gate_clear_reads_chimeras_record_8_and_skips_legato_players():
     assert record_gate_clear(sid, det) == frozenset()
 
 
-def _converted(name):
+def _opts(name):
     import json
-    import h2g.convert as C
     doc = json.loads((PYTHON_ROOT.parent / "presets.json").read_text())
-    opts = fidelity._preset_opts(doc, f"{name}.sid")
-    return C.convert(str(CORPUS / f"{name}.sid"), log=lambda m: None, **opts)
+    return fidelity._preset_opts(doc, f"{name}.sid")
+
+
+def _converted(name):
+    import h2g.convert as C
+    return C.convert(str(CORPUS / f"{name}.sid"), log=lambda m: None,
+                     **_opts(name))
 
 
 def _wavetable_of(song, ins):
@@ -133,11 +138,17 @@ def test_chimeras_conversion_carries_all_three_readings():
         lefts = [l for l, _r in _wavetable_of(song, ins)[:-1]]
         assert not any(l & 0x80 for l in lefts if l >= 0x10), lefts
         assert all(l & 0x01 for l in lefts if 0x10 <= l < 0xE0), lefts
-    # Record 8 ($BF05, waveform $10): its own waveform as firstwave, legato.
+    # Record 8 ($BF05, waveform $10): its own waveform as firstwave, legato --
+    # or, where the preset key names it for the gate-off firstwave, no waveform
+    # on the init call at all (`fetch_gate_firstwave`: the gate then closes on
+    # call 1). Never `$09` either way.
     clear = by_adsr[0xBF05]
     assert clear
+    named = set(_opts("Chimera").get("gate_off_firstwave_instruments") or ())
+    byte = (GATE_ON_NO_WAVE if any(i.number in named for i in clear)
+            else 0x10)
     for ins in clear:
-        assert ins.firstwave == 0x10, ins
+        assert ins.firstwave == byte, ins
         assert ins.gatetimer & GATETIMER_LEGATO, ins
     # Every row naming record 8 restarts its instrument -- none is a tie.
     numbers = {ins.number for ins in clear}

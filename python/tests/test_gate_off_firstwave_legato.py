@@ -24,9 +24,11 @@ presets.json; ab662/): shipped gate .822 / tail 1.000 / aud .934; forced with
 the legato lost (unpatched HEAD) gate .973 / tail .875 / aud .928; forced with
 it kept gate .987 / tail 1.000 / aud .934.
 
-The byte is the same either way (`gate_off_firstwave($10) == $10`); only the
-gatetimer's bit $40 moves. Only a record with a gate-clear waveform and a
-select bit takes it.
+The byte was the same either way (`gate_off_firstwave($10) == $10`) until a
+NAMED gate-clear record came to write no waveform on its init call
+(`fetch_gate_firstwave`, tests/test_gate_clear_fetch_firstwave.py): naming it
+now moves the byte to `GATE_ON_NO_WAVE` and leaves bit $40 set. The figures
+above are from the old byte.
 """
 import json
 import pathlib
@@ -42,7 +44,8 @@ import fidelity                                              # noqa: E402
 import songview                                              # noqa: E402
 from corpus import CORPUS, needs_corpus                      # noqa: E402
 from h2g.convert import convert                              # noqa: E402
-from h2g.goatwriter.constants import GATETIMER_LEGATO        # noqa: E402
+from h2g.goatwriter.constants import (GATETIMER_LEGATO,       # noqa: E402
+                                      GATE_ON_NO_WAVE)
 
 PRESETS = PYTHON_ROOT.parent / "presets.json"
 EVERY = tuple(range(1, 63))
@@ -72,7 +75,7 @@ def test_forced_gate_off_firstwave_keeps_the_gate_clear_record_legato():
     clear = [i for i in song.instruments if (i.ad << 8 | i.sr) == RECORD_8_ADSR]
     assert clear
     for ins in clear:
-        assert ins.firstwave == 0x10, ins
+        assert ins.firstwave == GATE_ON_NO_WAVE, ins
         assert ins.gatetimer & GATETIMER_LEGATO, ins
 
 
@@ -89,8 +92,8 @@ def test_no_other_record_changes_its_legato_bit():
 
 @needs_corpus
 def test_unnamed_is_the_shipped_conversion():
-    # Chimera's preset names no instrument: the option's absence is the
-    # shipped bytes, with record 8 legato by the gate_clear_firstwave branch.
+    # With the preset's list removed (`_chimera`), record 8 is legato by the
+    # gate_clear_firstwave branch.
     off = _chimera()
     clear = [i for i in off.instruments if (i.ad << 8 | i.sr) == RECORD_8_ADSR]
     assert clear and all(i.gatetimer & GATETIMER_LEGATO for i in clear)

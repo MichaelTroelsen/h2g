@@ -646,6 +646,10 @@ EXCLUDED_FROM_ALWAYS = {
     # after a row of 3, 2 after a row of 2, as the player's length counter
     # leaves it. Pinned in tests/test_row_schedule_gap.py.
     "row_schedule_gap",
+    # Per song and never a default: each note of an alternating drum record
+    # falls for its own length, at the player's rate
+    # (`goatwriter.drum_note_fall`). Pinned in tests/test_drum_note_fall.py.
+    "drum_note_fall",
     # Per song and never a default: a tied note names a clone whose vibrato
     # delay is what the player's own gate has left at the tie
     # (`goatwriter.tie_vibrato`). Pinned in tests/test_tie_vibrato.py.

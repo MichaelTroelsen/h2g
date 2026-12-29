@@ -378,6 +378,12 @@ def main(argv=None) -> int:
              "names instead of a KEYOFF; needs --row-schedule. Per song. Off "
              "by default")
     parser.add_argument(
+        "--drum-note-fall", action="store_true",
+        help="a drum record that alternates its waveform falls $0100 a frame "
+             "from each note's second row to its last, on -S3 and above, "
+             "where the player's drum block runs every frame. Needs --format "
+             "gts5. Per song. Off by default")
+    parser.add_argument(
         "--tie-vibrato-delay", action="store_true",
         help="a tied note on a vibrating record names a clone whose vibrato "
              "delay is what the player's own gate has left at the tie, "
@@ -1357,6 +1363,7 @@ def main(argv=None) -> int:
                           ("--row-schedule", "row_schedule"),
                           ("--row-schedule-gap", "row_schedule_gap"),
                           ("--tie-vibrato-delay", "tie_vibrato_delay"),
+                          ("--drum-note-fall", "drum_note_fall"),
                           ("--rest-park-twin", "rest_park_twin"),
                           ("--fold-transpose", "fold_transpose"),
                           ("--initial-instrument", "initial_instrument"),
@@ -1547,6 +1554,7 @@ def main(argv=None) -> int:
                       row_schedule=args.row_schedule,
                       row_schedule_gap=args.row_schedule_gap,
                       tie_vibrato_delay=args.tie_vibrato_delay,
+                      drum_note_fall=args.drum_note_fall,
                       rest_park_twin=args.rest_park_twin,
                       skip_gate=args.skip_gate,
                       real_firstwave_instruments=real_firstwave_instruments,

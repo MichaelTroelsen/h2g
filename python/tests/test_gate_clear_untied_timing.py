@@ -105,6 +105,11 @@ def _both_sides(tmp_path, patched):
                    patched)
     doc = json.loads((PYTHON_ROOT.parent / "presets.json").read_text())
     opts = fidelity._preset_opts(doc, "Chimera.sid")
+    # The subject is the legato bit on the `gate_clear_firstwave` branch, whose
+    # envelope write and gate-off share a call. A key naming record 8 closes
+    # the gate a call after the envelope write (`fetch_gate_firstwave`, pinned
+    # by tests/test_gate_clear_fetch_firstwave.py).
+    opts.pop("gate_off_firstwave_instruments", None)
     orig = fidelity.run_siddump(sid, SECONDS, 0, calls=1)
     packed = fidelity.pack_sid(
         C.convert(str(sid), log=lambda m: None, **opts), tmp_path)

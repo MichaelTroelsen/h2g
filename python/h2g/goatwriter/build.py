@@ -8,7 +8,8 @@ from ..detect import (Detection)
 from ..sidfile import (SidFile)
 from .constants import (CMD_SETPULSEPTR, CMD_SETWAVEPTR, CMD_TONEPORTA,
                         DEFAULT_FORMAT, EFFECT_PITCH_SEQ_MASK,
-                        FIRSTWAVE_TESTBIT, FORMAT_GTS5, GT_WAVE_FIRST_CMD,
+                        FIRSTWAVE_TESTBIT, FORMAT_GTS5, GATE_ON_NO_WAVE,
+                        GT_WAVE_FIRST_CMD,
                         GT_WAVE_JUMP, GT_WAVE_LAST_CMD, GT_WAVE_LAST_DELAY,
                         GT_WAVE_NO_NOTE, WAVE_SILENT_BASE,
                         FILT_STOP, FORMATS, GATETIMER_LEGATO, GT_MAX_FILT,
@@ -2213,7 +2214,8 @@ def _build_sng(sid: SidFile, det: Detection, tracks: List[List[int]],
             # original never drops, so it is treated as the testbit is.
             fw = out[instr_at + 1 + (g - 1) * 25 + 8]
             i = record_of.get(g)
-            if ((fw != FIRSTWAVE_TESTBIT and fw & 0x01)
+            if ((fw != FIRSTWAVE_TESTBIT and fw & 0x01
+                    and fw != GATE_ON_NO_WAVE)
                     or i is None or i < 0):
                 return fw
             if start is None:

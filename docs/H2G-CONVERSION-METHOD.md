@@ -18496,3 +18496,24 @@ Pinned by `tests/test_row_schedule_gap.py`, `tests/test_testbit_firstwave.py` an
 Moves the wrong way: W_A_R's `cents` .922 -> .918 (180 s) and .900 -> .897 (600 s); Saboteur_II's per-call `depth` .668 -> .654; Food_Feud ties on 8 more frames the original does not (91 -> 99).
 
 Pinned by `tests/test_tie_vibrato.py`, `tests/test_vibrato_phase_scheduled_rows.py`, `tests/test_row_schedule_gap.py` and `tests/test_fetch_frames_mixed_firstwave.py`. (v0.5.764, historical.)
+
+### 7.NEW Drums that fall for the whole note, and a song's second lap (round 76)
+
+**A drum's fall lasts as long as its note (`drum_note_fall`).** Where the player's outer gate holds back only the row clock, its drum block still runs every frame, so a note of an alternating drum record falls `$0100` a frame from its second row to its last. A wavetable program has one length, so ours fell four frames or not at all. The pass puts `CMD_SETWAVEPTR` on the second row, into a one-step loop, and a second one on the last row into the same waveform held. Deep_Strike and W_A_R ship it. Pitch changes missing over ten minutes, by voice: Deep_Strike 180/1225/981 -> 163/485/98, W_A_R 5/480/1565 -> 5/0/0.
+
+**The lap after the first is not the first again (`vibrato_phase.SETTLE_LAPS`).** The player's free-running triangle counter reads the same at both starts of ACE_II's lap, but the record in force does not: the song opens on its start instrument and comes round on the last note's. 357 of 660 notes differ between laps 1 and 2; laps 2 and 3 are equal. The song is written out until the player's state repeats, and restarts into the last copy. Its patterns are recut to fit the 208. A tie to the note's own pitch can say its phase on the tie row. Both are limited to ACE_II by name.
+
+**A record whose own waveform has the gate clear.** Under the gate-off firstwave such a record still wrote its waveform on the init call, which closed the gate one call before the pitch. It now takes firstwave `$FF`, which sets the gate mask and writes no waveform. Chimera ships the key: `gate` .826 -> .971 over ten minutes.
+
+**A tie's delay behind a tie or a one-row event.** The player's tie skips the instrument start, so neither the note's age nor its record's delay reloads. No shipped file moves.
+
+| Song | aud, 180 s | aud, 600 s | aud, 180-600 s |
+|---|---|---|---|
+| ACE_II | .9570 -> .9593 | .9562 -> .9598 | .9558 -> .9599 |
+| Chimera | .9520 -> .9525 | .9494 -> .9512 | .9484 -> .9498 |
+| Deep_Strike | .9537 -> .9563 | .9529 -> .9538 | .9520 -> .9529 |
+| W_A_R | .9568 -> .9569 | .9513 -> .9520 | .9488 -> .9501 |
+
+Moves the wrong way: W_A_R's first three minutes in the 600 s run .9572 -> .9559 and its `loud` .9866 -> .9858; Deep_Strike's `loud` .9872 -> .9868 (600 s); ACE_II's `depth` 1.051 -> 1.057 (600 s) and frames tied only by ours 60 -> 116 (180 s; 500 -> 374 at 600 s); Chimera's `cents` .9650 -> .9645 (180 s), over frames that were gated off before.
+
+Pinned by `tests/test_drum_note_fall.py`, `tests/test_vibrato_phase_scheduled_rows.py`, `tests/test_gate_clear_fetch_firstwave.py` and `tests/test_record_vibrato_delay.py`. (v0.5.765, historical.)

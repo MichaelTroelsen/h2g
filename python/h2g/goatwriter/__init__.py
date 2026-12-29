@@ -45,7 +45,7 @@ from .constants import (_ABS_X_LOAD, _ADJACENT_TABLE_WINDOW, ARP_HEAD_FRAMES,
                         EXPANDING_VIBRATO_TABLE_AT, FIELD_LEN, FILT_MODULATE,
                         FILT_SET_CUTOFF, FILT_SET_PARAMS, FILT_STOP,
                         FIRSTWAVE_DRUM_INIT, FIRSTWAVE_FREERUN,
-                        FIRSTWAVE_GATE_ONLY, FIRSTWAVE_TESTBIT,
+                        FIRSTWAVE_GATE_ONLY, FIRSTWAVE_TESTBIT, GATE_ON_NO_WAVE,
                         FIXED_ARP_GATED_INC, FIXED_ARP_PARITY_MASK,
                         FIXED_ARP_RESET_WINDOW, FIXED_ARP_SPLIT_FACTOR,
                         FIXED_ARP_TIE_SHARE, FORMAT_GTS2, FORMAT_GTS5, FORMATS,
@@ -91,7 +91,7 @@ from .hard_restart import (SINGLE_ROW_HARD_RESTART_TICKS,  # noqa: F401
 from .instruments import (_build_header, _field_bytes, _instruments_used,
                           _padded_name_bytes, gate_off_firstwave,
                           named_testbit_firstwave, record_envelope,
-                          silent_gate_off_firstwave,
+                          silent_gate_off_firstwave, fetch_gate_firstwave,
                           adopter_firstwave, park_free_running,
                           _PLAIN_ZERO_WAVE_BLOCK, _is_plain_zero_block,
                           _table_length_byte, _write_instruments)  # noqa: F401
@@ -657,6 +657,11 @@ from .pulse_dwell_cover import (Ask, Cover, clone_notes,  # noqa: F401
 from .drum_two_row import (TwoRowReading, read_two_row,  # noqa: F401
                            ring_two_row_drums, ringing_program,
                            _LONGEST, _NO_CHANGE)
+from .drum_note_fall import (FALL_MIN_CALLS, drum_note_falls,  # noqa: F401
+                             fall_loop, held_drum_loop, note_asks, _drum_of,
+                             _FallAsk, _FallDrum, _frame_rows, _NF_ALTERNATES,
+                             _NF_KEEP, _NF_NAME, _NF_STEP, _NF_WAVE,
+                             _rows_reached)
 from .tie_landing import (_AD, _GATETIMER, _SR, _WAVE,  # noqa: F401
                           _legato_firstwave, strike_landings)
 from .lo_run import (LEAD, LoRunSim, MOST_LAPS, RunLoop,  # noqa: F401
@@ -712,19 +717,21 @@ from .row_gatetimer import (_RG_CHANNEL_TEMPO, _RG_FIRST_CALLS,  # noqa: F401
                             _RG_FUNK_STATES, _rg_calls, _rg_lane,
                             _rg_split_plays, _rg_ticks, _RgPlace, _RgSong,
                             fit_row_gatetimers, held_calls, HeldColumn)
-from .row_schedule import (_Declined, _expanded, _fits, _halves, _hold_vibrato,
+from .row_schedule import (FOLD_FOR_ROOM,  # noqa: F401
+                           _Declined, _expanded, _fits, _halves, _hold_vibrato,
+                           _fold_plays,
                            _plan_subtune, _records_in_force, _ROW_CALL_CAP,
                            _ROW_GATETIMER,
                            _ROW_MAX_CALLS, _ROW_MIN_CALLS, _sched_orders,
                            _sched_loops_out_of_step, _sched_written_out,
                            _speaking_blanks, _tempos_with_debt, _tie_delays,
-                           _delay_behind, _timer_columns,
+                           _delay_behind, _struck_again, _timer_columns,
                            _VIBRATO_AT, _vibrato_of, _with_tempos,
                            _hr_delay, _player_gaps, _retimed_hr, _sched_lanes,
                            gate_rows, schedule_rows)
 from .tie_vibrato import (_TIE_TEST_WINDOW, _TieNote,  # noqa: F401
                           _tv_calls, _tv_plays, tie_keeps_age,
-                          tie_vibrato_delays)
+                          tie_onset, tie_vibrato_delays)
 # Last: this module reads the finished song through `instrument_drop`, which
 # imports names from this package, so they must exist before it loads.
 from .triangle_swing import (_fall_notes, _is_plain, _swing_hold, _swing_notes,  # noqa: F401

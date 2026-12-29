@@ -166,28 +166,22 @@ def _tv_plays(song: _RgSong, vibrato: List[Tuple[int, int]], multiplier: int,
     return ties, in_force
 
 
-def tie_vibrato_delays(blob: bytes, sid: SidFile, det: Detection,
-                       multiplier: int,
-                       log: Optional[Callable[[str], None]] = None) -> bytes:
-    """`blob` with each tie on a vibrating record naming a clone whose delay
-    is what the player's gate has left there. A row whose plays want different
-    delays keeps the record, and so does one behind which a voice can stand on
-    another record."""
-    from ..instrument_drop import _RECORD_LEN
+def tie_onset(sid: SidFile, det: Detection, multiplier: int,
+              records: List[bytearray]
+              ) -> Optional[Callable[[int, int, int], int]]:
+    """`onset_of(age, record, fetches)`: the call the vibrato starts on of a
+    tie `age` calls behind the note that was struck on `record` (1-based, of
+    `records`), the last of `fetches` events since. None where the player's
+    vibrato has no onset to move. `onset_of.copied_when_held` is true where
+    the player tests the tie bit of the last event it held a row (`$13CD`,
+    reached from the row tick of a held note), so a one-row event leaves the
+    one in force (`row_schedule._struck_again`)."""
     from ..vibrato_hold import _record_delay_frames
-    if bytes(blob[:4]) != b"GTS5":
-        return bytes(blob)
     whole = _gate_target_call(det, multiplier, 1, duration_onset=True)
     if whole is None:
-        return bytes(blob)
+        return None
     first = multiplier + 1          # the player's first update, frame 1
     keeps = tie_keeps_age(sid, det)
-
-    song = _RgSong(blob)
-    count, recs = blob[song.instr_at], song.instr_at + 1
-    records = [bytearray(blob[recs + k * _RECORD_LEN:
-                              recs + (k + 1) * _RECORD_LEN])
-               for k in range(count)]
     waits = [_record_delay_frames(sid, det, rec) for rec in records]
 
     def onset_of(age: int, record: int, fetches: int) -> int:
@@ -200,6 +194,31 @@ def tie_vibrato_delays(blob: bytes, sid: SidFile, det: Detection,
             left = max(left, (wait + 1 + fetches) * multiplier + 1 - age)
         return max(first, left)
 
+    # The ILV player is the one whose decoder also ties behind a one-row note
+    # (`patterns.ONEROW_TIE`), so `CMD_TONEPORTA` alone does not say which.
+    onset_of.copied_when_held = keeps and det.pattern_dialect == "ilv"
+    return onset_of
+
+
+def tie_vibrato_delays(blob: bytes, sid: SidFile, det: Detection,
+                       multiplier: int,
+                       log: Optional[Callable[[str], None]] = None) -> bytes:
+    """`blob` with each tie on a vibrating record naming a clone whose delay
+    is what the player's gate has left there. A row whose plays want different
+    delays keeps the record, and so does one behind which a voice can stand on
+    another record."""
+    from ..instrument_drop import _RECORD_LEN
+    if bytes(blob[:4]) != b"GTS5":
+        return bytes(blob)
+
+    song = _RgSong(blob)
+    count, recs = blob[song.instr_at], song.instr_at + 1
+    records = [bytearray(blob[recs + k * _RECORD_LEN:
+                              recs + (k + 1) * _RECORD_LEN])
+               for k in range(count)]
+    onset_of = tie_onset(sid, det, multiplier, records)
+    if onset_of is None:
+        return bytes(blob)
     vibrato = [(rec[_VIBRATO_AT], rec[_VIBRATO_AT + 1]) for rec in records]
     read = _tv_plays(song, vibrato, multiplier, onset_of)
     if read is None:
@@ -255,7 +274,8 @@ def tie_vibrato_delays(blob: bytes, sid: SidFile, det: Detection,
             + (", ".join(f"${k:02X}->{d}" for k, d in sorted(cloned))
                or "none")
             + f"; {kept} kept the record's own"
-            + ("; the gate counts on through a tie" if keeps else ""))
+            + ("; the gate counts on through a tie"
+               if tie_keeps_age(sid, det) else ""))
     if not laid:
         return bytes(blob)
     out = bytearray(blob[:song.instr_at])

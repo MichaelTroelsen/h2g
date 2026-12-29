@@ -50,6 +50,7 @@
 {"id":"abpages-three-states-have-never-been-rendered-and-step-6-needs-build-listen","summary":null}
 {"id":"ace-ii-free-running-vibrato-phase","summary":"Done (a): final.patch adds option vibrato_phase (off, moves 0): per-note phase classes via $F4 zero-speed steps; on ACE_II it fixes the depth/phase trade, but vib .9992 -> .9737 falls (noise floor not established) -- a decision, not an auto-adopt."}
 {"id":"ace-ii-nearer-speed-first-per-song-option","summary":"HELD: pulse_exact_mix (default off) lifts 9 songs by .0001-.0011 aud but the winners are an empirical per-song pick with no player property behind them; International_Karate flipped sign between heads."}
+{"id":"ace-ii-second-lap-phase-copies","summary":"ACE_II's laps written out until the player's state repeats: 600 s aud .9562 -> .9598, minutes 3-10 .9558 -> .9599."}
 {"id":"ace2-bend-half-attribution","summary":null}
 {"id":"ace2-hold-43-percent","summary":null}
 {"id":"ace2-slides-emitted-1.6x-too-many","summary":null}
@@ -414,6 +415,7 @@
 {"id":"chimera-startup-lag","summary":null}
 {"id":"chimera-the-6-remaining-held-frames-506","summary":"Partial, HELD: a one-call hold step fixes Chimera's six held frames (180/186 -> 186/186) but costs two store values and moves tie_ratio and reversal_ratio away; it also collides with carry-the-note-rise on note_rise.py; patch kept at C:/t/chimera-the-6-remaining-held-frames-506/final.patch, to re-take on the merged tree."}
 {"id":"chimera-the-drum-median-3-6-rows","summary":"Answered, premise unmerged: the median 3 -> 6 belongs to bump-set-spike-wavetable-economy's unmerged patch; on master Chimera's rise keeps 51 of 63."}
+{"id":"chimera-voice-1-gate-on-one-call-late","summary":"Gate-clear records take firstwave $FF under the gate-off key; Chimera keyed: 600 s aud .9494 -> .9512, gate .826 -> .971."}
 {"id":"chimera-voice0-gate-suppression-unlocated","summary":null}
 {"id":"chimera-voice0-opening-pad","summary":null}
 {"id":"chimera-voice1-noise-runs-recheck","summary":"Answered, no change: Chimera voice 1's gate-off noise runs match the original in count, length and placement (a constant +6 frame start the reading cancels); the gap is in voices 2 and 3."}
@@ -521,6 +523,7 @@
 {"id":"decoder-event-start-rows","summary":"The decoder's event-start rows reach the triangle walk, so a no-note event without an instrument byte is a fetch tick. 0 moved alone; merged with the lockstep walk it moves Thing_on_a_Spring under forced pulse_phase."}
 {"id":"deep-strike-aud-dip-0","summary":"Deep_Strike's opening dip is voice 3's every-frame triangle/noise alternation exposed alone: ours lands each hit on a rotating call slot of the -S3 frame (8 calls a unit where the original's units are 3,3,2 frames) and plays noise freq $2967 against $295E; the same exposure explains every second below .90; no fix in reach (a tempo-emission design change)."}
 {"id":"deep-strike-early-gate-counter-model-9-steps","summary":"Landed v0.5.688 (aabd343, 2d5bd26, 45daca7; pushed): vibrato_phase adopted on Deep_Strike."}
+{"id":"deep-strike-missing-vibrato-steps","summary":"drum_note_fall: 600 s aud Deep_Strike .9529 -> .9538, W_A_R .9513 -> .9520; most missing pitch changes were drums, not vibrato."}
 {"id":"deep-strike-noise-run-agreement-75-50","summary":"Merged: under drum_gate_off the noise tick is derived from the real unit length (gate*(skip+1)/skip rounded to a whole frame, never below the gate); Deep_Strike noise-run agreement .50 -> 1.00 (instruments matched 4 of 4), gate +1.3 to +2.5pp on Deep_Strike, Food_Feud and Zoolook; only those three move."}
 {"id":"delta-13-pulse-resync-missed-fetch","summary":"Answered, not landed: the missed fetch is Delta's $6x/$7x status byte, model errors 836 -> 42 of 14573, but Delta_13 aud is flat, so no key and no shipped byte moves."}
 {"id":"delta-dragons-lair-forced-regrid-subtunes","summary":"Forced regrid moves bytes in one Delta subtune (8) and two Dragons_Lair_Part_II subtunes (1, 4) that are no original subtune's counterpart (best melody 0.37). Measurement only; no code change."}
@@ -1021,6 +1024,7 @@
 {"id":"lightforce-park-free-running-s2","summary":"final.patch widens the plain-block test so the park rewrites multiplier-scaled delays: Lightforce gate .939 -> .999, no column falls, hash moves Delta, Kentilla, Lightforce, Warhawk; not adopted."}
 {"id":"lightforce-vibrato-phase-after-fixed-pitch","summary":"Mechanism named, not fixed: record 6's vibrato starts in antiphase on alternate notes (a free-running counter the converter cannot phase per note); tests and METHOD doc only, no converter change; a per-note phase is opened as a user decision."}
 {"id":"lion-heart-call-phase-note-row-aware","summary":"Answered, no change: on Lion_Heart's 9 visible delta-2 inits both gate-clear and gate-on firstwave bytes trade one column for another; it stays the loss-class stand-in with default testbit and startup row."}
+{"id":"lion-heart-extra-pitch-changes-under-the-row-gap","summary":"Tie delay behind a tie or one-row event fixed; no shipped byte moves. The key stays a trade: 600 s aud .9328 -> .9345 but minutes 3-10 .9326 -> .9319."}
 {"id":"lion-heart-misses-97-attacks-on-voice-0-where-every-other-ilv-file-has-a-surplus","summary":"Attribution written beside the wave_program entry in python/presets.py: Lion_Heart's missing voice-0 attacks are a wave-program drum's noise re-gate held as a triangle; wave_program recovers them (attacks 1905 -> 2034 vs 1999, onset 85% -> 100%) at melody 95% -> 92%; comment only, no byte moves."}
 {"id":"lion-heart-travel-9757-9637-and-go","summary":"Ending (b), no patch: Lion_Heart's undersized vibrato is the power-of-two velocity quantisation (one shift costs cents); Go_Go_Dash's fall is a different record whose vibrato runs at 4x its byte's depth."}
 {"id":"lion-heart-vibrato-depth-short-travel","summary":"Adopted Lion_Heart PAIR + held vibrato (user). depth_ratio .649 -> 1.068, travel_ratio .983 -> 1.035, bend_ratio .829 -> 1.103, against the accepted pitch_cents .9169 -> .9148 and tie_agreement .9275 -> .92. The byte-hash moves Lion_Heart alone (uncommitted)."}

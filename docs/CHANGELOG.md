@@ -4,6 +4,10 @@ Versioning: the single source of truth is `__version__` in
 `python/h2g/__init__.py`. Bump the patch on every commit with
 `python python/bump_version.py "short description"`.
 
+## 0.5.765 — 2026-12-29
+
+- Round 76: drums that fall for the whole note, and ACE_II's second lap, 600 s aud: ACE_II .9562 -> .9598, Chimera .9494 -> .9512, Deep_Strike .9529 -> .9538, W_A_R .9513 -> .9520
+
 ## 0.5.764 — 2026-12-28
 
 - Round 75: vibrato that starts with the original's, aud: Food_Feud .9567 -> .9582, Saboteur_II .9570 -> .9581; W_A_R 600 s .9510 -> .9513

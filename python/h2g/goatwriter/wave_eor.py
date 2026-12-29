@@ -51,7 +51,7 @@ from typing import Dict, List, Optional, Tuple
 from ..detect import Detection
 from ..sidfile import SidFile
 from .constants import (CMD_SETTEMPO, CMD_SETWAVEPTR, CMD_TONEPORTA,
-                        CMD_VIBRATO,
+                        CMD_VIBRATO, GATE_ON_NO_WAVE,
                         GT_FIRST_NOTE, GT_KEYOFF, GT_LAST_NOTE, GT_REST,
                         GT_WAVE_JUMP, GT_WAVE_NO_NOTE, WAVE_MAX_DELAY, WAVE_NOISE_GATEOFF,
                         WAVE_NOTE_BASE)
@@ -1050,9 +1050,10 @@ def program_waves(entries: List[Tuple[int, int]], start: int, calls: int,
     """The waveform after each of `calls` calls of the program entered at
     `start`: a waveform entry is a call, a delay `$01-$0F` holds for
     `value + 1`, `$00` keeps the wave, `$FF xx` jumps free and `$FF 00` stops.
-    A `firstwave` owns the attack call and the entries begin the next."""
+    A `firstwave` owns the attack call and the entries begin the next;
+    `GATE_ON_NO_WAVE` owns it and writes no waveform."""
     out: List[int] = []
-    wave = firstwave or 0
+    wave = firstwave if firstwave != GATE_ON_NO_WAVE else 0
     if firstwave:
         out.append(wave)
     at, guard = start, 0

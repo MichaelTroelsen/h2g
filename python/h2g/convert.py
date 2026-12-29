@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import copy
 import sys
+from functools import partial
 from typing import Callable, List, Optional
 
 from .detect import (Detection, PlayerView, detect, player_view,
@@ -64,7 +65,8 @@ from .goatwriter.pulse_dwell_ticks import dwell_song, read_dwell
 from .goatwriter.lo_run import lay_lo_run, read_lo_run
 from .goatwriter.drum_two_row import read_two_row, ring_two_row_drums
 from .goatwriter.tie_landing import strike_landings
-from .goatwriter.tie_vibrato import tie_vibrato_delays
+from .goatwriter.tie_vibrato import tie_onset as _tie_onset, tie_vibrato_delays
+from .goatwriter.drum_note_fall import drum_note_falls
 from .goatwriter.slow_step import lay_slow_steps
 from .goatwriter.pulse_lap import (lay_spare_laps, read_lap_plans,
                                    window_rows)
@@ -91,14 +93,14 @@ from .goatwriter.tri_loop import triangle_loop as _triangle_loop_pass
 from .vibrato_hold import hold_classic_vibrato, keyed_records
 from .goatwriter.row_gatetimer import fit_row_gatetimers as _fit_row_gatetimers
 from .goatwriter.row_schedule import schedule_rows as _schedule_rows
-from .goatwriter.vibrato import _gate_target_call
 from .goatwriter.slide_tie_row import slide_tie_rows as _slide_tie_rows
 from .goatwriter.pulse_resync import keyoff_places as _keyoff_places
 from .goatwriter.pulse_resync import resync_pulse as _pulse_resync_pass
 from .goatwriter.vibrato_resync import resync_vibrato as _vibrato_resync_pass
 from .vibrato_phase import (RESERVE_VERIFIED, continue_stalls,
                             exact_speeds_after, fd_clock_patches,
-                            effective_gate_skip, phase_classic_vibrato,
+                            effective_gate_skip, lay_tie_chains,
+                            phase_classic_vibrato,
                             share_programs, wave_rows,
                             record_count as _phase_record_count)
 from .prev_class_firstwave import prev_class_firstwave as _prev_class_firstwave
@@ -582,6 +584,7 @@ def convert(sid_path: str, log: Logger = print,
             row_schedule: bool = False,
             row_schedule_gap: bool = False,
             tie_vibrato_delay: bool = False,
+            drum_note_fall: bool = False,
             testbit_firstwave: bool = False) -> bytes:
     """Convert a .sid to .sng bytes.
 
@@ -708,7 +711,10 @@ def convert(sid_path: str, log: Logger = print,
     instrument, or `no_test_restart` is set, the real-waveform byte wins.
     Empty by default, so byte-inert where it names nothing; a per-song,
     hand-recorded choice, because forced on every instrument it trades
-    columns per song (run record gate-off-firstwave-option).
+    columns per song (run record gate-off-firstwave-option). A named record
+    whose own waveform has the gate CLEAR writes no waveform on the init call
+    (`$FF`), so its gate closes on call 1 with the pitch
+    (goatwriter.instruments.fetch_gate_firstwave).
 
     wave_alternate emits effect bit $02's DERIVED alternate waveform
     (det.wave_alternate_noise: `AND #$07 / ORA #$80`, noise at the voice's
@@ -1399,6 +1405,13 @@ def convert(sid_path: str, log: Logger = print,
     (`goatwriter.drum_two_row`): the drum block has left by then and writes
     the record's own wave no more. Per song, off by default
     (International_Karate).
+
+    drum_note_fall gives each note of a drum record that alternates its
+    waveform (bits $01 and $02) the fall the player gives it: `$0100` a frame
+    from the note's second row to its last, one or two `CMD_SETWAVEPTR`s a note
+    (`goatwriter.drum_note_fall`). The programs hold one length for every
+    note and step at the rate of a player whose gate stops the whole play
+    routine. -S3 and above. Per song, off by default (Deep_Strike, W_A_R).
 
     phase_split_over_passes lets bit $10's per-note phase clones
     (`arpeggio.pitch_seq_phase_split_plan`) run on a file where the
@@ -3066,6 +3079,12 @@ def convert(sid_path: str, log: Logger = print,
             # through every pass written out: a pass copied after them
             # replays the first pass's phases.
             sng = _write_passes(sng, log)
+        if drum_note_fall and effects:
+            # Before the phase classes too: it gives rows of the wavetable up.
+            sng = drum_note_falls(sng, sid, det, multiplier,
+                                  bool(row_schedule and skip_gate
+                                       and group_tempos and not step_tempos),
+                                  log)
         if vibrato_phase:
             # On the finished rows and records, before the held program
             # (which turns every record's vibrato into rows this reads as
@@ -3092,6 +3111,7 @@ def convert(sid_path: str, log: Logger = print,
                                              sid, det))))
                     - _phase_record_count(sng))
             instruments = _phase_record_count(sng)
+            det.tie_marks = {}
             sng = phase_classic_vibrato(sng, sid, det, multiplier, log)
             sng = exact_speeds_after(sng, sid, det, exact_later, instruments,
                                      log)
@@ -3187,6 +3207,10 @@ def convert(sid_path: str, log: Logger = print,
                 raw_gate_legato=(_wave_program_has_jump(sid, det)
                                  and _wave_program_set_stores(sid, det)))
             sng = _tie_gate_off(sng, group_tempos, multiplier, log)
+        if vibrato_phase and getattr(det, "tie_marks", None):
+            # Behind the pulse passes, which hold the width over a tie, and
+            # ahead of those that renumber the wavetable.
+            sng = lay_tie_chains(sng, det.tie_marks, log)
         if vibrato_resync and vibrato:
             # After the pulse pass, whose pointers keep the rows they took;
             # it renumbers the wavetable.
@@ -3206,9 +3230,8 @@ def convert(sid_path: str, log: Logger = print,
                                  done=scheduled_rows, timer=row_schedule_gap,
                                  pre_note=(_find_hr_pair(sid.data)
                                            if pre_note_hr else None),
-                                 vibrato_onset=_gate_target_call(
-                                     det, max(1, multiplier), 1,
-                                     duration_onset=True),
+                                 tie_onset=partial(_tie_onset, sid, det,
+                                                   max(1, multiplier)),
                                  numbers=[c["subtune"] for c in subtune_census
                                           if c["fate"] in ("emitted",
                                                            "placeholder")])

@@ -42,6 +42,10 @@ second pass would start on another row of the gate's cycle is left alone: the
 player's two counters run on through its loop and our orderlists cannot
 (Thundercats 4672 rows, Dragons_Lair_Part_II 1144, under a cycle of three).
 
+A row's length is written into a copy of its pattern. Where the copies pass the
+patterns a song holds, the patterns are cut anew (`_fold_plays`): the table is
+full of short patterns, not of rows (ACE_II, 251 patterns in the bytes of 90).
+
 **What was timed from the row's old length is timed again.** A row that makes
 up a debt is longer than the player's, so its gatetimer is the player's own row
 (`_player_gaps`; Go_Go_Dash plays 53 rows of 16 calls at 20 and was silent a
@@ -77,6 +81,9 @@ _ROW_CALL_CAP = 1 << 20
 # The vibrato parameter's place in an instrument record, its delay behind it
 # (readme.txt, 6.1.3).
 _VIBRATO_AT = 5
+# Where the plays want more patterns than a song holds, or an orderlist more
+# entries, cut the patterns anew (`_fold_plays`). False declines the song.
+FOLD_FOR_ROOM = True
 # The gate lead beside a KEYOFF row: the least a gatetimer can say.
 _ROW_GATETIMER = 1
 
@@ -215,15 +222,16 @@ def _plan_subtune(bodies: List[bytes], group: List[Tuple[int, bytes]],
                   frames: Callable[[int], Optional[List[int]]],
                   multiplier: int, release: bool, timer: bool = False,
                   vibrato: Sequence[Tuple[int, int]] = (),
-                  onset: Optional[int] = None):
+                  onset_of: Optional[Callable[[int, int, int], int]] = None):
     """`({(order offset, row): tempo}, {(order offset, row)} KEYOFFs, calls,
     {(order offset, row): instrument column}, {(order offset, row): (record,
     vibrato delay, calls of a gatetimer's row or 0)})` for one subtune's first
     pass through its orderlists: the last are clones to name there.
     With `timer` there are no KEYOFFs, and a column of `-n` asks for the
     record that holds the gatetimer of an `n`-call row. `vibrato` is each
-    record's vibrato parameter and delay, from number 1, and `onset` the call
-    of a note the player's own gate lets its vibrato start on."""
+    record's vibrato parameter and delay, from number 1, and `onset_of` the
+    call of a tie the player's own gate lets its vibrato start on
+    (`tie_vibrato.tie_onset`)."""
     lanes = _sched_lanes(group, bodies)
 
     def cell(at) -> bytes:
@@ -285,7 +293,7 @@ def _plan_subtune(bodies: List[bytes], group: List[Tuple[int, bytes]],
         clones = _hold_vibrato(lanes, cell, calls, vibrato, columns, speaks,
                                in_force, tempos)
         clones.update(_tie_delays(lanes, cell, calls, vibrato, tempos, columns,
-                                  in_force, onset))
+                                  in_force, onset_of))
         return tempos, set(), calls, columns, clones
     current = None
     # Past the last note the park still keeps the player's time, as far as a
@@ -596,7 +604,8 @@ def _tie_delays(lanes, cell, calls: List[int],
                 vibrato: Sequence[Tuple[int, int]],
                 tempos: Dict[Tuple[int, int], Optional[int]],
                 columns: Dict[Tuple[int, int], int],
-                in_force: Dict[Tuple[int, int], set], onset: Optional[int]
+                in_force: Dict[Tuple[int, int], set],
+                onset_of: Optional[Callable[[int, int, int], int]]
                 ) -> Dict[Tuple[int, int], Tuple[int, int, int]]:
     """`{note cell: (record, delay, 0)}` of the tied notes whose vibrato the
     record's own delay starts late, and in `columns` the record named again
@@ -606,28 +615,42 @@ def _tie_delays(lanes, cell, calls: List[int],
     the voice off the instrument's vibrato, which is what counts it down: the
     count runs from the first empty command behind the note and the wobble
     starts a row late (ACE_II, a gate of 4 frames: frame 7 of a tie behind a
-    row of 9 calls, frame 6 behind one of 6). The player's gate counts from
-    the fetch, tied or not, so the delay is what is left of `onset` there,
-    in calls that run effects (none on a row's tick 0)."""
-    if onset is None:
+    row of 9 calls, frame 6 behind one of 6). The delay is what the player has
+    left at the tie (`onset_of`: the whole gate where every fetch zeroes its
+    counter, else what the struck note has not yet counted off), in calls
+    that run effects (none on a row's tick 0)."""
+    if onset_of is None:
         return {}
     asks: Dict[Tuple[int, int], set] = {}
     after: Dict[Tuple[int, int], Tuple[int, int]] = {}
     for lane in lanes:
-        held = 1
+        held, call = 1, 0
+        struck: Optional[Tuple[int, int]] = None    # (call, record)
+        fetches = 0                                 # events since it
+        starts = _struck_again(lane, cell,
+                               getattr(onset_of, "copied_when_held", False))
         for i, at in enumerate(lane):
             note, named, cmd, data = cell(at)
             held = named or held
             key = (at[0], at[2])
             want = None
-            if (GT_FIRST_NOTE <= note <= GT_LAST_NOTE
-                    and (cmd, data) == (CMD_TONEPORTA, 0)
-                    and _vibrato_of(vibrato, held) and vibrato[held - 1][1]):
-                delay = _delay_behind(lane, i, cell, calls, tempos, onset)
-                if delay is not None and delay != vibrato[held - 1][1]:
-                    want = (held, delay, 0)
-                    after[key] = (lane[i + 1][0], lane[i + 1][2])
+            fetches += (note == GT_KEYOFF
+                        or GT_FIRST_NOTE <= note <= GT_LAST_NOTE)
+            if GT_FIRST_NOTE <= note <= GT_LAST_NOTE:
+                if i in starts:
+                    struck, fetches = (call, held), 0
+                if (cmd == CMD_TONEPORTA and data == 0
+                        and _vibrato_of(vibrato, held)
+                        and vibrato[held - 1][1]):
+                    since, record = struck or (call - (1 << 16), held)
+                    delay = _delay_behind(lane, i, cell, calls, tempos,
+                                          onset_of(call - since, record,
+                                                   fetches))
+                    if delay is not None and delay != vibrato[held - 1][1]:
+                        want = (held, delay, 0)
+                        after[key] = (lane[i + 1][0], lane[i + 1][2])
             asks.setdefault(key, set()).add(want)
+            call += calls[i] if i < len(calls) else 0
     out: Dict[Tuple[int, int], Tuple[int, int, int]] = {}
     for key, wants in asks.items():
         want = next(iter(wants))
@@ -639,6 +662,31 @@ def _tie_delays(lanes, cell, calls: List[int],
             continue
         columns.setdefault(after[key], want[0])
         out[key] = want
+    return out
+
+
+def _struck_again(lane, cell, copied_when_held: bool) -> set:
+    """The rows of `lane` whose note runs the instrument start, which reloads
+    the player's counters: every note that is not tied. Where the player tests
+    the bit of the last event it held a row (`copied_when_held`), a tie behind
+    a one-row event is one only if that last held event's was."""
+    out: set = set()
+    last = None                 # the row of the previous event
+    tie: Optional[bool] = None  # the bit in force, None until an event says
+    for i, at in enumerate(lane):
+        note, _named, cmd, _data = cell(at)
+        if note == GT_REST:
+            continue
+        if last is None or (last + 1 < i):
+            tie = None
+        last = i
+        if not GT_FIRST_NOTE <= note <= GT_LAST_NOTE:
+            continue
+        tied = cmd == CMD_TONEPORTA
+        if tie is None:
+            tie = tied
+        if not (tied and (tie or not copied_when_held)):
+            out.add(i)
     return out
 
 
@@ -701,13 +749,56 @@ def _halves(body: bytes) -> List[bytes]:
     return _halves(body[:cut] + tail) + _halves(body[cut:rows * 4] + tail)
 
 
+def _fold_plays(patterns: List[bytes], lists: List[Tuple[List[int], int]],
+                limit: int) -> bool:
+    """Whether `patterns` came down to `limit`, and every orderlist to the
+    entries it holds, by cutting them anew (`pulse_recut.fold_patterns`: a
+    pattern goes into the ones beside it, a boundary having no sound).
+    `lists` are the orderlists, a command as its negative, and their restarts.
+    Both change in place, and nothing plays differently."""
+    from ..patterns import (GT_ORDER_RESTART, GT_REPEAT, GT_TRANSPOSE_DOWN,
+                            GT_TRANSPOSE_UP)
+    from .pulse_recut import CutVoice, _track, fold_patterns
+    if any(GT_REPEAT <= -b < GT_TRANSPOSE_DOWN for order, _r in lists
+           for b in order):
+        return False
+    voices: Dict[int, CutVoice] = {}
+    for n, (order, restart) in enumerate(lists):
+        shift, plays, back = GT_TRANSPOSE_UP, [], 0
+        for i, b in enumerate(order):
+            if i == restart:
+                back = len(plays)
+            if b < 0:
+                shift = -b
+            else:
+                plays.append((b, shift))
+        # An orderlist's end keeps the transpose it stands at.
+        if not plays or plays[back][1] != shift:
+            return False
+        voices[n] = CutVoice(plays, back, True)
+    bodies = [tuple(map(tuple, pattern_rows(list(b)))) for b in patterns]
+    got = fold_patterns(voices, bodies, limit)
+    if got is None:
+        return False
+    used = sorted({b for v in got.values() for b, _s in v.plays})
+    slot = {b: n for n, b in enumerate(used)}
+    patterns[:] = [bytes(x for row in bodies[b] for x in row)
+                   + bytes((GT_ORDER_RESTART, 0, 0, 0)) for b in used]
+    for n, v in got.items():
+        track = _track(v, slot)
+        lists[n] = ([-b if b >= GT_REPEAT else b for b in track[:-2]],
+                    track[-1])
+    return True
+
+
 def schedule_rows(blob: bytes, multiplier: int, speeds: Optional[SongSpeeds],
                   sid: SidFile, release: bool = True,
                   log: Optional[Callable[[str], None]] = None,
                   done: Optional[set] = None,
                   numbers: Optional[List[int]] = None,
                   timer: bool = False,
-                  vibrato_onset: Optional[int] = None,
+                  tie_onset: Optional[Callable[[List[bytearray]],
+                                               Optional[Callable]]] = None,
                   pre_note: Optional[Tuple[int, int]] = None) -> bytes:
     """`blob` with each subtune's rows at the lengths its player gives them.
 
@@ -715,8 +806,8 @@ def schedule_rows(blob: bytes, multiplier: int, speeds: Optional[SongSpeeds],
     not read, it changes tempo itself, or a row that needs a command has no
     free cell. A position whose pattern another position wants otherwise gets
     a copy; a pattern the commands take past 256 packed bytes is cut in two.
-    `vibrato_onset` is the call of a note its player's vibrato starts on
-    (`_tie_delays`). `pre_note` is the pair `pre_note_hr` wrote, where it
+    `tie_onset` reads from the records the call its player's vibrato starts
+    on behind a tie (`tie_vibrato.tie_onset`, for `_tie_delays`). `pre_note` is the pair `pre_note_hr` wrote, where it
     ran (`_retimed_hr`). `numbers` is the header's subtune behind each orderlist
     group (every one of them where absent); `done` receives the subtunes
     written."""
@@ -756,13 +847,13 @@ def schedule_rows(blob: bytes, multiplier: int, speeds: Optional[SongSpeeds],
                               recs + (k + 1) * _RECORD_LEN])
                for k in range(count)]
     vibrato = [(rec[_VIBRATO_AT], rec[_VIBRATO_AT + 1]) for rec in records]
+    onset_of = tie_onset(records) if tie_onset else None
     for g in range(len(orders) // 3):
         try:
             tempo_at, keys, calls, columns, clones = _plan_subtune(
                 bodies, orders[3 * g:3 * g + 3],
                 lambda n, s=numbers[g]: gate_rows(sid, speeds, s, n),
-                multiplier, release, timer, vibrato,
-                vibrato_onset)
+                multiplier, release, timer, vibrato, onset_of)
         except _Declined as why:
             refused.setdefault(str(why), []).append(numbers[g])
             continue
@@ -931,14 +1022,7 @@ def schedule_rows(blob: bytes, multiplier: int, speeds: Optional[SongSpeeds],
                     out_patterns.append(piece)
             for at in variants[body]:
                 pieces_of[at] = held
-    if len(out_patterns) > _SONG_MAX_PATTERNS:
-        if log:
-            log("Row schedule............: none, no pattern number is left")
-        return bytes(blob)
-
-    if done is not None:
-        done.update(numbers[g] for g in scheduled)
-    res = bytearray(blob[:HEADER_LEN + 1])
+    lists: List[Tuple[List[int], int]] = []
     for n, (offset, order) in enumerate(orders):
         if n // 3 not in scheduled:
             # Its own orderlist, repeats and all; only a cut pattern grows it.
@@ -949,13 +1033,27 @@ def schedule_rows(blob: bytes, multiplier: int, speeds: Optional[SongSpeeds],
         moved: Dict[int, int] = {}
         for i, b in enumerate(order[:end]):
             moved[i] = len(new)
-            new += pieces_of.get(offset + i, [b]) if b < len(bodies) else [b]
+            new += (pieces_of.get(offset + i, [b]) if b < len(bodies)
+                    else [-b])
+        lists.append((new, moved.get(restart, restart)))
+    asked = len(out_patterns)
+    if asked > _SONG_MAX_PATTERNS or any(len(o) > 254 for o, _r in lists):
+        if not (FOLD_FOR_ROOM
+                and _fold_plays(out_patterns, lists, _SONG_MAX_PATTERNS)):
+            if log:
+                log("Row schedule............: none, no pattern number is left")
+            return bytes(blob)
+
+    if done is not None:
+        done.update(numbers[g] for g in scheduled)
+    res = bytearray(blob[:HEADER_LEN + 1])
+    for new, restart in lists:
         if len(new) > 254:
             if log:
                 log("Row schedule............: none, an orderlist is full")
             return bytes(blob)
         res.append(len(new) + 1)
-        res += bytes(new) + bytes((0xFF, moved.get(restart, restart)))
+        res += bytes(abs(b) for b in new) + bytes((0xFF, restart))
     res.append(len(records))
     for rec in records:
         res += rec
@@ -976,5 +1074,7 @@ def schedule_rows(blob: bytes, multiplier: int, speeds: Optional[SongSpeeds],
             + (f"{sum(i < 0 for v in named_at.values() for i in v.values())} "
                f"longer last row(s) on a gatetimer of their own; "
                if timer else "") +
-            f"{len(out_patterns) - len(bodies)} pattern(s) added")
+            f"{asked - len(bodies)} pattern(s) added"
+            + (f", {asked} folded into {len(out_patterns)}"
+               if len(out_patterns) < asked else ""))
     return bytes(res)

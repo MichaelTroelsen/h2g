@@ -5066,3 +5066,9 @@ Trades, not shipped (600 s aud): Sun_Never_Shines .9348 -> .9359, Radio_ACE .948
 Flash_Gordon .9504 -> .9509, Pygmies_Revenge .9507 -> .9511, each with a pitch column further
 from the original. Does nothing where `--row-schedule-gap` is on, which sets the same delays
 itself (`tests/test_tie_vibrato.py`).
+
+## `--drum-note-fall` (drums that fall for the whole note)
+
+Each note of a drum record that alternates its waveform falls `$0100` a frame from its second
+row to its last, where the player's drum block runs on every frame. `-S3` and above, gts5 only.
+Per song: Deep_Strike and W_A_R ship it (`tests/test_drum_note_fall.py`).

@@ -180,6 +180,34 @@ def gate_off_firstwave(waveform: int) -> int:
     return fw if fw & 0xF0 and fw < 0xFE else FIRSTWAVE_TESTBIT
 
 
+def fetch_gate_firstwave(firstwave: int, waveform: int,
+                         entries: Optional[List[tuple]],
+                         wave_ptr: int) -> int:
+    """The firstwave of a named record whose own waveform has the gate CLEAR:
+    `GATE_ON_NO_WAVE`, so the init call writes no waveform and the record's
+    first wavetable entry closes the gate on call 1, with the pitch.
+
+    The player writes `$D404` on the note's fetch frame only (mask `$FF`,
+    then `wave AND mask`; Chimera `$C315`), the frame the frequency lands.
+    A named record's gate RISES on call 1 (`gate_off_firstwave`); this one's
+    own byte on the init call shut it a call before the pitch, and the note
+    before it sounded a frame short (Chimera voice 1, record `$BF05`: on
+    edges at lag 6, off edges at 5). `$FF` is the player's mask write alone
+    (player.s `mt_skipwave2`, gplay.c:356).
+
+    `firstwave` is kept where it is not that byte (the named and testbit
+    spellings carry a test bit) or where the program does not open on a
+    gate-clear waveform, which would leave the gate open."""
+    if (firstwave != waveform or waveform & 0x01
+            or not 0 < wave_ptr <= len(entries or [])):
+        return firstwave
+    left = entries[wave_ptr - 1][0]
+    if (_gw_constants.GT_WAVE_LAST_DELAY < left
+            < _gw_constants.GT_WAVE_FIRST_CMD and not left & 0x01):
+        return _gw_constants.GATE_ON_NO_WAVE
+    return firstwave
+
+
 def silent_gate_off_firstwave(waveform: int) -> int:
     """`gate_off_firstwave`'s byte with no waveform selected: the test bit,
     the record's own sync and ring bits (`waveform & $06`), gate CLEAR.
@@ -633,6 +661,10 @@ def _write_instruments(out: bytearray, sid: SidFile, det: Detection,
                 # `GATETIMER_LEGATO`; naming the instrument here took the
                 # byte and dropped the bit (Chimera record 8, `$10`).
                 gatetimer |= _gw_constants.GATETIMER_LEGATO
+                # **And its gate closes on call 1, where every other named
+                # record's opens.** See `fetch_gate_firstwave`.
+                firstwave = fetch_gate_firstwave(
+                    firstwave, data[base + 2], strike_entries, wave_ptr)
             elif gatetimer_trim and firstwave not in (FIRSTWAVE_TESTBIT,
                                                     FIRSTWAVE_FREERUN):
                 # `aligned_firstwave`: the init call is now one of the gate's
