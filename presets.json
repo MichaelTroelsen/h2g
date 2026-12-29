@@ -1,5 +1,5 @@
 {
-  "generator": "h2g 0.5.765 presets.py",
+  "generator": "h2g 0.5.766 presets.py",
   "corpus": "..\\..\\c64server\\SIDM2\\SID\\Hubbard_Rob",
   "always": {
     "format": "gts5",
@@ -507,7 +507,6 @@
       "max_hard_restart": true,
       "drum_held": true,
       "drum_note_fall": true,
-      "vibrato_phase": true,
       "drum_split_tick": true,
       "gate_off_firstwave_instruments": [
         1,
@@ -573,7 +572,8 @@
         61,
         62
       ],
-      "hard_restart_frames": 3
+      "hard_restart_frames": 3,
+      "vibrato_phase": true
     },
     "Chain_Reaction.sid": {
       "max_rows": 128,
@@ -3533,8 +3533,8 @@
       "rows": 21596,
       "multiplier": 2,
       "max_hard_restart": true,
-      "testbit_firstwave": true,
-      "gate_held_effects": true
+      "gate_held_effects": true,
+      "testbit_firstwave": true
     },
     "Ricochet.sid": {
       "max_rows": 128,
