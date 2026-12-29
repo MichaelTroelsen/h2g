@@ -1,5 +1,5 @@
 {
-  "generator": "h2g 0.5.764 presets.py",
+  "generator": "h2g 0.5.765 presets.py",
   "corpus": "..\\..\\c64server\\SIDM2\\SID\\Hubbard_Rob",
   "always": {
     "format": "gts5",
@@ -620,14 +620,6 @@
       "rows": 17441,
       "multiplier": 1,
       "drum_gate_off": true,
-      "pre_note_wave": true,
-      "pulse_dwell": true,
-      "pulse_dwell_cover": true,
-      "pulse_dwell_long": true,
-      "pulse_lo_run": true,
-      "pulse_phase": true,
-      "tie_landing": true,
-      "triangle_swing": true,
       "gate_off_firstwave_instruments": [
         1,
         2,
@@ -674,7 +666,15 @@
         60,
         61,
         62
-      ]
+      ],
+      "pre_note_wave": true,
+      "pulse_dwell": true,
+      "pulse_dwell_cover": true,
+      "pulse_dwell_long": true,
+      "pulse_lo_run": true,
+      "pulse_phase": true,
+      "tie_landing": true,
+      "triangle_swing": true
     },
     "Commando.sid": {
       "max_rows": 128,
@@ -945,13 +945,13 @@
       "two_stage": true,
       "max_hard_restart": true,
       "drum_gate_off": true,
+      "drum_note_fall": true,
       "hard_restart_frames": 3,
       "prev_class_firstwave": true,
       "row_schedule": true,
       "row_schedule_gap": true,
       "vibrato_early_delay": true,
-      "vibrato_phase": true,
-      "drum_note_fall": true
+      "vibrato_phase": true
     },
     "Delta.sid": {
       "max_rows": 94,
@@ -4370,12 +4370,12 @@
       "pitch_seq": true,
       "max_hard_restart": true,
       "drum_gate_off": true,
+      "drum_note_fall": true,
       "hard_restart_frames": 3,
       "pulse_resync": true,
       "release_row": true,
       "rest_wave_restart": true,
-      "tie_vibrato_delay": true,
-      "drum_note_fall": true
+      "tie_vibrato_delay": true
     },
     "W_A_R_Preview.sid": {
       "max_rows": 128,
