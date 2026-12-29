@@ -2309,3 +2309,7 @@
 {"id":"food-feud-fitted-programs-swing-wrong","title":"Food_Feud: newly phased notes bend less than they should","closed_by":"e3f84df","reason":"Round 78 joined (runs.jsonl); merged for the landing after v0.5.766."}
 {"id":"thundercats-pitch-travel-by-record","title":"Thundercats travels half as far again as the original, yet bends half as much","closed_by":"e3f84df","reason":"Round 78 joined (runs.jsonl); merged for the landing after v0.5.766."}
 {"id":"sigma-seven-pitch-changes-by-record","title":"Sigma_Seven: sorting its frozen frames and shallow swings","closed_by":"e3f84df","reason":"Round 78 joined (runs.jsonl); merged for the landing after v0.5.766."}
+{"id":"wiz-pitch-changes-by-record","title":"Wiz: half its tied frames disagree and its bends are shallow","closed_by":"f5376a8","reason":"Round 79 joined (runs.jsonl); merged for the landing after v0.5.767."}
+{"id":"pygmies-revenge-pitch-changes-by-record","title":"Pygmies_Revenge: sorting where its pitch stands still","closed_by":"f5376a8","reason":"Round 79 joined (runs.jsonl); merged for the landing after v0.5.767."}
+{"id":"chicken-song-pitch-changes-by-record","title":"Chicken_Song: which records sound a wrong note, and when","closed_by":"f5376a8","reason":"Round 79 joined (runs.jsonl); merged for the landing after v0.5.767."}
+{"id":"crazy-comets-pitch-changes-by-record","title":"Crazy_Comets: the largest pitch errors once its drones are set aside","closed_by":"f5376a8","reason":"Round 79 joined (runs.jsonl); merged for the landing after v0.5.767."}

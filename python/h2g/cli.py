@@ -384,6 +384,12 @@ def main(argv=None) -> int:
              "note's last row; -S2 and above, needs --format gts5. Per song. "
              "Off by default")
     parser.add_argument(
+        "--pitch-seq-laps", action="store_true",
+        help="write a looping orderlist out for as many laps as status bit "
+             "4's three-step cell takes to come round, on a file with no "
+             "legato tie to phase. Needs --format gts5. Per song. Off by "
+             "default")
+    parser.add_argument(
         "--set-step-exact", action="store_true",
         help="two absolute pitches in a row of a wave program under half a "
              "semitone apart stand on the player's own frequencies, a slide "
@@ -797,6 +803,14 @@ def main(argv=None) -> int:
              "Goattracker's vibrato. Needs --format gts5. Per song (a "
              "--presets entry's lfo_wave); off leaves every conversion "
              "byte-identical.")
+    parser.add_argument(
+        "--call-pitch", action="store_true",
+        help="play the command-table engine's LFO-table vibrato and its "
+             "stored-waveform fall as wavetable programs on the finished "
+             "song, each note entering at the index the player's own walk "
+             "has reached. Needs --format gts5 and one play call a frame. "
+             "Per song (a --presets entry's call_pitch); off leaves every "
+             "conversion byte-identical.")
     parser.add_argument(
         "--unison-vibrato-phase", action="store_true",
         help="where two voices play one note on one classic vibrato record "
@@ -1387,6 +1401,7 @@ def main(argv=None) -> int:
                           ("--drum-note-fall", "drum_note_fall"),
                           ("--gate-held-effects", "gate_held_effects"),
                           ("--set-step-exact", "set_step_exact"),
+                          ("--pitch-seq-laps", "pitch_seq_laps"),
                           ("--rest-park-twin", "rest_park_twin"),
                           ("--fold-transpose", "fold_transpose"),
                           ("--initial-instrument", "initial_instrument"),
@@ -1425,6 +1440,7 @@ def main(argv=None) -> int:
                           ("--vibrato-round-up", "vibrato_round_up"),
                           ("--vibrato-exact-speed", "vibrato_exact_speed"),
                           ("--lfo-wave", "lfo_wave"),
+                          ("--call-pitch", "call_pitch"),
                           ("--tie-pulse-restart", "tie_pulse_restart"),
                           ("--tie-late-pitch", "tie_late_pitch"),
                           ("--triangle-swing", "triangle_swing"),
@@ -1581,6 +1597,7 @@ def main(argv=None) -> int:
                       drum_note_fall=args.drum_note_fall,
                       gate_held_effects=args.gate_held_effects,
                       set_step_exact=args.set_step_exact,
+                      pitch_seq_laps=args.pitch_seq_laps,
                       rest_park_twin=args.rest_park_twin,
                       skip_gate=args.skip_gate,
                       real_firstwave_instruments=real_firstwave_instruments,
@@ -1633,6 +1650,7 @@ def main(argv=None) -> int:
                       vibrato_round_up=args.vibrato_round_up,
                       vibrato_exact_speed=args.vibrato_exact_speed,
                       lfo_wave=args.lfo_wave,
+                      call_pitch=args.call_pitch,
                       tie_pulse_restart=args.tie_pulse_restart,
                       tie_late_pitch=args.tie_late_pitch,
                       triangle_swing=args.triangle_swing,

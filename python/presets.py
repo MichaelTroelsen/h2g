@@ -660,6 +660,11 @@ EXCLUDED_FROM_ALWAYS = {
     # (`goatwriter.wave_program._set_pitch_rows`). Pinned in
     # tests/test_set_step_exact.py.
     "set_step_exact",
+    # Per song and never a default: a looping orderlist written out for as many
+    # laps as bit $10's phase cell takes to come round
+    # (`goatwriter.pitch_seq_lap_tracks`). Pinned in
+    # tests/test_pitch_seq_laps.py.
+    "pitch_seq_laps",
     # Per song and never a default: a tied note names a clone whose vibrato
     # delay is what the player's own gate has left at the tie
     # (`goatwriter.tie_vibrato`). Pinned in tests/test_tie_vibrato.py.
@@ -1207,6 +1212,11 @@ EXCLUDED_FROM_ALWAYS = {
     # our pitch frame (attack + 1) voice 1's melody is .825 in both arms.
     # Not in FIDELITY_TOGGLES. A song entry `"lfo_wave": true`.
     "lfo_wave",
+    # `call_pitch`: the same LFO on every note's own index, and the
+    # stored-waveform fall, as wavetable programs on the finished song
+    # (h2g.goatwriter.call_pitch). -S1 only. Off by default and per song; not
+    # in FIDELITY_TOGGLES. A song entry `"call_pitch": true`.
+    "call_pitch",
     # `vibrato_hold`: the classic vibrato of a multispeed song as a
     # frame-held wavetable program (h2g.vibrato_hold), where the original moves
     # a voice once a frame and Goattracker's vibrato steps on every play call.

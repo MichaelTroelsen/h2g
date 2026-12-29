@@ -106,6 +106,9 @@ def _options():
 @needs_corpus
 def test_the_program_sounds_what_the_original_writes():
     opts = _options()
+    # Two later passes lay out tables and instruments by what is left, so with
+    # them on the two songs differ in rows this pass never wrote.
+    opts["drum_note_fall"] = opts["triangle_swing"] = False
     songs = []
     for on in (False, True):
         opts["past_table_vibrato"] = on
@@ -135,6 +138,23 @@ def test_the_program_sounds_what_the_original_writes():
         end = _play(wave, speed, ends[(p, r + 31)], here, loop[-1], 12)
         assert end[:4] == [PERIOD[(k - 1) % 8] for k in range(92, 96)]
         assert end[4:] == [0x2003] * 8
+
+
+@needs_corpus
+def test_the_shipped_song_keeps_the_drone_program():
+    # The later passes on, as shipped: both `$7F` notes still play the period.
+    opts = _options()
+    assert opts["past_table_vibrato"]
+    song = _parse_song(bytes(convert(
+        str(CORPUS / "Crazy_Comets.sid"), log=lambda m: None, **opts)))
+    wave, speed = song.tables[0], song.tables[3]
+    here = GT_FREQ_TABLE[59]
+    ptrs = [p[k + 3] for p in song.patterns for k in range(0, len(p), 4)
+            if p[k] == B_4 and p[k + 2] == CMD_SETWAVEPTR]
+    assert len(ptrs) == 2
+    for ptr in ptrs:
+        loop = _play(wave, speed, ptr, here, here, 92)
+        assert loop == [here] + [PERIOD[k % 8] for k in range(91)]
 
 
 @needs_corpus

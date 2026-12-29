@@ -66,6 +66,7 @@ from .goatwriter.lo_run import lay_lo_run, read_lo_run
 from .goatwriter.drum_two_row import read_two_row, ring_two_row_drums
 from .goatwriter.tie_landing import strike_landings
 from .goatwriter.tie_vibrato import tie_onset as _tie_onset, tie_vibrato_delays
+from .goatwriter.drum_frame_fall import drum_frame_falls
 from .goatwriter.drum_note_fall import drum_note_falls
 from .goatwriter.late_start import start_programs_late
 from .goatwriter.gate_held_effects import hold_gated_effects
@@ -100,6 +101,8 @@ from .goatwriter.pulse_resync import keyoff_places as _keyoff_places
 from .goatwriter.pulse_resync import resync_pulse as _pulse_resync_pass
 from .goatwriter.vibrato_resync import resync_vibrato as _vibrato_resync_pass
 from .goatwriter.vibrato_rows import vibrato_by_rows as _vibrato_rows_pass
+from .goatwriter.call_pitch import pitch_by_call as _pitch_by_call
+from .vibrato_long_patterns import packed_waves
 from .vibrato_phase import (RESERVE_VERIFIED, continue_stalls,
                             exact_speeds_after, fd_clock_patches,
                             effective_gate_skip, lay_tie_chains,
@@ -529,6 +532,7 @@ def convert(sid_path: str, log: Logger = print,
             triangle_swing: bool = False,
             swing_record_depth: bool = False,
             lfo_wave: bool = False,
+            call_pitch: bool = False,
             voice_arp: bool = False,
             unison_vibrato_phase: bool = False,
             vibrato_hold: bool = False,
@@ -591,6 +595,7 @@ def convert(sid_path: str, log: Logger = print,
             drum_note_fall: bool = False,
             gate_held_effects: bool = False,
             set_step_exact: bool = False,
+            pitch_seq_laps: bool = False,
             testbit_firstwave: bool = False) -> bytes:
     """Convert a .sid to .sng bytes.
 
@@ -982,6 +987,13 @@ def convert(sid_path: str, log: Logger = print,
     trades (a slide under such a record moves only on its held frames;
     figures in presets.EXCLUDED_FROM_ALWAYS). Byte-inert on every file
     without the LFO table.
+
+    call_pitch writes the same engine's two per-call pitch blocks, the LFO
+    table and the stored-waveform fall, as wavetable programs on the finished
+    song: every note enters the swing at the index the player's walk has
+    reached there, in later passes of the loop too, and falls on its voice's
+    own waveform (goatwriter.call_pitch). At -S1 and GTS5. Off by default and
+    per song. Byte-inert on every file without the LFO table.
 
     vibrato_onset starts the instrument vibrato on frame 1 of the note
     where the original's does -- a classic player whose vibrato gate is a
@@ -1427,7 +1439,9 @@ def convert(sid_path: str, log: Logger = print,
     Behind a gate the play routine enters, a drum record of bit $01 alone
     falls `$0100` a tick from its second row to the row before its last, and
     the notes `drum_held` holds turn their pitch on the player's own frames
-    (`goatwriter.drum_tick_fall`; Bump_Set_Spike).
+    (`goatwriter.drum_tick_fall`; Bump_Set_Spike). With no outer gate, one
+    whose own program falls too short falls `$0100` a frame on a two-row loop
+    (`goatwriter.drum_frame_fall`; Crazy_Comets, any -S).
 
     gate_held_effects holds a bit-$01 drum's fall and bit $04's octave still
     on the frames where a play routine that returns at its outer gate runs
@@ -1446,6 +1460,15 @@ def convert(sid_path: str, log: Logger = print,
     call opens a call short, so every frame ends inside its own step
     (`goatwriter.late_start`).
     -S2 and above. Per song, off by default (Thundercats).
+
+    pitch_seq_laps writes a looping orderlist out for as many laps as bit
+    $10's phase cell takes to come round, on a file whose notes get a phase
+    clone each and whose ties need none (`arpeggio.pitch_seq_lap_tracks`;
+    `pitch_tie_phase` with `phase_split_over_passes` does the same where they
+    do). The cell steps on over the restart, so a loop whose length its
+    period does not divide starts every lap in another state, and one lap's
+    pattern copies replay the first's for ever. Per song, off by default
+    (Pygmies_Revenge: 14848 frames a lap, 1 of 3).
 
     phase_split_over_passes lets bit $10's per-note phase clones
     (`arpeggio.pitch_seq_phase_split_plan`) run on a file where the
@@ -1708,6 +1731,7 @@ def convert(sid_path: str, log: Logger = print,
     det.wobble_copy_depth = wobble_copy_depth
     det.phase_split_over_passes = phase_split_over_passes
     det.set_step_exact = set_step_exact
+    det.pitch_seq_laps = pitch_seq_laps
     det.filter_strike_lag = filter_strike_lag
     det.filter_priority = filter_priority
     det.drum_alt_fall = drum_alt_fall
@@ -1816,7 +1840,9 @@ def convert(sid_path: str, log: Logger = print,
         if chord is not None:
             origin = {det.pattern_used + 1 + j: v[0]
                       for j, v in enumerate(variants)}
-            notes = chord_note_cycles(sid, det, chord, tracks, floor, origin)
+            det.cmd_chord_bare = {}
+            notes = chord_note_cycles(sid, det, chord, tracks, floor, origin,
+                                      det.cmd_chord_bare)
             det.cmd_chord_notes = {
                 i: {k: (cycle, voice, record,
                         record_intro(sid, det, chord, record, voice),
@@ -3220,6 +3246,11 @@ def convert(sid_path: str, log: Logger = print,
             # After every pass that reads a row's vibrato command or clones a
             # record: it takes both away (goatwriter.tri_loop).
             sng = _triangle_loop_pass(sng, sid, det, multiplier, log)
+        if drum_note_fall and effects:
+            # The same option on a player with no outer gate. Behind the
+            # swing, which reads a record's plain rows where they were laid
+            # and packs the wavetable this one then writes into.
+            sng = drum_frame_falls(sng, sid, det, multiplier, log)
         if tie_landing:
             # Before the pulse passes, which read what a note starts.
             sng = strike_landings(sng, log)
@@ -3284,6 +3315,10 @@ def convert(sid_path: str, log: Logger = print,
             # On the finished rows, their lengths and their wavetable: it
             # takes the command columns nobody else wanted and cuts patterns.
             sng = _vibrato_rows_pass(sng, sid, det, multiplier, log)
+        if call_pitch and vibrato and effects and fmt != FORMAT_GTS2:
+            # On the finished rows too, and after every pass that writes a
+            # wavetable program: it takes the rows they left.
+            sng = _pitch_by_call(sng, sid, det, multiplier, log)
         if lap_plans:
             # Last of all: they take the pattern slots every other pass left.
             first_group = (max(0, getattr(sid, "start_song", 1) - 1)
@@ -3316,6 +3351,10 @@ def convert(sid_path: str, log: Logger = print,
             # the pattern numbers every other pass left.
             sng = hold_gated_effects(sng, sid, det, multiplier,
                                      group_tempos, log)
+        if vibrato_phase:
+            # The last: which bytes the packed player takes for a command
+            # depends on every row the table ends up with.
+            sng = packed_waves(sng)
         return sng
 
     dwell_declined: List[bool] = []

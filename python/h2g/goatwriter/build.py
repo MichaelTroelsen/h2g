@@ -811,7 +811,7 @@ def _build_sng(sid: SidFile, det: Detection, tracks: List[List[int]],
             pitch_tie_phase and legato
             and getattr(det, "phase_split_over_passes", False))
         one_lap = tracks
-        if split_with_ties:
+        if split_with_ties or getattr(det, "pitch_seq_laps", False):
             tracks = _gw_arpeggio.pitch_seq_lap_tracks(
                 sid, det, tracks, patterns, lead, instr_used, log=log,
                 **({"keep": det.regrid_pass_tracks}

@@ -680,6 +680,10 @@ from .drum_note_fall import (FALL_MIN_CALLS, drum_note_falls,  # noqa: F401
                              _FallAsk, _FallDrum, _frame_rows, _NF_ALTERNATES,
                              _NF_KEEP, _NF_NAME, _NF_STEP, _NF_WAVE,
                              _rows_reached)
+from .drum_frame_fall import (FallPlan, drum_frame_falls,  # noqa: F401
+                              fall_length, fall_plan, own_calls, _ff_head,
+                              _ff_hold, _FF_NAME, _FF_SILENT, _FF_STEP,
+                              _FF_WAVE)
 from .drum_tick_fall import (drum_tick_falls, held_alternations,  # noqa: F401
                              tick_fall_block, tick_fall_loop, _dead_from,
                              _own_fall, _row_calls, _run_of, _TF_BLOCK,
@@ -779,3 +783,13 @@ from .triangle_swing import (_fall_notes, _is_plain, _swing_hold, _swing_notes, 
                              fitted_fall, fold,
                              swing_entry, swing_head, swing_loop,
                              triangle_swing_pass)
+from .call_pitch import (_CP_FALL_STEP, _CP_GRID, _CP_LEAD, _CP_NAME,  # noqa: F401
+                         _CP_NO_TRANSPOSE, _CP_PITCH_BITS, _CP_SEMITONE,
+                         _CP_SHIFTS, _CP_VIB, _CP_VIB_DELAY, _CP_WAVE,
+                         _CpLaid, _CpLead, _CpNote, _CpPass, _CpPlayer,
+                         _CpSwing, _CpTable, _cp_at, _cp_choose, _cp_cycle,
+                         _cp_elsewhere, _cp_falls, _cp_group, _cp_lay,
+                         _cp_lay_notes, _cp_leads, _cp_miss, _cp_names,
+                         _cp_notes, _cp_passes, _cp_plain, _cp_programs,
+                         _cp_size, _cp_stand_in, _cp_step, _cp_swings,
+                         _cp_track, _cp_unreached, _cp_write, pitch_by_call)

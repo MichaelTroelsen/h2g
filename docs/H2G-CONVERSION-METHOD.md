@@ -18567,3 +18567,26 @@ Pinned by `tests/test_vibrato_rows.py`, `tests/test_gate_held_effects.py`, `test
 Moves the wrong way (600 s unless said): `tiefr` on Chain_Reaction .909 -> .898, Dragons_Lair_Part_II .909 -> .900, Zoolook .926 -> .920 and Lightforce .9853 -> .9848, where frames tied on both sides rise on all four; Food_Feud's depth 1.010 -> 1.056 (Goattracker's step is the semitone above the note, the player's the one below); Thundercats' slides 11441 -> 11721 (original 11276) and `loud` .9740 -> .9729; Zoolook's slides 5725 -> 5563 (original 5743); Shockway_Rider's `loud` .9868 -> .9861; Chain_Reaction's tie ratio .947 -> 1.018 and Zoolook's bend .956 -> 1.042 pass 1 but end no further from it.
 
 Pinned by `tests/test_vibrato_row_laps.py`, `tests/test_vibrato_s1_ungated.py`, `tests/test_vibrato_phase_fitted_tails.py` and `tests/test_set_step_exact.py`. (v0.5.767, historical.)
+
+### 7.NEW Pitch sorted by record: a counter that outlives the loop, falls a frame at a time, and a free swing in long patterns (round 79)
+
+**Chicken_Song (`call_pitch`, `goatwriter/call_pitch.py`).** Two blocks of the command-table engine move the pitch once a call: an LFO table (`$1199`) whose per-voice index is never reset, and a stored-waveform fall (`$133B`) of `$0100` a call from call 4. Both are written as wavetable programs on the finished song, each note entering its swing at the index the player's walk has reached there, in later passes too. The cost that picks the note steps (squared distance, a quarter for naming another semitone, a depth term) is ours, not the player's.
+
+**Pygmies_Revenge and Nineteen (`pitch_seq_laps`).** Bit `$10`'s three-step cell runs on over the restart and the loop is 14848 frames, 1 over a multiple of three, so every lap fetches its notes in another phase. The orderlist is written out for three laps.
+
+**Wiz (`vibrato_phase`).** Its swing counter runs free behind an age gate. The phase clones had no pattern room (202 of 208): voices 0 and 2 are written in long patterns first (`vibrato_long_patterns.py`), which play the same rows from 177. And the packed player read the drum waveform `$DF` as a command where the table holds both a delay and a command; `packed_waves` moves `$D0`-`$DF` down by `$10` there. 2304 of 2447 vibrating notes start in phase (248 before).
+
+**Crazy_Comets and Commando (`drum_note_fall`, `goatwriter/drum_frame_fall.py`).** With no outer gate, the bit-`$01` drum lowers the high byte `$0100` a frame from the note's second row to the row before its last, so the depth follows the note's length; our record held the median note's. A long note falls on a two-row loop. Crazy_Comets ships `triangle_swing` with it: its swings read one counter for the whole tune (`$5509`), which `vibrato_phase` and `vibrato_rows` do not.
+
+| Song | aud, 180 s | aud, 600 s | aud, 180-600 s |
+|---|---|---|---|
+| Chicken_Song | .9495 -> .9569 | .9451 -> .9584 | .9435 -> .9593 |
+| Wiz | .9666 -> .9756 | .9660 -> .9722 | .9652 -> .9706 |
+| Pygmies_Revenge | .9516 -> .9517 | .9507 -> .9545 | .9506 -> .9558 |
+| Commando | .9401 -> .9404 | .9333 -> .9356 | .9307 -> .9334 |
+| Crazy_Comets | .9347 -> .9371 | .9307 -> .9325 | .9291 -> .9307 |
+| Nineteen | .9424 -> .9429 | .9399 -> .9406 | .9382 -> .9386 |
+
+Moves the wrong way: Crazy_Comets' slides 7269 -> 7887 at 600 s (original 7152) and travel .98 -> 1.09 at 180 s, where the original's pitch changes it misses go 1812 -> 240 and its extra ones 855 -> 871; Wiz's travel .94 -> 1.13 at 180 s (.87 -> 1.09 at 600 s) and tie ratio 1.11 -> 1.14, where missed changes go 12 -> 8 and extra ones stay 1 (Goattracker's step is the semitone above the note, the player's the one below); Pygmies_Revenge's travel 1.0248 -> 1.0251; Nineteen's slides 3559 -> 3558 (original 4335); Commando_2's `aud` .9277 -> .9275 at 600 s, its registers unchanged from frame 8 on. Held: Hollywood_or_Bust's `call_pitch` (600 s `aud` .9458 -> .9430) and two further Pygmies_Revenge vibrato patches (missed changes 7326 -> 8475).
+
+Pinned by `tests/test_call_pitch.py`, `tests/test_pitch_seq_laps.py`, `tests/test_vibrato_long_patterns.py` and `tests/test_drum_frame_fall.py`. (v0.5.768, historical.)

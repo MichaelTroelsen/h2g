@@ -171,7 +171,9 @@ def test_the_finished_sng_plays_the_measured_notes_under_the_transpose():
     assert got.get(-12) == 207, got
     assert set(got) == {0, -12}, got
 
-    blob = convert(str(CHICKEN), log=_quiet, **_preset_opts("Chicken_Song.sid"))
+    # One pass of the loop: `call_pitch` writes the second one out.
+    opts = dict(_preset_opts("Chicken_Song.sid"), call_pitch=False)
+    blob = convert(str(CHICKEN), log=_quiet, **opts)
     got = _notes_under_transpose(blob, 0)
     assert got.get(9) == 162 and got.get(12) == 342, got
     assert set(got) == {0, 9, 12}, got

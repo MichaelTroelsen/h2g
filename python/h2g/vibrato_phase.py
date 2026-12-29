@@ -669,7 +669,7 @@ JOIN_PATTERNS = True
 # Auf_Wiedersehen_Monty 120 -> 88 rows, 33 -> 42 classes, 328 of the 356
 # vibrating notes of the first 9000 frames in phase (307 without).
 SHARE_S1 = True
-SHARE_S1_VERIFIED = frozenset({"Auf Wiedersehen Monty"})
+SHARE_S1_VERIFIED = frozenset({"Auf Wiedersehen Monty", "Wiz"})
 # The same for a song whose orderlists hold part of a second pass (`h2g.
 # pass_fill`, `det.passes_filled`), which asks for twice the classes.
 # Nemesis_the_Warlock's 230 notes of record `$14A9` had none of theirs laid (97
@@ -953,6 +953,12 @@ _AGE_GATE = bytes([0xC9, FIRST_ACTIVE, 0x90])     # CMP #4 / BCC
 # (a three-row slide, then a re-base on the note) runs through frames 0-4
 # (module docstring, "Gate 3 and the slide record").
 GATE3_VERIFIED = frozenset({"Nemesis the Warlock"})
+# The files whose records may leave the note in their own program and come back
+# to it before the swing (`_phase_first_lap`, `slides_ok`): `GATE3_VERIFIED`'s
+# slide, and Wiz's two-stage records with a drum on frames 1-3 (`$81 C6`, `$41
+# C5` twice, `$41` on the note at frame 4). Without the re-base the class swung
+# about the drum's pitch for the whole note, 230 notes of the lap.
+REBASE_VERIFIED = GATE3_VERIFIED | {"Wiz"}
 # A note that runs to its pattern's end and is followed by an INSTANT TIE TO ITS
 # OWN PITCH (`CMD_TONEPORTA`, data 0, the same note and transposition) that no
 # chain of its own carries (`CARRY_VERIFIED` off, or the tie's class not made)
@@ -1865,9 +1871,9 @@ def start_state(sid: SidFile, cells_at: Tuple[int, int], init_sub: int
 # re-grid's extra call) leaves a call early: the chain's first row, a copy of
 # the record's own slide, ran a second time (tests/test_gate3_row_clock.py).
 OWN_ROW_CLOCK = True
-# The files that read it (`GATE3_VERIFIED`'s: the row clock is validated on
-# their packed siddump only).
-OWN_CLOCK_VERIFIED = GATE3_VERIFIED
+# The files that read it: the row clock is validated on their packed siddump
+# only.
+OWN_CLOCK_VERIFIED = GATE3_VERIFIED | {"Wiz"}
 
 
 def our_row_starts(blob: bytes, orders: List[bytes], pats, base_calls: int
@@ -2095,6 +2101,13 @@ def _note_phases(blob: bytes, sid: SidFile, det: Detection,
         rowstart = [True] * len(lane)
         if _digi_read(sid, det):
             ann = _digi_rows(sid, det, v)
+            if ann and getattr(det, "pitch_seq_laps", False):
+                # The orderlist holds the loop more than once
+                # (`arpeggio.pitch_seq_lap_tracks`): the player's own rows
+                # are the same every lap, its counter is not, so every lap is
+                # read on from where the one before left it.
+                ann = [ann[q % len(ann)] for q in range(
+                    max(len(lane), len(ann)))]
             if (ann is None or len(lane) < len(ann)
                     or any(a["first"] != e[0] for a, e in zip(ann, lane))):
                 return []               # the original's rows are not read
@@ -3967,9 +3980,24 @@ def phase_classic_vibrato(blob: bytes, sid: SidFile, det: Detection,
             fitted = _fitted(blob, sid, det, multiplier, keep_tied=True)
             out = _phase_with_joins(fitted, sid, det, multiplier, log)
             return blob if out == fitted else out
-        return _phase_with_joins(blob, sid, det, multiplier, log)
+        written = _long_patterns(blob, sid, det, multiplier)
+        out = _phase_with_joins(written, sid, det, multiplier, log)
+        return blob if out == written else out
     out = _phase_first_lap(longer, sid, det, multiplier, log)
     return blob if out == longer else out
+
+
+def _long_patterns(blob: bytes, sid: SidFile, det: Detection, multiplier: int
+                   ) -> bytes:
+    """`blob` with the voices of its vibrating notes in long patterns, the one
+    with most of them first, for the songs `vibrato_long_patterns` names."""
+    from .vibrato_long_patterns import LONG_PATTERNS_VERIFIED, long_patterns
+    if multiplier != 1 or sid.name not in LONG_PATTERNS_VERIFIED:
+        return blob
+    frames: Counter = Counter()
+    for note in note_phases(blob, sid, det, slides=True):
+        frames[note["place"][0]] += note["life"]
+    return long_patterns(blob, [t for t, _n in frames.most_common()])
 
 
 def _phase_entry_room(blob: bytes, room: bytes, sid: SidFile, det: Detection,
@@ -4133,9 +4161,9 @@ def _phase_first_lap(blob: bytes, sid: SidFile, det: Detection,
                     and blob[start + r * 4 + 3]):
                 return blob
     t_a = first * m
-    # A record whose own program slides and re-bases (`GATE3_VERIFIED`) starts
+    # A record whose own program slides and re-bases (`REBASE_VERIFIED`) starts
     # its swing on the call after its last row, per record (`rec_first`).
-    slides_ok = m == 1 and sid.name in GATE3_VERIFIED
+    slides_ok = m == 1 and sid.name in REBASE_VERIFIED
     own_clock = m == 1 and OWN_ROW_CLOCK and sid.name in OWN_CLOCK_VERIFIED
     # The same where `row_schedule` lays the rows at the player's own lengths:
     # the second row is 6 or 9 calls on and never the mean 8.

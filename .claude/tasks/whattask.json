@@ -1,14 +1,14 @@
 {
  "generated_from": {
-  "head": "a28dbdc",
-  "focus": "round 79: pitch changes sorted by record on Wiz, Pygmies_Revenge, Chicken_Song and Crazy_Comets",
+  "head": "249dd0f",
+  "focus": "round 80: pitch changes sorted by record on Nineteen, Ninja and Thrust, and the vibrato held on Pygmies_Revenge",
   "date": "2026-12-29",
   "sources": [
    "runs.jsonl",
    "closed.jsonl",
    "decisions.jsonl",
    "policy.json",
-   "round 78 agent reports",
+   "round 79 agent reports",
    "the ten-minute ranking"
   ]
  },
@@ -45,43 +45,9 @@
    "offload": null,
    "why_offload": "not offloadable: diagnosis against player bytes and a corpus A/B",
    "lane": "serial",
-   "id": "wiz-pitch-changes-by-record",
-   "title": "Wiz: half its tied frames disagree and its bends are shallow",
-   "source": "runs.jsonl: sigma-seven-pitch-changes-by-record",
-   "model": "opus",
-   "why_model": "an earlier attempt left the pitch columns low",
-   "effort": "high",
-   "why_effort": "a plausible wrong cause is the failure mode",
-   "mode": "subtask",
-   "why_mode": "independent work in its own worktree, returned as a patch",
-   "touches": [
-    "rw:python/h2g",
-    "rw:python/presets.py",
-    "rw:python/tests",
-    "r:host:C:/Users/mit/claude/c64server/SIDM2/SID/Hubbard_Rob",
-    "r:python/tools/siddump-rt/siddump.exe",
-    "r:build/fidelity.json",
-    "r:presets.json",
-    "rw:C:/t/wiz-pitch-changes-by-record",
-    "r:C:/t/sigma-seven-pitch-changes-by-record"
-   ],
-   "verify": "Base = the HEAD the runner launches from, which must contain the v0.5.766 landing. Copy python/tools/siddump-rt/siddump.exe and build/fidelity.json into the worktree first; for A/B runs writing only under C:/t/<id>/ set H2G_ALLOW_DIRTY_ARTEFACT=1. Wiz at 180 s (v0.5.766): tied frames .537 (the lowest of any song), bend .585, depth .795, aud .967. Start by sorting the missed and extra pitch changes, and the frames more than 50 cents off, over ten minutes by voice, original record and place in the note, and work on the largest group whose cause you can read from the player's bytes. The group may be drums, arpeggios or slides rather than vibrato; C:/t/rasputin-pitch-changes-by-record and C:/t/sigma-seven-pitch-changes-by-record have the sorting scripts. Check any mechanism on every song that shares it. Sigma_Seven had the same picture (.595, .65, .80) and its cause was a classic counter behind no gate, which vibrato_phase could not read (vibrato_phase._ungated, round 78): say first whether Wiz's player has that shape. Read the wiz ids in .claude/tasks/runs.jsonl first. End state: a patch and keys that meet the bar, or the refusals counted by cause. If a key raises aud clearly but lowers one column, hand it over as a separate trade patch with both figures. Judge pitch by matching every change to the original's frame by frame, before and after (copy C:/t/rq31/ab81/ev.py and point H2G_TREE at your tree): missed and extra changes must not rise.  The base lacks round 78's changes: apply C:/t/rq31/ab81/round78.patch first (git apply --index --ignore-whitespace), and hand over your patch as a diff on top of it, without it. Compare the later passes of the loop with the first at frame level (C:/t/rq31/long600/diverge.py, and the replay tools in C:/t/ten-minute-aud-census-late-losses): which register, which voice, which record. A free-running counter that our file restarts, or whose first-pass phase it replays on every pass, is one candidate; test it before assuming it.  Measure every candidate at -t 600 as well as -t 180, and report minutes 0-3 and 3-10 separately (C:/t/rq31/long600/split.py and minutes.py read aud_timeline): nothing may get worse after the third minute. The artefact guard refuses to measure a converter with uncommitted edits.  Hand over a key only where aud rises and no printed column falls (counts judged by distance from the original); report the rest as trades with their figures. No constant may be tuned or picked by score: each comes from the player's bytes. Songs already keyed must keep their bytes. An aud delta can be SID oscillator phase alone: where the per-call register traces are identical at the frames that lose, say so and score it at several phases (C:/t/monty-on-the-run-triangle-loop-aud-loss/shift.py).  End state: a patch and keys that meet the bar, or the refusals counted by cause. If a key raises aud clearly but lowers one column, hand it over as a separate trade patch with both figures."
-  },
-  {
-   "mcp": [],
-   "needs_main": false,
-   "needs_main_reason": null,
-   "depends_on": [],
-   "fork": null,
-   "branch": null,
-   "blocked_on": null,
-   "decision": null,
-   "offload": null,
-   "why_offload": "not offloadable: diagnosis against player bytes and a corpus A/B",
-   "lane": "serial",
-   "id": "pygmies-revenge-pitch-changes-by-record",
-   "title": "Pygmies_Revenge: sorting where its pitch stands still",
-   "source": "runs.jsonl: sigma-seven-pitch-changes-by-record",
+   "id": "nineteen-pitch-changes-by-record",
+   "title": "Nineteen: which records leave its pitch moving at the wrong moments",
+   "source": "runs.jsonl: pygmies-revenge-pitch-changes-by-record",
    "model": "opus",
    "why_model": "several earlier attempts",
    "effort": "high",
@@ -96,10 +62,10 @@
     "r:python/tools/siddump-rt/siddump.exe",
     "r:build/fidelity.json",
     "r:presets.json",
-    "rw:C:/t/pygmies-revenge-pitch-changes-by-record",
-    "r:C:/t/sigma-seven-pitch-changes-by-record"
+    "rw:C:/t/nineteen-pitch-changes-by-record",
+    "r:C:/t/pygmies-revenge-pitch-changes-by-record"
    ],
-   "verify": "Base = the HEAD the runner launches from, which must contain the v0.5.766 landing. Copy python/tools/siddump-rt/siddump.exe and build/fidelity.json into the worktree first; for A/B runs writing only under C:/t/<id>/ set H2G_ALLOW_DIRTY_ARTEFACT=1. Pygmies_Revenge at 180 s (v0.5.766): tied frames .620, aud .952. Its player drives a fourth voice; the vibrato clock is read by the digi dialect of vibrato_phase (docs/OPTIONS.md). Start by sorting the missed and extra pitch changes, and the frames more than 50 cents off, over ten minutes by voice, original record and place in the note, and work on the largest group whose cause you can read from the player's bytes. The group may be drums, arpeggios or slides rather than vibrato; C:/t/rasputin-pitch-changes-by-record and C:/t/sigma-seven-pitch-changes-by-record have the sorting scripts. Check any mechanism on every song that shares it. Read the pygmies ids in .claude/tasks/runs.jsonl first, above all pygmies-revenge-vibrato-clock-read-for-vibrato-phase and pygmies-slide-under-vibrato, and do not repeat them. End state: a patch and keys that meet the bar, or the refusals counted by cause. If a key raises aud clearly but lowers one column, hand it over as a separate trade patch with both figures. Judge pitch by matching every change to the original's frame by frame, before and after (copy C:/t/rq31/ab81/ev.py and point H2G_TREE at your tree): missed and extra changes must not rise.  The base lacks round 78's changes: apply C:/t/rq31/ab81/round78.patch first (git apply --index --ignore-whitespace), and hand over your patch as a diff on top of it, without it. Compare the later passes of the loop with the first at frame level (C:/t/rq31/long600/diverge.py, and the replay tools in C:/t/ten-minute-aud-census-late-losses): which register, which voice, which record. A free-running counter that our file restarts, or whose first-pass phase it replays on every pass, is one candidate; test it before assuming it.  Measure every candidate at -t 600 as well as -t 180, and report minutes 0-3 and 3-10 separately (C:/t/rq31/long600/split.py and minutes.py read aud_timeline): nothing may get worse after the third minute. The artefact guard refuses to measure a converter with uncommitted edits.  Hand over a key only where aud rises and no printed column falls (counts judged by distance from the original); report the rest as trades with their figures. No constant may be tuned or picked by score: each comes from the player's bytes. Songs already keyed must keep their bytes. An aud delta can be SID oscillator phase alone: where the per-call register traces are identical at the frames that lose, say so and score it at several phases (C:/t/monty-on-the-run-triangle-loop-aud-loss/shift.py).  End state: a patch and keys that meet the bar, or the refusals counted by cause. If a key raises aud clearly but lowers one column, hand it over as a separate trade patch with both figures."
+   "verify": "Base = the HEAD the runner launches from, which must contain the v0.5.767 landing. Copy python/tools/siddump-rt/siddump.exe and build/fidelity.json into the worktree first; for A/B runs writing only under C:/t/<id>/ set H2G_ALLOW_DIRTY_ARTEFACT=1. Nineteen at 180 s (v0.5.767): tied frames .728, travel .84; at 600 s .679 and .825, with 3559 slides of the original's 4335. Round 79 keyed pitch_seq_laps on it (its three-step counter runs on over the loop). Start by sorting the missed and extra pitch changes, and the frames more than 50 cents off, over ten minutes by voice, original record and place in the note, and work on the largest group whose cause you can read from the player's bytes. The group may be drums, arpeggios or slides rather than vibrato; C:/t/chicken-song-pitch-changes-by-record and C:/t/crazy-comets-pitch-changes-by-record have the sorting scripts. Check any mechanism on every song that shares it. Read the nineteen ids in .claude/tasks/runs.jsonl first; regrid_passes_first is refused there. End state: a patch and keys that meet the bar, or the refusals counted by cause. If a key raises aud clearly but lowers one column, hand it over as a separate trade patch with both figures. A landing runs beside you on the same machine: use at most 4 pytest workers and 2 measurements at a time, run only the test files that name your songs or the code you change, and never the full suite.  Judge pitch by matching every change to the original's frame by frame, before and after (copy C:/t/rq31/ab82/evt.py, set TREE and the tree path): missed and extra changes must not rise.  The base lacks round 79's changes: apply C:/t/rq31/ab82/round79.patch first (git apply --index --ignore-whitespace), and hand over your patch as a diff on top of it, without it. Compare the later passes of the loop with the first at frame level (C:/t/rq31/long600/diverge.py, and the replay tools in C:/t/ten-minute-aud-census-late-losses): which register, which voice, which record. A free-running counter that our file restarts, or whose first-pass phase it replays on every pass, is one candidate; test it before assuming it.  Measure every candidate at -t 600 as well as -t 180, and report minutes 0-3 and 3-10 separately (C:/t/rq31/long600/split.py and minutes.py read aud_timeline): nothing may get worse after the third minute. The artefact guard refuses to measure a converter with uncommitted edits.  Hand over a key only where aud rises and no printed column falls (counts judged by distance from the original); report the rest as trades with their figures. No constant may be tuned or picked by score: each comes from the player's bytes. Songs already keyed must keep their bytes. An aud delta can be SID oscillator phase alone: where the per-call register traces are identical at the frames that lose, say so and score it at several phases (C:/t/monty-on-the-run-triangle-loop-aud-loss/shift.py).  End state: a patch and keys that meet the bar, or the refusals counted by cause. If a key raises aud clearly but lowers one column, hand it over as a separate trade patch with both figures. A landing runs beside you on the same machine: use at most 4 pytest workers and 2 measurements at a time, run only the test files that name your songs or the code you change, and never the full suite. "
   },
   {
    "mcp": [],
@@ -113,11 +79,11 @@
    "offload": null,
    "why_offload": "not offloadable: diagnosis against player bytes and a corpus A/B",
    "lane": "serial",
-   "id": "chicken-song-pitch-changes-by-record",
-   "title": "Chicken_Song: which records sound a wrong note, and when",
-   "source": "runs.jsonl: rasputin-pitch-changes-by-record",
+   "id": "ninja-pitch-changes-by-record",
+   "title": "Ninja: tied frames and surplus travel, sorted",
+   "source": "runs.jsonl: crazy-comets-pitch-changes-by-record",
    "model": "opus",
-   "why_model": "earlier attempts left two pitch columns low",
+   "why_model": "two columns stand far from the original",
    "effort": "high",
    "why_effort": "a plausible wrong cause is the failure mode",
    "mode": "subtask",
@@ -130,10 +96,10 @@
     "r:python/tools/siddump-rt/siddump.exe",
     "r:build/fidelity.json",
     "r:presets.json",
-    "rw:C:/t/chicken-song-pitch-changes-by-record",
-    "r:C:/t/rasputin-pitch-changes-by-record"
+    "rw:C:/t/ninja-pitch-changes-by-record",
+    "r:C:/t/crazy-comets-pitch-changes-by-record"
    ],
-   "verify": "Base = the HEAD the runner launches from, which must contain the v0.5.766 landing. Copy python/tools/siddump-rt/siddump.exe and build/fidelity.json into the worktree first; for A/B runs writing only under C:/t/<id>/ set H2G_ALLOW_DIRTY_ARTEFACT=1. Chicken_Song at 180 s (v0.5.766): tied frames .678, frames within 50 cents .901, aud .950. It has chords played as arpeggios (chicken-song-chord-arpeggios, chicken-song-command-arpeggio) and a pitch fall on record 3. Start by sorting the missed and extra pitch changes, and the frames more than 50 cents off, over ten minutes by voice, original record and place in the note, and work on the largest group whose cause you can read from the player's bytes. The group may be drums, arpeggios or slides rather than vibrato; C:/t/rasputin-pitch-changes-by-record and C:/t/sigma-seven-pitch-changes-by-record have the sorting scripts. Check any mechanism on every song that shares it. Read the chicken-song ids in .claude/tasks/runs.jsonl first. End state: a patch and keys that meet the bar, or the refusals counted by cause. If a key raises aud clearly but lowers one column, hand it over as a separate trade patch with both figures. Judge pitch by matching every change to the original's frame by frame, before and after (copy C:/t/rq31/ab81/ev.py and point H2G_TREE at your tree): missed and extra changes must not rise.  The base lacks round 78's changes: apply C:/t/rq31/ab81/round78.patch first (git apply --index --ignore-whitespace), and hand over your patch as a diff on top of it, without it. Compare the later passes of the loop with the first at frame level (C:/t/rq31/long600/diverge.py, and the replay tools in C:/t/ten-minute-aud-census-late-losses): which register, which voice, which record. A free-running counter that our file restarts, or whose first-pass phase it replays on every pass, is one candidate; test it before assuming it.  Measure every candidate at -t 600 as well as -t 180, and report minutes 0-3 and 3-10 separately (C:/t/rq31/long600/split.py and minutes.py read aud_timeline): nothing may get worse after the third minute. The artefact guard refuses to measure a converter with uncommitted edits.  Hand over a key only where aud rises and no printed column falls (counts judged by distance from the original); report the rest as trades with their figures. No constant may be tuned or picked by score: each comes from the player's bytes. Songs already keyed must keep their bytes. An aud delta can be SID oscillator phase alone: where the per-call register traces are identical at the frames that lose, say so and score it at several phases (C:/t/monty-on-the-run-triangle-loop-aud-loss/shift.py).  End state: a patch and keys that meet the bar, or the refusals counted by cause. If a key raises aud clearly but lowers one column, hand it over as a separate trade patch with both figures."
+   "verify": "Base = the HEAD the runner launches from, which must contain the v0.5.767 landing. Copy python/tools/siddump-rt/siddump.exe and build/fidelity.json into the worktree first; for A/B runs writing only under C:/t/<id>/ set H2G_ALLOW_DIRTY_ARTEFACT=1. Ninja at 180 s (v0.5.767): tied frames .740, travel 1.17. pulse_carry is refused there and triangle_swing was tried in round 79 (C:/t/crazy-comets-pitch-changes-by-record, f_triangle_swing files). Start by sorting the missed and extra pitch changes, and the frames more than 50 cents off, over ten minutes by voice, original record and place in the note, and work on the largest group whose cause you can read from the player's bytes. The group may be drums, arpeggios or slides rather than vibrato; C:/t/chicken-song-pitch-changes-by-record and C:/t/crazy-comets-pitch-changes-by-record have the sorting scripts. Check any mechanism on every song that shares it. Read the ninja ids in .claude/tasks/runs.jsonl first. End state: a patch and keys that meet the bar, or the refusals counted by cause. If a key raises aud clearly but lowers one column, hand it over as a separate trade patch with both figures. A landing runs beside you on the same machine: use at most 4 pytest workers and 2 measurements at a time, run only the test files that name your songs or the code you change, and never the full suite.  Judge pitch by matching every change to the original's frame by frame, before and after (copy C:/t/rq31/ab82/evt.py, set TREE and the tree path): missed and extra changes must not rise.  The base lacks round 79's changes: apply C:/t/rq31/ab82/round79.patch first (git apply --index --ignore-whitespace), and hand over your patch as a diff on top of it, without it. Compare the later passes of the loop with the first at frame level (C:/t/rq31/long600/diverge.py, and the replay tools in C:/t/ten-minute-aud-census-late-losses): which register, which voice, which record. A free-running counter that our file restarts, or whose first-pass phase it replays on every pass, is one candidate; test it before assuming it.  Measure every candidate at -t 600 as well as -t 180, and report minutes 0-3 and 3-10 separately (C:/t/rq31/long600/split.py and minutes.py read aud_timeline): nothing may get worse after the third minute. The artefact guard refuses to measure a converter with uncommitted edits.  Hand over a key only where aud rises and no printed column falls (counts judged by distance from the original); report the rest as trades with their figures. No constant may be tuned or picked by score: each comes from the player's bytes. Songs already keyed must keep their bytes. An aud delta can be SID oscillator phase alone: where the per-call register traces are identical at the frames that lose, say so and score it at several phases (C:/t/monty-on-the-run-triangle-loop-aud-loss/shift.py).  End state: a patch and keys that meet the bar, or the refusals counted by cause. If a key raises aud clearly but lowers one column, hand it over as a separate trade patch with both figures. A landing runs beside you on the same machine: use at most 4 pytest workers and 2 measurements at a time, run only the test files that name your songs or the code you change, and never the full suite. "
   },
   {
    "mcp": [],
@@ -147,11 +113,11 @@
    "offload": null,
    "why_offload": "not offloadable: diagnosis against player bytes and a corpus A/B",
    "lane": "serial",
-   "id": "crazy-comets-pitch-changes-by-record",
-   "title": "Crazy_Comets: the largest pitch errors once its drones are set aside",
-   "source": "runs.jsonl: rasputin-pitch-changes-by-record, vibrato-rows-on-later-laps",
+   "id": "thrust-pitch-changes-by-record",
+   "title": "Thrust: the notes that sound more than half a semitone off",
+   "source": "runs.jsonl: chicken-song-pitch-changes-by-record",
    "model": "opus",
-   "why_model": "several earlier attempts and a full wavetable",
+   "why_model": "several earlier attempts",
    "effort": "high",
    "why_effort": "a plausible wrong cause is the failure mode",
    "mode": "subtask",
@@ -164,14 +130,47 @@
     "r:python/tools/siddump-rt/siddump.exe",
     "r:build/fidelity.json",
     "r:presets.json",
-    "rw:C:/t/crazy-comets-pitch-changes-by-record",
-    "r:C:/t/rasputin-pitch-changes-by-record",
-    "r:C:/t/vibrato-rows-on-later-laps"
+    "rw:C:/t/thrust-pitch-changes-by-record",
+    "r:C:/t/chicken-song-pitch-changes-by-record"
    ],
-   "verify": "Base = the HEAD the runner launches from, which must contain the v0.5.766 landing. Copy python/tools/siddump-rt/siddump.exe and build/fidelity.json into the worktree first; for A/B runs writing only under C:/t/<id>/ set H2G_ALLOW_DIRTY_ARTEFACT=1. Crazy_Comets at 180 s (v0.5.766): tied frames .741, cents .914, bend .747, depth .767, aud .935. Known and out of reach: the $68 drones need about 33 wavetable rows the full table lacks; ring_trade.patch is a held trade. Set those frames aside and sort the rest. Start by sorting the missed and extra pitch changes, and the frames more than 50 cents off, over ten minutes by voice, original record and place in the note, and work on the largest group whose cause you can read from the player's bytes. The group may be drums, arpeggios or slides rather than vibrato; C:/t/rasputin-pitch-changes-by-record and C:/t/sigma-seven-pitch-changes-by-record have the sorting scripts. Check any mechanism on every song that shares it. Say why vibrato_phase and vibrato_rows do not reach its swings. Read the crazy-comets ids in .claude/tasks/runs.jsonl first. End state: a patch and keys that meet the bar, or the refusals counted by cause. If a key raises aud clearly but lowers one column, hand it over as a separate trade patch with both figures. Judge pitch by matching every change to the original's frame by frame, before and after (copy C:/t/rq31/ab81/ev.py and point H2G_TREE at your tree): missed and extra changes must not rise.  The base lacks round 78's changes: apply C:/t/rq31/ab81/round78.patch first (git apply --index --ignore-whitespace), and hand over your patch as a diff on top of it, without it. Compare the later passes of the loop with the first at frame level (C:/t/rq31/long600/diverge.py, and the replay tools in C:/t/ten-minute-aud-census-late-losses): which register, which voice, which record. A free-running counter that our file restarts, or whose first-pass phase it replays on every pass, is one candidate; test it before assuming it.  Measure every candidate at -t 600 as well as -t 180, and report minutes 0-3 and 3-10 separately (C:/t/rq31/long600/split.py and minutes.py read aud_timeline): nothing may get worse after the third minute. The artefact guard refuses to measure a converter with uncommitted edits.  Hand over a key only where aud rises and no printed column falls (counts judged by distance from the original); report the rest as trades with their figures. No constant may be tuned or picked by score: each comes from the player's bytes. Songs already keyed must keep their bytes. An aud delta can be SID oscillator phase alone: where the per-call register traces are identical at the frames that lose, say so and score it at several phases (C:/t/monty-on-the-run-triangle-loop-aud-loss/shift.py).  End state: a patch and keys that meet the bar, or the refusals counted by cause. If a key raises aud clearly but lowers one column, hand it over as a separate trade patch with both figures."
+   "verify": "Base = the HEAD the runner launches from, which must contain the v0.5.767 landing. Copy python/tools/siddump-rt/siddump.exe and build/fidelity.json into the worktree first; for A/B runs writing only under C:/t/<id>/ set H2G_ALLOW_DIRTY_ARTEFACT=1. Thrust at 180 s (v0.5.767): frames within 50 cents .885 (lowest of the main-list songs), aud .932 (among the lowest). Start by sorting the missed and extra pitch changes, and the frames more than 50 cents off, over ten minutes by voice, original record and place in the note, and work on the largest group whose cause you can read from the player's bytes. The group may be drums, arpeggios or slides rather than vibrato; C:/t/chicken-song-pitch-changes-by-record and C:/t/crazy-comets-pitch-changes-by-record have the sorting scripts. Check any mechanism on every song that shares it. Read the thrust ids in .claude/tasks/runs.jsonl first, thrust-late-loss among them; gate_held_effects, pass_fill and the release gap are refused there, and its vibrato phase on lap 2 needs a free instrument record. End state: a patch and keys that meet the bar, or the refusals counted by cause. If a key raises aud clearly but lowers one column, hand it over as a separate trade patch with both figures. A landing runs beside you on the same machine: use at most 4 pytest workers and 2 measurements at a time, run only the test files that name your songs or the code you change, and never the full suite.  Judge pitch by matching every change to the original's frame by frame, before and after (copy C:/t/rq31/ab82/evt.py, set TREE and the tree path): missed and extra changes must not rise.  The base lacks round 79's changes: apply C:/t/rq31/ab82/round79.patch first (git apply --index --ignore-whitespace), and hand over your patch as a diff on top of it, without it. Compare the later passes of the loop with the first at frame level (C:/t/rq31/long600/diverge.py, and the replay tools in C:/t/ten-minute-aud-census-late-losses): which register, which voice, which record. A free-running counter that our file restarts, or whose first-pass phase it replays on every pass, is one candidate; test it before assuming it.  Measure every candidate at -t 600 as well as -t 180, and report minutes 0-3 and 3-10 separately (C:/t/rq31/long600/split.py and minutes.py read aud_timeline): nothing may get worse after the third minute. The artefact guard refuses to measure a converter with uncommitted edits.  Hand over a key only where aud rises and no printed column falls (counts judged by distance from the original); report the rest as trades with their figures. No constant may be tuned or picked by score: each comes from the player's bytes. Songs already keyed must keep their bytes. An aud delta can be SID oscillator phase alone: where the per-call register traces are identical at the frames that lose, say so and score it at several phases (C:/t/monty-on-the-run-triangle-loop-aud-loss/shift.py).  End state: a patch and keys that meet the bar, or the refusals counted by cause. If a key raises aud clearly but lowers one column, hand it over as a separate trade patch with both figures. A landing runs beside you on the same machine: use at most 4 pytest workers and 2 measurements at a time, run only the test files that name your songs or the code you change, and never the full suite. "
+  },
+  {
+   "mcp": [],
+   "needs_main": false,
+   "needs_main_reason": null,
+   "depends_on": [],
+   "fork": null,
+   "branch": null,
+   "blocked_on": null,
+   "decision": null,
+   "offload": null,
+   "why_offload": "not offloadable: diagnosis against player bytes and a corpus A/B",
+   "lane": "serial",
+   "id": "pygmies-revenge-catch-up-loses-voice-1-reversals",
+   "title": "Pygmies_Revenge: the held catch-up vibrato, without the reversals it drops",
+   "source": "runs.jsonl: pygmies-revenge-pitch-changes-by-record",
+   "model": "opus",
+   "why_model": "a held trade whose loss has a named place",
+   "effort": "high",
+   "why_effort": "a plausible wrong cause is the failure mode",
+   "mode": "subtask",
+   "why_mode": "independent work in its own worktree, returned as a patch",
+   "touches": [
+    "rw:python/h2g",
+    "rw:python/presets.py",
+    "rw:python/tests",
+    "r:host:C:/Users/mit/claude/c64server/SIDM2/SID/Hubbard_Rob",
+    "r:python/tools/siddump-rt/siddump.exe",
+    "r:build/fidelity.json",
+    "r:presets.json",
+    "rw:C:/t/pygmies-revenge-catch-up-loses-voice-1-reversals",
+    "r:C:/t/pygmies-revenge-pitch-changes-by-record"
+   ],
+   "verify": "Base = the HEAD the runner launches from, which must contain the v0.5.767 landing. Copy python/tools/siddump-rt/siddump.exe and build/fidelity.json into the worktree first; for A/B runs writing only under C:/t/<id>/ set H2G_ALLOW_DIRTY_ARTEFACT=1. C:/t/pygmies-revenge-pitch-changes-by-record holds trade_delayed.patch and trade_catch_up.patch on top of what ships from round 79. Together they give 600 s aud .9545 -> .9553, cents .950 -> .970, tied frames .691 -> .769 and depth .80 -> 1.05, but over ten minutes voice 1 misses 4003 of the original's pitch changes instead of 2748, voice 0 2371 instead of 2033, and travel goes 1.03 -> 1.08. Record 7 on voice 1 loses real reversals (original 644, without it 651, with it 512 over 9000 frames). Find why and keep the gain without that. End state: a patch with which missed plus extra changes do not rise on any voice, or the cause named with the room it needs. A landing runs beside you on the same machine: use at most 4 pytest workers and 2 measurements at a time, run only the test files that name your songs or the code you change, and never the full suite.  Judge pitch by matching every change to the original's frame by frame, before and after (copy C:/t/rq31/ab82/evt.py, set TREE and the tree path): missed and extra changes must not rise.  The base lacks round 79's changes: apply C:/t/rq31/ab82/round79.patch first (git apply --index --ignore-whitespace), and hand over your patch as a diff on top of it, without it. Compare the later passes of the loop with the first at frame level (C:/t/rq31/long600/diverge.py, and the replay tools in C:/t/ten-minute-aud-census-late-losses): which register, which voice, which record. A free-running counter that our file restarts, or whose first-pass phase it replays on every pass, is one candidate; test it before assuming it.  Measure every candidate at -t 600 as well as -t 180, and report minutes 0-3 and 3-10 separately (C:/t/rq31/long600/split.py and minutes.py read aud_timeline): nothing may get worse after the third minute. The artefact guard refuses to measure a converter with uncommitted edits.  Hand over a key only where aud rises and no printed column falls (counts judged by distance from the original); report the rest as trades with their figures. No constant may be tuned or picked by score: each comes from the player's bytes. Songs already keyed must keep their bytes. An aud delta can be SID oscillator phase alone: where the per-call register traces are identical at the frames that lose, say so and score it at several phases (C:/t/monty-on-the-run-triangle-loop-aud-loss/shift.py).  End state: a patch and keys that meet the bar, or the refusals counted by cause. If a key raises aud clearly but lowers one column, hand it over as a separate trade patch with both figures. A landing runs beside you on the same machine: use at most 4 pytest workers and 2 measurements at a time, run only the test files that name your songs or the code you change, and never the full suite. "
   }
  ],
  "closed_archive": "closed.jsonl",
- "closed_count": 2311,
+ "closed_count": 2315,
  "closed": []
 }

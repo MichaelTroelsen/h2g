@@ -2504,6 +2504,16 @@ does not fit) (`tests/test_pitch_ties_beside_split.py`). Chain_Reaction, Lightfo
 and Pandora ship it since v0.5.755 (600 s `cents` 85 -> 94%, 96 -> 99%, 86 -> 88%).
 Trans-Atlantic_Balloon_Challenge does not: `aud` does not move.
 
+**`--pitch-seq-laps` (`pitch_seq_laps`) writes the laps out where there is no tie
+to phase** (v0.5.768; the pair above moves no byte there). Pygmies_Revenge's loop is
+14848 frames, 1 over a multiple of the three-step cell, so its second and third laps
+fetched every bit-$10 note one and two steps on while ours replayed the first: at
+600 s `cents` 90 -> 95%, `tiefr` 66 -> 69%, `aud` .9507 -> .9545, all of it after the
+first five minutes (3-10 min .9506 -> .9558). The vibrato's classes are read lap by lap with it
+(`vibrato_phase._note_phases`). Nineteen, whose laps differ too, reads `cents` 89 ->
+90%, `aud` .9399 -> .9406; Trans-Atlantic_Balloon_Challenge loses (`gate` .97 ->
+.93: its orderlist holds the re-grid's passes) (`tests/test_pitch_seq_laps.py`).
+
 ## `--rest-wave-silence` (the rest that parks a waveform)
 
 Status bit 6 is a rest. A Goattracker `KEYOFF` clears the *gate* and nothing
@@ -3097,6 +3107,15 @@ LFO offset -- read on the pitch frame (attack + 1), voice 1's melody is .825
 with and without it. A slide under such a record moves only on its held
 frames (the wavetable command takes the call).
 
+## `--call-pitch` (the command-table engine's pitch, call by call)
+
+Writes that player's two per-call pitch blocks as wavetable programs on the finished song: the
+LFO table, each note entering its cycle at the index the player's own walk has reached there (in
+later passes of the loop too), and the stored-waveform fall, on the voice's own opening waveform
+and one `$0100` a call. A note names its program with a `CMD_SETWAVEPTR` on its row. gts5 and
+-S1 only. Per song: Chicken_Song ships it (`h2g/goatwriter/call_pitch.py`,
+`tests/test_call_pitch.py`).
+
 ## `--unison-vibrato-phase` (a doubled note keeps its chorus)
 
 The classic `$78/$07` vibrato keeps its counter and direction per voice and
@@ -3430,6 +3449,10 @@ Sigma_Seven's update has no gate, neither on a note's age nor on its length
 (`vibrato_phase._ungated`), and is read as one whose swing shows from frame 1:
 180 of 181 notes and ties, `aud` .9593 -> .9665, `bend` .65 -> .99, `tiefr` 60 ->
 93% (whole song, v0.5.767, historical). `tests/test_vibrato_s1_ungated.py`.
+Wiz's counter runs free behind an age gate; its voices 0 and 2 are written in long patterns to
+make room for the clones, and a `$DF` waveform is moved out of the packed player's command range:
+2304 of 2447 notes, `aud` .9666 -> .9756 (180 s, v0.5.768, historical).
+`tests/test_vibrato_long_patterns.py`.
 
 **The digi dialect** (v0.5.699; `vibrato_phase.READ_DIGI`, `DIGI_VERIFIED`).
 Pygmies_Revenge's player drives a fourth, sampled voice (`track_voices` 4), but
@@ -5075,7 +5098,9 @@ itself (`tests/test_tie_vibrato.py`).
 
 Each note of a drum record that alternates its waveform falls `$0100` a frame from its second
 row to its last, where the player's drum block runs on every frame. `-S3` and above, gts5 only.
-Per song: Deep_Strike and W_A_R ship it (`tests/test_drum_note_fall.py`).
+Per song: Deep_Strike and W_A_R ship it (`tests/test_drum_note_fall.py`), and, falling a frame at
+a time where the player has no outer gate, Commando and Crazy_Comets
+(`goatwriter/drum_frame_fall.py`, `tests/test_drum_frame_fall.py`).
 
 ## `--vibrato-rows` (the player's vibrato on the rows)
 

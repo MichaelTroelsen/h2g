@@ -540,6 +540,9 @@ class Detection:
     # intro wave, intro frames)}} -- filled by convert() from cmd_chord.chord_note_cycles
     # (it needs the orderlists), empty everywhere else.
     cmd_chord_notes: Dict[int, Dict[int, tuple]] = field(default_factory=dict)
+    # {(track, frame): semitones} -- the plays of those notes whose chord is off
+    # (cmd_chord.chord_note_cycles' `bare`), read by goatwriter.call_pitch.
+    cmd_chord_bare: Dict[Tuple[int, int], int] = field(default_factory=dict)
     # {Goattracker instrument: LFO walk index} of the records whose
     # LFO-table vibrato is a wave program (`convert(lfo_wave=)`), set by
     # goatwriter.build_sng on every build -- empty everywhere else.

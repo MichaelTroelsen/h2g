@@ -4,6 +4,10 @@ Versioning: the single source of truth is `__version__` in
 `python/h2g/__init__.py`. Bump the patch on every commit with
 `python python/bump_version.py "short description"`.
 
+## 0.5.768 — 2026-12-29
+
+- Round 79: pitch sorted by record, 600 s aud: Chicken_Song .9451 -> .9584, Wiz .9660 -> .9722, Pygmies_Revenge .9507 -> .9545, Commando .9333 -> .9356, Crazy_Comets .9307 -> .9325, Nineteen .9399 -> .9406
+
 ## 0.5.767 — 2026-12-29
 
 - Round 78: vibrato on a song's later passes, and Sigma_Seven's free-running swing, 600 s aud: Sigma_Seven .9593 -> .9665, Thundercats .9381 -> .9415, Dragons_Lair_Part_II .9574 -> .9594, Chain_Reaction .9496 -> .9516, Food_Feud .9582 -> .9594, Lightforce .9501 -> .9512

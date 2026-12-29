@@ -122,8 +122,11 @@ def test_the_chord_block_starts_on_call_0_and_loops_whole_cycles():
 def test_chicken_song_carries_the_chords_under_presets():
     import songview
     doc = json.loads(PRESETS.read_text(encoding="utf-8"))
+    # call_pitch names programs of its own with the same command: off.
+    opts = dict(fidelity._preset_opts(doc, "Chicken_Song.sid"),
+                call_pitch=False)
     sng = convert(str(CORPUS / "Chicken_Song.sid"), log=lambda m: None,
-                  **fidelity._preset_opts(doc, "Chicken_Song.sid"))
+                  **opts)
     song = songview.parse_sng(sng)
     rows = [(p[r + 2], p[r + 3]) for p in song.patterns
             for r in range(0, len(p) - 3, 4) if p[r + 2] == CMD_SETWAVEPTR]

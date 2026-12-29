@@ -611,7 +611,8 @@
       "no_test_restart": true,
       "aligned_firstwave": true,
       "prev_class_firstwave": true,
-      "wave_alternate": true
+      "wave_alternate": true,
+      "call_pitch": true
     },
     "Chimera.sid": {
       "max_rows": 94,
@@ -690,6 +691,7 @@
       "multiplier": 1,
       "max_hard_restart": true,
       "drum_gate_off": true,
+      "drum_note_fall": true,
       "hard_restart_frames": 3,
       "pulse_phase": true,
       "release_held_stored_wave": true
@@ -863,6 +865,7 @@
       "rows": 17388,
       "multiplier": 1,
       "drum_gate_off": true,
+      "drum_note_fall": true,
       "drum_sustain_gate_off": true,
       "gate_off_firstwave_instruments": [
         1,
@@ -934,7 +937,8 @@
       "prev_class_firstwave": true,
       "pulse_lo_phase": true,
       "pulse_phase": true,
-      "pulse_phase_lap_recut": true
+      "pulse_phase_lap_recut": true,
+      "triangle_swing": true
     },
     "Deep_Strike.sid": {
       "max_rows": 94,
@@ -3127,6 +3131,7 @@
         62
       ],
       "phase_split_over_passes": true,
+      "pitch_seq_laps": true,
       "prev_class_firstwave": true,
       "regrid": true,
       "regrid_full_debt": true,
@@ -3504,6 +3509,7 @@
       "hard_restart_frames": 3,
       "master_volume": true,
       "pre_note_wave": true,
+      "pitch_seq_laps": true,
       "prev_class_firstwave": true,
       "row_hard_restart": true,
       "vibrato_phase": true
@@ -4437,6 +4443,7 @@
       "multiplier": 1,
       "no_test_restart": true,
       "two_stage": true,
+      "vibrato_phase": true,
       "wave_program": true,
       "aligned_firstwave": true,
       "pass_fill": true,

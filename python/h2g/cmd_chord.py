@@ -226,7 +226,8 @@ def _pattern_events(sid: SidFile, det, ch: CmdChord, i: int):
 
 
 def chord_note_cycles(sid: SidFile, det, ch: CmdChord, tracks: List[List[int]],
-                      floor: int, origin: Optional[Dict[int, int]] = None
+                      floor: int, origin: Optional[Dict[int, int]] = None,
+                      bare: Optional[Dict[Tuple[int, int], int]] = None
                       ) -> Dict[int, Dict[int, tuple]]:
     """{pattern: {event ordinal: (offsets on frames 0-2, voice, record)}}.
 
@@ -238,9 +239,13 @@ def chord_note_cycles(sid: SidFile, det, ch: CmdChord, tracks: List[List[int]],
     image values of the enable, operand and counter cells. A pattern-event
     played under different chords takes the majority (ties: the first
     play); one played unchorded most often is left out. `origin` maps a variant's number to the
-    pattern it was made from.
+    pattern it was made from. `bare` is filled with the plays the majority
+    is wrong for: {(track, frame): the semitones its written note is above the
+    note the player reads there}, for the notes fetched with the chord off
+    (`goatwriter.call_pitch`).
     """
     origin = origin or {}
+    off_at: Dict[Tuple[int, int], Tuple[int, int]] = {}
     cache: Dict[int, Optional[list]] = {}
     votes: Dict[Tuple[int, int], Counter] = {}
     for g in range(0, len(tracks) - 2, 3):
@@ -307,6 +312,7 @@ def chord_note_cycles(sid: SidFile, det, ch: CmdChord, tracks: List[List[int]],
                     if is_note:
                         pending[x] = [src, k, [], rec[x]] if en[x] else None
                         if not en[x]:
+                            off_at[g + x, _f] = (src, k)
                             votes.setdefault((src, k), Counter())[None] += 1
                 if en[x]:
                     counter -= 1
@@ -331,6 +337,9 @@ def chord_note_cycles(sid: SidFile, det, ch: CmdChord, tracks: List[List[int]],
         if best is None:
             continue
         out.setdefault(src, {})[k] = best
+    if bare is not None:
+        bare.update({at: out[src][k][0][0] for at, (src, k) in off_at.items()
+                     if k in out.get(src, ())})
     return out
 
 

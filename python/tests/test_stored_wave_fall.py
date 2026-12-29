@@ -122,7 +122,9 @@ def test_chicken_song_record_3_carries_the_fall_and_its_chords_do_not():
     doc = json.loads(presets.read_text(encoding="utf-8"))
     song = songview.parse_sng(convert(
         str(CHICKEN), log=lambda m: None,
-        **fidelity._preset_opts(doc, "Chicken_Song.sid")))
+        # call_pitch names its falls with the chords' command: off.
+        **dict(fidelity._preset_opts(doc, "Chicken_Song.sid"),
+               call_pitch=False)))
     record_3 = next(i for i in song.instruments if i.name.startswith("05:"))
     wt = song.tables["WTBL"]
     rows = wt[record_3.wave_ptr - 1:record_3.wave_ptr - 1 + 14]
