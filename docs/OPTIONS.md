@@ -3426,6 +3426,10 @@ clone of the record, which frees the command column for the program pointer.
 `tests/test_vibrato_s1.py`. Tarzan ships it too (v0.5.751): its counter cells are
 in zero page, read by `unison_vibrato.counter_cells_zero_page` only where the
 absolute spelling matched nothing. `tests/test_vibrato_s1_zero_page.py`.
+Sigma_Seven's update has no gate, neither on a note's age nor on its length
+(`vibrato_phase._ungated`), and is read as one whose swing shows from frame 1:
+180 of 181 notes and ties, `aud` .9593 -> .9665, `bend` .65 -> .99, `tiefr` 60 ->
+93% (whole song, v0.5.767, historical). `tests/test_vibrato_s1_ungated.py`.
 
 **The digi dialect** (v0.5.699; `vibrato_phase.READ_DIGI`, `DIGI_VERIFIED`).
 Pygmies_Revenge's player drives a fourth, sampled voice (`track_voices` 4), but
@@ -5077,8 +5081,10 @@ Per song: Deep_Strike and W_A_R ship it (`tests/test_drum_note_fall.py`).
 
 A duration-gated vibrato written as a `CMD_VIBRATO` on every free row of a swing, at the
 player's depth and on its running counter, where the instrument vibrato is too shallow and
-starts over at each note. gts5 only. Per song: Knucklebusters and Flash_Gordon ship it
-(`tests/test_vibrato_rows.py`).
+starts over at each note. gts5 only. Since v0.5.767 a song whose loop opens at another count of
+the counter gets rows for its later passes, and a gate that is the note's age is read. Per song:
+Knucklebusters, Flash_Gordon, Chain_Reaction, Deep_Strike, Dragons_Lair_Part_II, Lightforce,
+Thundercats and Zoolook ship it (`tests/test_vibrato_rows.py`, `tests/test_vibrato_row_laps.py`).
 
 ## `--gate-held-effects` (effects that stand still on a skipped frame)
 

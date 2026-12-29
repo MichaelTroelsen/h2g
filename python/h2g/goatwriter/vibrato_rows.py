@@ -34,8 +34,27 @@ swings that gain least stay as they were (`_vw_fit`).
 **Where it stays off.** A swing whose program writes the pitch past its first
 rows, or loops (`vibrato_resync`'s, `vibrato_phase`'s classes); one with a
 slide in it; one that would run on into a row laid by nobody; one in a subtune
-whose clock is not read. The rows are the first lap's: a song that comes round
-at another count of the counter plays the first lap's phase again.
+whose clock is not read. And, where the player's own gate is the note's AGE
+(Thundercats `$EF73`: `LDA $F5AB,X / CMP #n`, `n` by record), the rows that end
+before it opens: they keep the command they have (`_vw_waits`).
+
+**A loop's later passes** (`vibrato_row_laps`). A song that comes round at
+another count of the counter has its passes written out, the start subtune's
+first, so each has rows of its own; what the format has no room for keeps the
+instrument's own vibrato, in every pass alike. The room is the patterns', the
+orderlists' and `_VW_DATA_ROOM`: Deep_Strike's three passes in full end at
+`$A35F`, behind the BASIC ROM, and played at half the original's loudness.
+
+**Rows with a command of their own** keep the entry before them in force. One
+that turns every other call is nearer the player's pitch than a vibrato out of
+phase with it, and is no vibrato: Lightforce's voice 0 stood still under it
+for up to 32 rows from 378 s. Such an entry turns where the instrument's does
+(`_VwSwing.turns`).
+
+**The note's own row** waits where the player's counter is on the note a frame
+after the note is (`_VwSwing.stands`): the voice stands two frames there, and a
+`4xy` on the note's row moves it in the first. Elsewhere it may wait. A wavetable
+row only unlaid records play keeps the note it names (`_vw_repin`).
 """
 from __future__ import annotations
 
@@ -58,6 +77,7 @@ from .pulse_dwell import GT_MAX_PATTERN_ROWS
 from .pulse_recut import (CutVoice, _order_entries, _track,
                           fold_patterns)
 from .pulse_resync import _RsSong, _rs_copy, _rs_read
+from .vibrato_row_laps import LAP_REACH_FRAMES, later_passes
 
 _VW_NO_TRANSPOSE = 0xF0                 # patterns.GT_TRANSPOSE_UP
 _VW_WAVE, _VW_STBL, _VW_DELAY = 2, 5, 6
@@ -66,6 +86,9 @@ _VW_BLOCK = "block"
 # The plans kept at each row of a swing. Sixteen come half a percent nearer on
 # Knucklebusters, 32 no nearer than that, for three times the work.
 _VW_BEAM = 4
+# The songs (PSID titles) keyed before a note's row could wait for the player's
+# own first step and an unlaid record kept its program: their bytes stay.
+_VW_FIRST_READING = frozenset({"Flash Gordon", "Knucklebusters"})
 _VwEntry = Tuple[int, int]                         # speed-table (left, right)
 
 
@@ -113,6 +136,7 @@ def _vw_plays(song: _RsSong, t: int) -> Optional[List[_VwPlay]]:
     if end < 0:
         return None
     back = track[end + 1] if end + 1 < len(track) else 0
+    back = getattr(song, "restarts", {}).get(t, back)
     plays: List[_VwPlay] = []
     transpose, repeat, landed = 0, 1, False
     for i, b in enumerate(track[:end]):
@@ -147,6 +171,25 @@ def _vw_loops(table: List[Tuple[int, int]], ptr: int) -> bool:
         ptr = (table[ptr - 1][1] if table[ptr - 1][0] == GT_WAVE_JUMP
                else ptr + 1)
     return False
+
+
+def _vw_repin(song: _RsSong, was: List[Tuple[int, int]], lanes, laid) -> None:
+    """The wavetable rows `was` that only records without a laid swing play,
+    as they were: their own vibrato starts where it did."""
+    taken = {row.record for i, j in laid for row in lanes[i].swings[j].rows}
+    table = song.tables[0]
+    seen: Set[int] = set()
+    heads = [song.records[r - 1][_VW_WAVE] for r in taken
+             if 0 < r <= len(song.records)]
+    heads += [row.data for lane in lanes for row in lane.rows
+              if row.cmd == CMD_SETWAVEPTR and row.record in taken]
+    for ptr in heads:
+        while 1 <= ptr <= len(table) and ptr not in seen:
+            seen.add(ptr)
+            ptr = (table[ptr - 1][1] if table[ptr - 1][0] == GT_WAVE_JUMP
+                   else ptr + 1)
+    song.tables[0] = [now if k in seen else then for k, (now, then)
+                      in enumerate(zip(table, was), start=1)]
 
 
 def _vw_unpin(song: _RsSong) -> _RsSong:
@@ -242,6 +285,15 @@ class _VwSwing:
     note: bool
     tie: bool
     calls: int                          # a frame
+    may_wait: bool = False              # its first row may keep its command
+    stands: bool = False                # and must: the player's counter is on
+    #                                     the note a frame after the note is
+    turns: bool = False                 # an entry that a row with a command
+    #                                     of its own runs on under turns where
+    #                                     the instrument's does
+    # The rows with a call before the player's update writes its swing: there
+    # the row may stand as it is, and where it is all such, it does.
+    waits: List[Optional[bool]] = dataclasses.field(default_factory=list)
 
 
 _VwState = Tuple[int, int, object, int]  # offset, vibtime, entry, delay
@@ -310,7 +362,9 @@ def _vw_swing(sw: _VwSwing, start: _VwState, speeds: Tuple[int, ...]
     turns = {s: tuple(range(0, top + 1, 2)) for s in speeds}
     free = [row.cmd == 0 or row.spare is not None for row in sw.rows]
     # What is in force matters only to a row that keeps it.
-    keeps = [x + 1 < len(sw.rows) and not free[x + 1]
+    waits = sw.waits or [None] * len(sw.rows)
+    keeps = [x + 1 < len(sw.rows) and (not free[x + 1]
+                                       or waits[x + 1] is not None)
              for x in range(len(sw.rows))]
     plans: List[Tuple[float, int, _VwState, tuple]] = [(0.0, 0, start, ())]
     for x, row in enumerate(sw.rows):
@@ -321,10 +375,17 @@ def _vw_swing(sw: _VwSwing, start: _VwState, speeds: Tuple[int, ...]
                       for c, what in enumerate(row.calls))
 
         def heard(state: _VwState):
-            if not free[x]:
+            if not free[x] or waits[x] is not None:
                 yield None, _vw_run(sw, x, state, None)
+            if not free[x] or waits[x]:
                 return
+            if sw.may_wait and not x and not row.cmd:
+                yield None, _vw_run(sw, x, state, None)
+                if sw.stands:
+                    return
             for speed, some in turns.items():
+                if sw.turns and keeps[x]:
+                    some = (sw.own[x][0][0],)
                 if not plain:
                     for turn in some:
                         entry = (turn, speed)
@@ -447,7 +508,7 @@ def _vw_lane(song: _RsSong, sid: SidFile, det: Detection, m: int, t: int,
 
         def at(k: int) -> float:
             """The player's offset on the swing's frame `k`."""
-            return (0.0 if note and k == 0 or not s.byte
+            return (0.0 if note and k == 0 or not s.byte or k < s.still
                     else (s.states[k][0] - (bound >> 1)) * step)
 
         targets: List[List[Optional[Tuple[float, float]]]] = []
@@ -471,14 +532,32 @@ def _vw_lane(song: _RsSong, sid: SidFile, det: Detection, m: int, t: int,
             (n - 1) * k for n, k in lengths.items())
         speed = round(step * rate / m)
         out.append(_VwSwing(mine, targets, step, [speed, 2 * speed], bound,
-                            own, note, head.cmd == CMD_TONEPORTA, m))
+                            own, note, head.cmd == CMD_TONEPORTA, m,
+                            note and sid.name not in _VW_FIRST_READING,
+                            len(s.states) > 1 and not at(1),
+                            sid.name not in _VW_FIRST_READING,
+                            [_vw_waits(starts[s.a + x], len(row.calls), lag, m,
+                                       s.frame + s.still)
+                             for x, row in enumerate(mine)]
+                            if s.still else []))
         if (not s.byte or not 0 < speed <= 0xFF or not s.whole
                 or pitched
+                or t in getattr(song, "open_ended", ())
+                and s.frame >= LAP_REACH_FRAMES
                 or any(r.loops or r.cmd == CMD_VIBRATO for r in mine)):
             out[-1].speeds = []
     back = next((x for x, row in enumerate(rows)
                  if plays[row.play].first), 0)
     return _VwLane(t, plays, rows, starts, out, spans, back)
+
+
+def _vw_waits(start: int, calls: int, lag: float, m: int, frame: int
+              ) -> Optional[bool]:
+    """Of a row's calls from `start`: True where all come before the player's
+    `frame`, None where none does."""
+    ahead = sum(math.floor((start + c + 0.5 - lag) / m) < frame
+                for c in range(calls))
+    return ahead == calls if ahead else None
 
 
 def _vw_bound(byte: int) -> int:
@@ -499,16 +578,29 @@ def _vw_rung(speed: int, percent: int) -> int:
     return round(math.exp(rung * round(math.log(speed) / rung)))
 
 
+def _vw_key(sw: _VwSwing) -> tuple:
+    """All of a swing that `_vw_swing` and `_vw_as_is` read."""
+    return (sw.bound, sw.calls, sw.may_wait, tuple(sw.waits), sw.stands,
+            sw.turns, tuple(sw.own),
+            tuple((r.cell, r.cmd, r.spare is None, tuple(r.calls))
+                  for r in sw.rows), tuple(map(tuple, sw.targets)))
+
+
 class _VwPlanner:
     """The swings laid for a choice of them and of the speeds' ladder."""
 
     def __init__(self, lanes: List[_VwLane]) -> None:
         self.lanes = lanes
         self.memo: Dict[tuple, tuple] = {}
+        # Swings of the same rows at the same count of the counter are one.
+        names: Dict[tuple, int] = {}
+        self.same = {(i, j): names.setdefault(_vw_key(sw), len(names))
+                     for i, lane in enumerate(lanes)
+                     for j, sw in enumerate(lane.swings) if sw is not None}
 
     def _swing(self, i: int, j: int, state: _VwState,
                speeds: Tuple[int, ...]) -> tuple:
-        key = (i, j, state, speeds)
+        key = (self.same[i, j], state, speeds)
         if key not in self.memo:
             sw = self.lanes[i].swings[j]
             self.memo[key] = (_vw_swing(sw, state, speeds) if speeds
@@ -578,6 +670,36 @@ class _VwPlanner:
 
 # --- writing it -------------------------------------------------------------
 
+# A packed song starts at $0FF6 and its play call reads what lies behind $A000
+# from the BASIC ROM. The player's own code and note table took 1212 to 1321
+# bytes of four songs; `gt2reloc` compiles out what a song does not use.
+_VW_DATA_ROOM = 0xA000 - 0x0FF6 - 0x0600
+_VW_RECORD_BYTES = 9
+# The most bytes a row takes: instrument, command, its data, note.
+_VW_ROW_BYTES = 4
+
+
+class _VwBody:
+    """The rows of a pattern being filled."""
+
+    def __init__(self) -> None:
+        self.rows: List[tuple] = []
+        self.most = 0                   # it packs to no more bytes than this
+
+    def takes(self, row: tuple) -> bool:
+        """`row` appended, if the format holds it."""
+        if len(self.rows) >= GT_MAX_PATTERN_ROWS:
+            return False
+        most = self.most + _VW_ROW_BYTES
+        if most > PACKED_PATTERN_LIMIT:
+            most = packed_pattern_size(self.rows + [row])
+            if self.rows and most > PACKED_PATTERN_LIMIT:
+                return False
+        self.rows.append(row)
+        self.most = most
+        return True
+
+
 def _vw_order(lane: _VwLane, rows_of: Dict[int, Dict[int, Tuple[int, int]]],
               own: List[int],
               number: Callable[[Sequence[tuple]], int]) -> CutVoice:
@@ -585,14 +707,14 @@ def _vw_order(lane: _VwLane, rows_of: Dict[int, Dict[int, Tuple[int, int]]],
     play that takes one is written out for itself, joined to the written plays
     before it while the format holds the rows."""
     order: List[Tuple[int, int]] = []           # (body, transpose byte)
-    held: List[Tuple[int, int, int, int]] = []
+    held = _VwBody()
     under = back = 0
 
     def flush() -> None:
         nonlocal held
-        if held:
-            order.append((number(held), _VW_NO_TRANSPOSE + under))
-        held = []
+        if held.rows:
+            order.append((number(held.rows), _VW_NO_TRANSPOSE + under))
+        held = _VwBody()
 
     for k, play in enumerate(lane.plays):
         mine = rows_of.get(k)
@@ -610,14 +732,14 @@ def _vw_order(lane: _VwLane, rows_of: Dict[int, Dict[int, Tuple[int, int]]],
             note = GT_FIRST_NOTE <= cell <= GT_LAST_NOTE
             row = (cell + play.transpose - under if note else cell,
                    instr, cmd, data)
-            if held and (len(held) >= GT_MAX_PATTERN_ROWS
-                         or note and not GT_FIRST_NOTE <= row[0] <= GT_LAST_NOTE
-                         or packed_pattern_size(held + [row])
-                         > PACKED_PATTERN_LIMIT):
+            if held.rows and (
+                    note and not GT_FIRST_NOTE <= row[0] <= GT_LAST_NOTE
+                    or not held.takes(row)):
                 flush()
-            if not held:
-                under, row = play.transpose, (cell, instr, cmd, data)
-            held.append(row)
+            elif held.rows:
+                continue
+            under = play.transpose
+            held.takes((cell, instr, cmd, data))
     flush()
     return CutVoice(order, back, True)
 
@@ -677,16 +799,14 @@ def _vw_recut(voices: Dict[int, CutVoice], bodies: List[tuple]
             chain.append(then)
         if len(chain) < 2:
             continue
-        cut: List[List[tuple]] = [[]]
+        cut = [_VwBody()]
         for row in (row for c in chain for row in bodies[c]):
-            if cut[-1] and (len(cut[-1]) >= GT_MAX_PATTERN_ROWS
-                            or packed_pattern_size(cut[-1] + [row])
-                            > PACKED_PATTERN_LIMIT):
-                cut.append([])
-            cut[-1].append(row)
+            if not cut[-1].takes(row):
+                cut.append(_VwBody())
+                cut[-1].takes(row)
         if len(cut) < len(chain):
             chain_of[b] = list(range(len(bodies), len(bodies) + len(cut)))
-            bodies += [tuple(rows) for rows in cut]
+            bodies += [tuple(body.rows) for body in cut]
             for c in chain[1:]:
                 chain_of[c] = []
     out = {}
@@ -700,6 +820,16 @@ def _vw_recut(voices: Dict[int, CutVoice], bodies: List[tuple]
     return out
 
 
+def _vw_data_bytes(song: _RsSong) -> int:
+    """What the packed song's data takes: patterns with their end marks and
+    addresses, orderlists with theirs, records and tables."""
+    return (sum(packed_pattern_size(pattern_rows(p)) + 3
+                for p in song.patterns)
+            + sum(len(track) + 2 for track in song.tracks)
+            + _VW_RECORD_BYTES * len(song.records)
+            + 2 * sum(map(len, song.tables)))
+
+
 def _vw_write(song: _RsSong, lanes: List[_VwLane],
               laid: Dict[Tuple[int, int], Dict[int, _VwEntry]]
               ) -> Optional[_RsSong]:
@@ -711,6 +841,8 @@ def _vw_write(song: _RsSong, lanes: List[_VwLane],
                             MAX_PATTERNS)
     from ..vibrato_phase import GT_MAX_SONG_LEN
     table = list(song.tables[3])
+    # An orderlist that takes no command is the one the format holds.
+    kept = (getattr(song, "short", None) or song)
     bodies: List[tuple] = []
     numbers: Dict[tuple, int] = {}
 
@@ -743,14 +875,14 @@ def _vw_write(song: _RsSong, lanes: List[_VwLane],
     for i, rows_of in entries.items():
         voice = _vw_order(lanes[i], rows_of, own, number)
         voices[lanes[i].track] = voice
-    ends = [t.index(GT_ORDER_RESTART) for t in song.tracks]
+    ends = [t.index(GT_ORDER_RESTART) for t in kept.tracks]
     # The other orderlists keep their bytes and only hold their patterns;
     # where the song is over the format, theirs are joined too.
     held = {t: CutVoice([(own[b], 0) for b in track[:end] if b < GT_REPEAT],
                         0, False)
-            for t, (track, end) in enumerate(zip(song.tracks, ends))
+            for t, (track, end) in enumerate(zip(kept.tracks, ends))
             if t not in voices}
-    opened = {t: _vw_spelled(song, t, own) for t in held}
+    opened = {t: _vw_spelled(kept, t, own) for t in held}
     opened = {t: voice for t, voice in opened.items() if voice is not None}
     for more in ({}, opened):
         joined, written = list(bodies), {*voices, *more}
@@ -767,13 +899,13 @@ def _vw_write(song: _RsSong, lanes: List[_VwLane],
     slot = {b: k for k, b in enumerate(used)}
     out.patterns = [[x for row in joined[b] for x in row]
                     + [GT_END_PATTERN, 0, 0, 0] for b in used]
-    for t, (track, end) in enumerate(zip(song.tracks, ends)):
+    for t, (track, end) in enumerate(zip(kept.tracks, ends)):
         out.tracks[t] = (_vw_track(got[t], slot) if t in written else
                          bytes(slot[own[b]] if b < GT_REPEAT else b
                                for b in track[:end]) + track[end:])
         if t in written and len(out.tracks[t]) - 2 > GT_MAX_SONG_LEN:
             return None
-    return out
+    return out if _vw_data_bytes(out) <= _VW_DATA_ROOM else None
 
 
 def _vw_lanes(song: _RsSong, sid: SidFile, det: Detection, m: int
@@ -799,17 +931,35 @@ def _vw_lanes(song: _RsSong, sid: SidFile, det: Detection, m: int
                 out.append(lane)
     for sub in range(len(song.tracks) // 3):
         _vw_spare(out, [i for i, lane in enumerate(out)
-                        if lane.track // 3 == sub])
+                        if lane.track // 3 == sub],
+                  {i for i, lane in enumerate(out)
+                   if not _vw_holds(song, lane)})
     return out
 
 
-def _vw_spare(lanes: List[_VwLane], voices: List[int]) -> None:
+def _vw_holds(song: _RsSong, lane: _VwLane) -> bool:
+    """Whether the format holds the orderlist of a voice whose passes are
+    written out, which is what it costs to have it say a tempo."""
+    if lane.track not in getattr(song, "restarts", ()):
+        return True
+    bodies = [tuple(map(tuple, pattern_rows(p))) for p in song.patterns]
+    voice = CutVoice([(p.pattern, _VW_NO_TRANSPOSE + p.transpose)
+                      for p in lane.plays],
+                     next(k for k, p in enumerate(lane.plays) if p.first),
+                     True)
+    alone = _vw_recut({lane.track: voice}, bodies)
+    return fold_patterns(alone, bodies, len(lane.plays)) is not None
+
+
+def _vw_spare(lanes: List[_VwLane], voices: List[int],
+              full: Sequence[int] = ()) -> None:
     """Point the tempo commands under a subtune's swings at a voice with an
     empty command on the same tick 0. A tempo below `$80` is all voices',
     whichever says it: every voice reads it on the next call. That holds on
     every lap only where the two orderlists come round together. An empty
     command that ends a slide or a tie says something, and stays; so does the
-    tempo on the row a lap opens with, which is the subtune's clock."""
+    tempo on the row a lap opens with, which is the subtune's clock. Nor does
+    a voice of `full` take one: its orderlist has no room to be written."""
     wanted = [(i, x) for i in voices for j, sw in enumerate(lanes[i].swings)
               if sw is not None and sw.speeds
               for x in range(*lanes[i].spans[j])
@@ -817,7 +967,7 @@ def _vw_spare(lanes: List[_VwLane], voices: List[int]) -> None:
               and lanes[i].rows[x].cmd == CMD_SETTEMPO
               and lanes[i].rows[x].data < 0x80]
     offers: Dict[int, List[Tuple[_VwRow, Tuple[int, int]]]] = {}
-    for k in voices:
+    for k in (k for k in voices if k not in full):
         lane = lanes[k]
         taken = {x for j, sw in enumerate(lane.swings)
                  if sw is not None and sw.speeds for x in range(*lane.spans[j])}
@@ -837,11 +987,13 @@ def _vw_spare(lanes: List[_VwLane], voices: List[int]) -> None:
         row.spare = at
 
 
-def _vw_fit(song: _RsSong, lanes: List[_VwLane]
+def _vw_fit(song: _RsSong, lanes: List[_VwLane], start: int = 0
             ) -> Optional[Tuple[_RsSong, dict, float]]:
     """The song with the swings the format holds, what is laid and the gain:
     voice by voice, the one that stands furthest off a row first, and of a
-    voice whose patterns are too many the plays that gain most."""
+    voice whose patterns are too many the plays that gain most. Where a loop's
+    passes are written out the subtune `start` comes before the others: they do
+    not all have the room."""
     planner = _VwPlanner(lanes)
     table = song.tables[3]
 
@@ -870,7 +1022,9 @@ def _vw_fit(song: _RsSong, lanes: List[_VwLane]
     held: Set[Tuple[int, int]] = set()
     best: Optional[Tuple[_RsSong, dict, float]] = None
     percent = 0
-    for i in sorted(alone, key=lambda i: (-alone[i], i)):
+    late = {i for i, lane in enumerate(lanes)
+            if hasattr(song, "restarts") and lane.track // 3 != start}
+    for i in sorted(alone, key=lambda i: (i in late, -alone[i], i)):
         lane = lanes[i]
         ranked = sorted(worth[i], key=lambda play: (-worth[i][play], play))
         few, many = 0, len(ranked)
@@ -901,19 +1055,26 @@ def vibrato_by_rows(blob: bytes, sid: SidFile, det: Detection, multiplier: int,
     column (module docstring). Unchanged where the player is another, a frame
     is one call, or no swing comes nearer."""
     from .. import vibrato_phase as vp
+    from .vibrato_resync import _vr_ages
     m = max(1, multiplier)
-    if m < 2 or det.vibrato_offset is None or not vp._duration_gate(sid, det):
+    if m < 2 or det.vibrato_offset is None or not (
+            vp._duration_gate(sid, det) or _vr_ages(det)):
         return bytes(blob)
     song = _rs_read(blob)
     if song is None:
         return bytes(blob)
     before = len(song.tables[3]), len(song.patterns)
-    song = _vw_unpin(song)
+    pinned = song.tables[0]
+    song = later_passes(_vw_unpin(song), sid, det, m)
     lanes = _vw_lanes(song, sid, det, m)
-    got = _vw_fit(song, lanes) if lanes else None
+    mapped = vp.START_SONG.get(sid.name)
+    start = (mapped[1] if mapped else max(0, sid.start_song - 1))
+    got = _vw_fit(song, lanes, start) if lanes else None
     if got is None:
         return bytes(blob)
     out, laid, _gain = got
+    if sid.name not in _VW_FIRST_READING:
+        _vw_repin(out, pinned, lanes, laid)
     if log is not None:
         rows = sum(map(len, laid.values()))
         swings = sum(bool(s and s.speeds) for lane in lanes

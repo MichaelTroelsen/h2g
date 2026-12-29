@@ -39,15 +39,16 @@ def _transpose_after(entries: List[int], start: int) -> int:
     return start
 
 
-def filled_track(track: List[int], room: int = MAX_TRACK_LEN - 1
-                 ) -> List[int]:
+def filled_track(track: List[int], room: int = MAX_TRACK_LEN - 1,
+                 laps: bool = False) -> List[int]:
     """`track` with the head of its restart loop written again up to `room`
     bytes, restarting one lap before the end; `track` where nothing fits.
 
     A `$Dn P` repeat is charged the `n` bytes it takes written out, which is
     what a pass that gives its plays different clones makes of it, and is never
     cut from its pattern. Nor is a transpose from the entry after it: the
-    stretch ends on a pattern."""
+    stretch ends on a pattern. `laps` lets a loop shorter than the room go
+    round more than once."""
     if GT_ORDER_RESTART not in track:
         return list(track)
     stop = track.index(GT_ORDER_RESTART)
@@ -69,16 +70,22 @@ def filled_track(track: List[int], room: int = MAX_TRACK_LEN - 1
     if (_transpose_after(body, enter) != enter
             and not GT_TRANSPOSE_DOWN <= body[0] < GT_ORDER_RESTART):
         return list(track)
-    free, more = room - wide(track), 0
-    while more < len(body):
-        end = next(i for i in range(more, len(body))
+    free = room - wide(track)
+    # `laps`: Thundercats' voice 0 holds 2.8 of its laps, and the bit-$10
+    # phase of a note is another in each.
+    more: List[int] = []
+    while True:
+        at = len(more) % len(body)
+        end = next(i for i in range(at, len(body))
                    if body[i] < GT_COMMAND_FLOOR) + 1
-        if wide(body[:end]) > free:
+        if wide(more + body[at:end]) > free:
             break
-        more = end
+        more += body[at:end]
+        if len(more) == len(body) and not laps:
+            break
     if not more:
         return list(track)
-    return track[:stop] + body[:more] + [GT_ORDER_RESTART, back + more]
+    return track[:stop] + more + [GT_ORDER_RESTART, back + len(more)]
 
 
 def _shorter(track: List[int], less: int) -> List[int]:
@@ -111,18 +118,19 @@ def trim_fill(track: List[int], added: int,
 
 
 def fill_passes(tracks: List[List[int]], patterns: List[List[int]],
-                log=None, added: Optional[dict] = None) -> int:
+                log=None, added: Optional[dict] = None,
+                laps: bool = False) -> int:
     """`filled_track` over every orderlist of each subtune whose loop holds a
     note (a tune parked on silence has no second pass), in place. The voices
     loop by themselves, each on its own orderlist, so each takes what it has
     room for. Returns the orderlists changed; `added` receives the entries
-    each was given, by track number."""
+    each was given, by track number. `laps` is `filled_track`'s."""
     changed = 0
     for k in range(len(tracks) // 3):
         if not _sounds(patterns, tracks[3 * k:3 * k + 3]):
             continue
         for ti in range(3 * k, 3 * k + 3):
-            got = filled_track(tracks[ti])
+            got = filled_track(tracks[ti], laps=laps)
             if got == tracks[ti]:
                 continue
             if log:

@@ -589,6 +589,15 @@ C:/t/saboteur-ii-own-pitch-tie-chains): notes in phase 161 -> 181 of 297;
 `aud` .9581 -> .9590, `tie` .954 -> .985, `travel` .92 -> .98, `bend` .79 ->
 .87, `depth` .59 -> .81, `cents` .944 -> .950, `vib` .999 -> .995; minutes 3
 on .9577 -> .9603. The tie runs without the rows: `aud` .9587.
+
+**Food_Feud's programs fitted** (`FIT_PROGRAMS_VERIFIED`). 372 of 435 notes in
+phase while a program that ends by a jump into another's last rows read as a
+loop, here and in `program_calls`: instrument 13 had neither a class nor an
+exact speed (`bend` .86). Read through, 421 are in phase. Measured (historical,
+v0.5.765 with round 77, C:/t/food-feud-fitted-programs-swing-wrong), against the
+unfitted song: `aud` .9582 -> .9594, `bend` .90 -> 1.00, `travel` .947 ->
+1.044, `tie` .985 -> .993, `cents` .991 -> .999; `depth` 1.01 -> 1.06, a phased
+loop's step being the gap above the note where the player's is the gap below.
 """
 import copy
 import dataclasses
@@ -740,7 +749,7 @@ EARLY_VERIFIED = frozenset({"Zoolook", "Chain Reaction", "Deep Strike",
                             "Thanatos", "Dragon's Lair Part II",
                             "Knucklebusters", "Delta Mix-E-Load (loader)",
                             "Delta", "Sanxion", "Tarzan", "Lightforce",
-                            "W.A.R. Preview"})
+                            "W.A.R. Preview", "Sigma Seven"})
 # The files whose new-song clear loop loads its index from a cell (`LDX
 # $0D21`), which the counter search read as a clear that may reach the
 # counters (`unison_vibrato._loop_index`): the init run says how far it goes.
@@ -775,8 +784,10 @@ EARLY_ROOM_VERIFIED = frozenset({"Deep Strike"})
 # cells and direction equal the watched ones on all 4416 frames of the lap the
 # model holds, on all three voices (siddump `-w`, `calls=1`; 62 of 62 vibrating
 # notes; v0.5.750 + this change, historical;
-# C:/t/tarzan-duration-gated-vibrato-from-zero-page-counters).
-EARLY_ONE_CALL_VERIFIED = frozenset({"Sanxion", "Tarzan"})
+# C:/t/tarzan-duration-gated-vibrato-from-zero-page-counters). Sigma_Seven has
+# no gate (`_ungated`): cells and direction equal the watched ones on all 3497
+# frames read, on all three voices (tests/test_vibrato_s1_ungated.py).
+EARLY_ONE_CALL_VERIFIED = frozenset({"Sanxion", "Tarzan", "Sigma Seven"})
 # The player loads a record at a fetch and nowhere else. Our rows may name one
 # ahead of it: a tie that changes the record is preceded by a row carrying the
 # new record's sustain/release and its number (Sanxion's frame 10791, `0D` with
@@ -931,7 +942,7 @@ TIE_RUNS_VERIFIED = frozenset({"ACE II", "Saboteur II"})
 # chains want. False leaves the programs as written
 # (tests/test_vibrato_phase_tie_room.py).
 FIT_PROGRAMS = True
-FIT_PROGRAMS_VERIFIED = frozenset({"Saboteur II"})
+FIT_PROGRAMS_VERIFIED = frozenset({"Saboteur II", "Food Feud"})
 # The program time a chain a tie row says starts on: its row's own first call.
 _TIE_CALL = -1
 CMD_PORTAUP, CMD_PORTADOWN = 1, 2           # gcommon.h
@@ -1731,6 +1742,25 @@ def _duration_gate(sid: SidFile, det: Detection) -> bool:
     return at >= 3 and window[at - 3] == 0xBD      # LDA abs,X
 
 
+# The split and the counter's update (`unison_vibrato.counter_cells`), in bytes.
+_UPDATE_LEN = 15 + 35
+
+
+def _ungated(sid: SidFile, det: Detection) -> bool:
+    """Whether nothing but a slide keeps the update from writing its swing:
+    behind the counter's step the player tests the slide flag alone and goes on
+    to the note (Sigma_Seven `$81FE`: `LDA $848B,X / BEQ / JMP out / LDA note,X
+    / ASL A / TAY / SEC`), with no compare of the note's age or its length. The
+    swing then shows on every frame from a note's first to its last."""
+    if (det.vibrato_gate is not None or _age_gate_at(sid, det) is not None
+            or _uv.counter_cells(sid, det) is None):
+        return False
+    site = _find_vibrato_site(sid, det)
+    b = sid.data[site[1] + _UPDATE_LEN:site[1] + _UPDATE_LEN + 14]
+    return (len(b) == 14 and b[0] == 0xBD and b[3:6] == b"\xf0\x03\x4c"
+            and b[8] == 0xBD and b[11:] == b"\x0a\xa8\x38")
+
+
 def _min_wait(sid: SidFile, det: Detection) -> Optional[int]:
     """The least stored row length (`wait`, rows - 1) at which a
     duration-gated update writes its swing, or None for another dialect."""
@@ -1742,14 +1772,14 @@ def _min_wait(sid: SidFile, det: Detection) -> Optional[int]:
 def first_active(sid: SidFile, det: Detection) -> Optional[int]:
     """The frame, counted from a note's fetch, on which the original's update
     first writes its swing: `FIRST_ACTIVE` behind an age gate,
-    `EARLY_FIRST_ACTIVE` behind a duration gate of a file `EARLY_VERIFIED`
-    names, None where neither is read."""
+    `EARLY_FIRST_ACTIVE` behind a duration gate, or behind no gate at all
+    (`_ungated`), of a file `EARLY_VERIFIED` names, None where none is read."""
     gate = _age_gate_at(sid, det)
     if gate is not None:
         return gate
     if ((sid.name in EARLY_VERIFIED
          or _entry_clock(sid, max(0, sid.start_song - 1)) is not None)
-            and _duration_gate(sid, det)):
+            and (_duration_gate(sid, det) or _ungated(sid, det))):
         return EARLY_FIRST_ACTIVE
     return None
 
@@ -4165,7 +4195,7 @@ def _phase_first_lap(blob: bytes, sid: SidFile, det: Detection,
         if bound < 2 or stbl[vptr - 1][0] < SPEED_NOTE_RELATIVE:
             continue
         prog = _program(wtbl, wptr)
-        if (held or runs_said) and prog is None:
+        if prog is None:
             # `fit_programs` may have sent its last rows to another program's.
             got = _gw_held.unwind(wtbl, wptr)
             if got is not None and got[1] is None:

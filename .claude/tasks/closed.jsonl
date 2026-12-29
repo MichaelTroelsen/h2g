@@ -2305,3 +2305,7 @@
 {"id":"rasputin-pitch-changes-by-record","title":"Rasputin: which notes are at the wrong pitch, and why","closed_by":"24038ab","reason":"Round 77 joined (runs.jsonl); merged for the landing after v0.5.765."}
 {"id":"bump-set-spike-pitch-changes-by-record","title":"Bump_Set_Spike: missing slides or missing wobble, sorted by instrument","closed_by":"24038ab","reason":"Round 77 joined (runs.jsonl); merged for the landing after v0.5.765."}
 {"id":"knucklebusters-travel-and-depth-shortfall","title":"Knucklebusters moves its pitch only three fifths as far as the original","closed_by":"24038ab","reason":"Round 77 joined (runs.jsonl); merged for the landing after v0.5.765."}
+{"id":"vibrato-rows-on-later-laps","title":"Row-written vibrato replays the first lap's phase after the restart","closed_by":"e3f84df","reason":"Round 78 joined (runs.jsonl); merged for the landing after v0.5.766."}
+{"id":"food-feud-fitted-programs-swing-wrong","title":"Food_Feud: newly phased notes bend less than they should","closed_by":"e3f84df","reason":"Round 78 joined (runs.jsonl); merged for the landing after v0.5.766."}
+{"id":"thundercats-pitch-travel-by-record","title":"Thundercats travels half as far again as the original, yet bends half as much","closed_by":"e3f84df","reason":"Round 78 joined (runs.jsonl); merged for the landing after v0.5.766."}
+{"id":"sigma-seven-pitch-changes-by-record","title":"Sigma_Seven: sorting its frozen frames and shallow swings","closed_by":"e3f84df","reason":"Round 78 joined (runs.jsonl); merged for the landing after v0.5.766."}

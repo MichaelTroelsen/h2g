@@ -67,6 +67,7 @@ from .goatwriter.drum_two_row import read_two_row, ring_two_row_drums
 from .goatwriter.tie_landing import strike_landings
 from .goatwriter.tie_vibrato import tie_onset as _tie_onset, tie_vibrato_delays
 from .goatwriter.drum_note_fall import drum_note_falls
+from .goatwriter.late_start import start_programs_late
 from .goatwriter.gate_held_effects import hold_gated_effects
 from .goatwriter.slow_step import lay_slow_steps
 from .goatwriter.pulse_lap import (lay_spare_laps, read_lap_plans,
@@ -589,6 +590,7 @@ def convert(sid_path: str, log: Logger = print,
             tie_vibrato_delay: bool = False,
             drum_note_fall: bool = False,
             gate_held_effects: bool = False,
+            set_step_exact: bool = False,
             testbit_firstwave: bool = False) -> bytes:
     """Convert a .sid to .sng bytes.
 
@@ -912,7 +914,8 @@ def convert(sid_path: str, log: Logger = print,
     vibrato_rows plays the same vibrato from the command column where the
     wavetable holds no program for it: a `CMD_VIBRATO` on every free row of a
     swing, the speed and the turning point those of the player's counter on
-    that row (`goatwriter.vibrato_rows`).
+    that row (`goatwriter.vibrato_rows`). Reaches the players that wait for a
+    note of a length and those that wait for a note's own age.
 
     vibrato_phase starts each vibrating note of the first
     lap, where the wavetable has room, in the original's free-running
@@ -1434,6 +1437,16 @@ def convert(sid_path: str, log: Logger = print,
     (`goatwriter.gate_held_effects`). -S2 and above. Per song, off by default
     (Rasputin).
 
+    set_step_exact puts two of a wave program's absolute pitches in a row on
+    the player's own frequencies where they stand under half a semitone apart
+    and the grid names two notes: a portamento from the note onto the first,
+    then the step between them (`goatwriter.wave_program._set_pitch_rows`).
+    A slide of a record played at one note stands on its pitch from its first
+    call (`_slide_pitch_rows`), and a note that starts on its frame's last
+    call opens a call short, so every frame ends inside its own step
+    (`goatwriter.late_start`).
+    -S2 and above. Per song, off by default (Thundercats).
+
     phase_split_over_passes lets bit $10's per-note phase clones
     (`arpeggio.pitch_seq_phase_split_plan`) run on a file where the
     entry-instrument split or the free-note respell has work. By default the
@@ -1606,7 +1619,9 @@ def convert(sid_path: str, log: Logger = print,
     the original's free-running counters and are not the first pass's again.
     For a loop of more than half an orderlist, which `regrid_phase_passes`
     cannot write out twice (Bangkok_Knights: 600 s aud .9378 -> .9461). The
-    first pass keeps its rows. Not on a song with `$FE nn` tempo steps. Off by
+    first pass keeps its rows. Beside `phase_split_over_passes` and
+    `pitch_tie_phase` a short loop fills the orderlist with more than one
+    further pass (Thundercats' voice 0: 2.8 laps). Not on a song with `$FE nn` tempo steps. Off by
     default, per song.
 
     regrid_unshare_rest gives voice 0 its own copy of every rest-only pattern
@@ -1692,6 +1707,7 @@ def convert(sid_path: str, log: Logger = print,
     det.drum_split_tick = drum_split_tick
     det.wobble_copy_depth = wobble_copy_depth
     det.phase_split_over_passes = phase_split_over_passes
+    det.set_step_exact = set_step_exact
     det.filter_strike_lag = filter_strike_lag
     det.filter_priority = filter_priority
     det.drum_alt_fall = drum_alt_fall
@@ -2064,8 +2080,11 @@ def convert(sid_path: str, log: Logger = print,
         # Before the first pass that reads where a row falls on the player's
         # free-running counters, so all of them read the second pass's rows.
         # Not beside `$FE nn` tempo steps, which are keyed by orderlist
-        # position and would not be there on the rows added.
-        fill_passes(tracks, new_patterns, log, pass_added)
+        # position and would not be there on the rows added. More than one
+        # further pass only where every pass's bit-$10 notes take their own
+        # phase: elsewhere it repeats what the second plays.
+        fill_passes(tracks, new_patterns, log, pass_added,
+                    laps=phase_split_over_passes and pitch_tie_phase)
 
     # The gt2reloc -S factor this tune needs, where it is derivable. The pulse
     # table is stepped per play call, so a sweep written for one call a frame
@@ -3359,8 +3378,20 @@ def convert(sid_path: str, log: Logger = print,
                if (skip_gate and group_tempos and not step_tempos
                    and not no_test_restart and not real_firstwave_instruments)
                else None)
+
+    def _late_starts(blob: bytes, calls: int) -> bytes:
+        # The last pass: which call a row starts on is settled here. Not
+        # where the programs were laid out for that call already
+        # (`wave_program.PAIR_ENDS_FRAME`).
+        if (not set_step_exact or not group_tempos or step_tempos
+                or onset_holder[0] == multiplier - 1):
+            return blob
+        return start_programs_late(blob, sid, det, multiplier, group_tempos,
+                                   calls, log)
+
     if startup is None:
-        return sng
+        return _late_starts(sng,
+                            _call_phase.default_startup_calls(multiplier))
     if onset_holder[0] is not None:
         # The position was predicted from the file alone and the scored phase
         # disagrees (a JMP-form gate): build again without it.
@@ -3400,13 +3431,14 @@ def convert(sid_path: str, log: Logger = print,
         if len(out) != len(sng):
             written = out
     if written is None:
-        return sng
+        return _late_starts(sng,
+                            _call_phase.default_startup_calls(multiplier))
     log(f"Startup call phase......: instrument 63 AD ${startup.tempo:02X} "
         f"-- a {startup.tempo}-call startup row where gt2reloc's "
         f"default is {startup.default}; onsets off the original's "
         f"frame on {startup.default_mismatched} of {startup.rows} "
         f"rows -> {startup.mismatched}")
-    return written
+    return _late_starts(written, startup.tempo)
 
 
 def _convert_with_carry_room(sid_path: str, log: Logger, opts: dict):

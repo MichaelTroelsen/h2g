@@ -4,6 +4,10 @@ Versioning: the single source of truth is `__version__` in
 `python/h2g/__init__.py`. Bump the patch on every commit with
 `python python/bump_version.py "short description"`.
 
+## 0.5.767 — 2026-12-29
+
+- Round 78: vibrato on a song's later passes, and Sigma_Seven's free-running swing, 600 s aud: Sigma_Seven .9593 -> .9665, Thundercats .9381 -> .9415, Dragons_Lair_Part_II .9574 -> .9594, Chain_Reaction .9496 -> .9516, Food_Feud .9582 -> .9594, Lightforce .9501 -> .9512
+
 ## 0.5.766 — 2026-12-29
 
 - Round 77: vibrato on the rows, and drums that wait for the player's gate, 600 s aud: Rasputin .9345 -> .9379, Bump_Set_Spike .9336 -> .9377, Flash_Gordon .9504 -> .9542, Knucklebusters_3 .9540 -> .9601, Knucklebusters .9482 -> .9493, Saboteur_II .9581 -> .9590

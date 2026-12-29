@@ -18541,3 +18541,29 @@ Pinned by `tests/test_drum_note_fall.py`, `tests/test_vibrato_phase_scheduled_ro
 Moves the wrong way: Knucklebusters' `tiefr` .8412 -> .8319 (tied frames only ours 272 -> 414; most lie where the original is within 10 cents of a note-name boundary) and its `loud` .9863 -> .9855; Knucklebusters_1's `cents` .9394 -> .9370 (600 s); Flash_Gordon's tied frames only ours 73 -> 946, against 2118 -> 1317 only the original's; Bump_Set_Spike's slides 10072 -> 10184 (original 9863) and reversals 1.003 -> 1.009 (180 s); Rasputin's tie ratio 1.002 -> 1.007 (180 s) and one instrument's `hold` (600 s); Saboteur_II's reversals .999 -> .995.
 
 Pinned by `tests/test_vibrato_rows.py`, `tests/test_gate_held_effects.py`, `tests/test_drum_tick_fall.py` and `tests/test_vibrato_phase_tie_room.py`. (v0.5.766, historical.)
+
+### 7.NEW Vibrato on a song's later passes, a gate that is a note's age, and a counter with no gate (round 78)
+
+**Later passes get rows of their own (`vibrato_rows`, `goatwriter/vibrato_row_laps.py`).** The player's vibrato counter is not reset where the tune loops, so a pass can open at another count. In Deep_Strike, Dragons_Lair_Part_II, W_A_R_Preview and Delta it does; in Chain_Reaction, Zoolook and Lightforce the rows of the first pass hold. The pass writes later passes out as patterns, orderlists and `_VW_DATA_ROOM` allow, and refuses an output that would end behind `$A000`. A row whose own command keeps the entry before it in force now turns where the instrument's vibrato does; Lightforce's voice 0 stood still under one from 378 s. Delta and W_A_R_Preview are not keyed: their 600 s `aud` falls.
+
+**Sigma_Seven's counter has no gate (`vibrato_phase._ungated`).** Its update tests only the slide flag, neither the note's age nor its length, so the swing shows from frame 1 in whatever phase the voice's history left. It goes through the one-call-a-frame pass (`vibrato_s1`): 180 of 181 vibrating notes and ties are phased.
+
+**Food_Feud's fitted programs.** `held_stair.merge_tails` ends a program in a forward jump into another's last rows. Two readers (`pre_note_hr.program_calls`, `vibrato_phase._phase_first_lap`) took any jump for a loop and gave up on the note. With both fixed, 421 of 435 notes are in phase (226 before).
+
+**Thundercats.** Three causes, read from the bytes. The bit-`$10` alternation runs on a free cell that carries over the loop, and wavetable rows of records no pattern names had taken the phase clones' room (`phase_split_over_passes`, `pitch_tie_phase`, `pass_fill`). The drums' step sounded on the note grid (`set_step_exact`). A third of the notes start on their frame's last call and read each step a frame late (`goatwriter/late_start.py`). `vibrato_rows` reads this player's gate too, which is the note's age by record (`$EF73`). Shockway_Rider ships `set_step_exact` as well.
+
+| Song | aud, 180 s | aud, 600 s | aud, 180-600 s |
+|---|---|---|---|
+| Sigma_Seven | .9593 -> .9665 | same | ends sooner |
+| Food_Feud | .9582 -> .9594 | same | .9590 -> .9612 |
+| Thundercats | .9406 -> .9426 | .9381 -> .9415 | .9369 -> .9410 |
+| Dragons_Lair_Part_II | .9585 -> .9600 | .9574 -> .9594 | .9570 -> .9594 |
+| Chain_Reaction | .9511 -> .9518 | .9496 -> .9516 | .9490 -> .9522 |
+| Lightforce | .9581 -> .9584 | .9501 -> .9512 | .9465 -> .9479 |
+| Deep_Strike | .9563 -> .9567 | .9538 -> .9546 | .9529 -> .9535 |
+| Shockway_Rider | .9553 -> .9568 | .9546 -> .9554 | .9545 -> .9547 |
+| Zoolook | .9525 -> .9527 | same | .9522 -> .9526 |
+
+Moves the wrong way (600 s unless said): `tiefr` on Chain_Reaction .909 -> .898, Dragons_Lair_Part_II .909 -> .900, Zoolook .926 -> .920 and Lightforce .9853 -> .9848, where frames tied on both sides rise on all four; Food_Feud's depth 1.010 -> 1.056 (Goattracker's step is the semitone above the note, the player's the one below); Thundercats' slides 11441 -> 11721 (original 11276) and `loud` .9740 -> .9729; Zoolook's slides 5725 -> 5563 (original 5743); Shockway_Rider's `loud` .9868 -> .9861; Chain_Reaction's tie ratio .947 -> 1.018 and Zoolook's bend .956 -> 1.042 pass 1 but end no further from it.
+
+Pinned by `tests/test_vibrato_row_laps.py`, `tests/test_vibrato_s1_ungated.py`, `tests/test_vibrato_phase_fitted_tails.py` and `tests/test_set_step_exact.py`. (v0.5.767, historical.)

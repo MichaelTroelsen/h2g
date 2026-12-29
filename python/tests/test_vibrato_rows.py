@@ -179,6 +179,16 @@ def test_every_play_keeps_its_notes_records_and_commands(knuckle):
     assert laid > 4000
 
 
+@needs_corpus
+def test_no_loop_of_the_song_is_written_out(knuckle):
+    """A lap of 1003 s and two that park on a silent pattern: its rows stay
+    the ones it was keyed with."""
+    from h2g.goatwriter.vibrato_row_laps import later_passes
+    song = pr._rs_read(knuckle[3])
+    assert later_passes(song, *knuckle[:3]) is song
+    assert knuckle[0].name in vw._VW_FIRST_READING
+
+
 def _rows(song, t):
     return [(*row, play.transpose) for play in vw._vw_plays(song, t)
             for row in play.rows]

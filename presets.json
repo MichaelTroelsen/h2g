@@ -596,7 +596,8 @@
       "prev_class_firstwave": true,
       "row_schedule": true,
       "row_schedule_gap": true,
-      "vibrato_phase": true
+      "vibrato_phase": true,
+      "vibrato_rows": true
     },
     "Chicken_Song.sid": {
       "max_rows": 128,
@@ -953,7 +954,8 @@
       "row_schedule": true,
       "row_schedule_gap": true,
       "vibrato_early_delay": true,
-      "vibrato_phase": true
+      "vibrato_phase": true,
+      "vibrato_rows": true
     },
     "Delta.sid": {
       "max_rows": 94,
@@ -1276,7 +1278,8 @@
       ],
       "initial_instrument": false,
       "pulse_resync": true,
-      "vibrato_phase": true
+      "vibrato_phase": true,
+      "vibrato_rows": true
     },
     "Flash_Gordon.sid": {
       "max_rows": 94,
@@ -2597,7 +2600,8 @@
       "pulse_tie_hold": true,
       "row_schedule": true,
       "row_schedule_gap": true,
-      "vibrato_phase": true
+      "vibrato_phase": true,
+      "vibrato_rows": true
     },
     "Lion_Heart.sid": {
       "max_rows": 94,
@@ -3838,7 +3842,8 @@
       "pulse_resync": true,
       "rest_envelope_silence": true,
       "row_schedule": true,
-      "row_schedule_gap": true
+      "row_schedule_gap": true,
+      "set_step_exact": true
     },
     "Sigma_Seven.sid": {
       "max_rows": 94,
@@ -3856,7 +3861,8 @@
       "regrid": true,
       "regrid_phase": true,
       "row_hard_restart": true,
-      "vibrato_early_delay": true
+      "vibrato_early_delay": true,
+      "vibrato_phase": true
     },
     "Skate_or_Die_intro.sid": {
       "max_rows": 128,
@@ -4274,7 +4280,12 @@
       "hard_restart_frames": 3,
       "prev_class_firstwave": true,
       "rest_envelope_silence": true,
-      "rest_wave_silence": true
+      "rest_wave_silence": true,
+      "phase_split_over_passes": true,
+      "pitch_tie_phase": true,
+      "pass_fill": true,
+      "set_step_exact": true,
+      "vibrato_rows": true
     },
     "Trans-Atlantic_Balloon_Challenge.sid": {
       "max_rows": 94,
@@ -4470,7 +4481,8 @@
       "pulse_resync": true,
       "row_schedule": true,
       "row_schedule_gap": true,
-      "vibrato_phase": true
+      "vibrato_phase": true,
+      "vibrato_rows": true
     }
   }
 }

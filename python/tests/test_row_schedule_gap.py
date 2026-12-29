@@ -62,7 +62,11 @@ def _lengths(walked):
 @needs_corpus
 @pytest.mark.parametrize("name", ["Zoolook.sid", "Deep_Strike.sid"])
 def test_a_note_is_silent_for_its_own_last_row(name):
-    walked = _subtune(_on(name)[0], 0)
+    # One pass of the loop: `vibrato_rows` (Deep_Strike, Zoolook) can write
+    # three into the orderlist, and the last row of a pass is a row of the
+    # cycle's other length, with or without it.
+    walked = _subtune(_build(name, row_schedule=True, row_schedule_gap=True,
+                             vibrato_rows=False)[0], 0)
     calls = _lengths(walked)
     gaps = {}
     for v in range(3):

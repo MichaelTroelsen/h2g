@@ -139,6 +139,7 @@ class _VrSwing:
     whole: bool                     # nothing on its rows moves the pitch
     record: int
     grid: bool                      # its subtune's rows are whole frames
+    still: int = 0                  # frames of it before the swing is written
 
     @property
     def frame(self) -> int:
@@ -154,13 +155,16 @@ def _vr_note(row: _RsRow) -> bool:
 
 
 def _vr_swings(song: _RsSong, lane: List[_RsRow], sid: SidFile, det: Detection,
-               state: _VrState, voice: int, gate: int, grid: bool
+               state: _VrState, voice: int, gate: Optional[int], grid: bool
                ) -> List[_VrSwing]:
-    """`lane`'s fetches as swings, the counter walked from `state`."""
+    """`lane`'s fetches as swings, the counter walked from `state`. `gate` is
+    the length gate; None where each record has an age of its own to wait for
+    (`_vr_ages`)."""
     from .. import vibrato_phase as vp
     from ..unison_vibrato import step
 
-    byte = vp._record_byte(sid, det, vp._start_instrument(det, voice))
+    record = vp._start_instrument(det, voice)
+    byte = vp._record_byte(sid, det, record)
     for _ in range(1, lane[0].frame):
         if byte:
             state = step(*state, _vr_bound(byte))
@@ -170,7 +174,8 @@ def _vr_swings(song: _RsSong, lane: List[_RsRow], sid: SidFile, det: Detection,
         head = lane[a]
         if head.instr:
             name = bytes(song.records[head.instr - 1][_VR_NAME:_VR_NAME + 2])
-            byte = vp._record_byte(sid, det, int(name, 16) - 2)
+            record = int(name, 16) - 2
+            byte = vp._record_byte(sid, det, record)
         states = []
         for row in lane[a:b]:
             for f in range(row.length):
@@ -181,10 +186,23 @@ def _vr_swings(song: _RsSong, lane: List[_RsRow], sid: SidFile, det: Detection,
             lane, a, b, byte or 0, states, head.kind == "note",
             not any(r.cmd in _VR_PITCH and (r.data or r.cmd != 3)
                     for r in lane[a:b]), head.instr, grid))
-        if b - a <= gate or _vr_bound(byte) < 2:
+        if gate is None:
+            out[-1].still = det.vibrato_gate.gate_for(record) or 0
+        if ((len(states) <= out[-1].still if gate is None else b - a <= gate)
+                or _vr_bound(byte) < 2):
             # Under the length gate the update writes no pitch.
             out[-1].byte = 0
     return out
+
+
+def _vr_ages(det: Detection) -> bool:
+    """Whether the update writes its swing from an age the record names on
+    (Thundercats `$EF73`: `LDA $F5AB,X / CMP #n / BCC`, `n` stored there out of
+    `$F787,Y`): the frames since the fetch, which counts as none. The counter
+    itself runs on under the gate."""
+    gate = det.vibrato_gate
+    return (gate is not None and gate.form == "counter"
+            and gate.table is not None)
 
 
 def _vr_on_grid(lane: List[_RsRow], starts: List[int], m: int) -> bool:
@@ -677,7 +695,8 @@ def _vr_lanes(song: _RsSong, sid: SidFile, det: Detection, m: int
     gate = vp._min_wait(sid, det)
     cells = vp._counter_cells(sid, det)
     speeds = find_song_speeds(sid, det)
-    if gate is None or cells is None or speeds is None:
+    if (gate is None and not _vr_ages(det)
+            or cells is None or speeds is None):
         return None
     read = _rs_lanes(song, sid, det, rest_reaches_bounds_reseed(sid, det))
     if read is None:

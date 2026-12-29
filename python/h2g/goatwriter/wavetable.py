@@ -2662,8 +2662,14 @@ def _wavetable_layout_once(sid: SidFile, det: Detection, instr_used: int,
                       clone_reserve: int = 0,
                       unplaced: Optional[list] = None,
                       tie_late: bool = False,
-                      note_longest: Optional[dict] = None) -> tuple:
+                      note_longest: Optional[dict] = None,
+                      dead: frozenset = frozenset()) -> tuple:
     """(entries, starts, arp_starts) for the whole wavetable, laid out in order.
+
+    `dead` is the 0-based records no pattern names, where the caller is about
+    to drop their blocks anyway (`dead_blocks`): the first of them is laid out
+    in the five entries a record is owed and the others start where it does,
+    so the rows are there for the blocks that follow.
 
     `clone_reserve` entries are held back from every record's budget for the
     phase clones laid out after them (`_wavetable_layout` asks for it), and
@@ -2891,12 +2897,20 @@ def _wavetable_layout_once(sid: SidFile, det: Detection, instr_used: int,
             cut_probe[gt_number] = frames
         return entries, starts, []
     cut_split = set(cut_records or ())
+    stub = 0                            # where the dead records all start
     for i in range(n):
         start = len(entries) + 1
-        reserved = (n - i - 1) * WAVE_ENTRIES_PER_INSTR
+        if stub and i in dead:
+            starts.append(stub)
+            continue
+        reserved = WAVE_ENTRIES_PER_INSTR * (
+            n - i - 1 - sum(1 for k in dead if k > i) + bool(
+                not stub and any(k > i for k in dead)))
         budget = max(WAVE_ENTRIES_PER_INSTR,
                      _gw_constants.GT_MAX_TABLELEN - len(entries) - reserved
                      - clone_reserve)
+        if i in dead:
+            stub, budget = start, WAVE_ENTRIES_PER_INSTR
         got = record_entries(i, start, budget,
                              keep_slide=i in cut_split)
         if isinstance(got, int):
@@ -3197,7 +3211,7 @@ _CHAIN_GUARD_DROP = ("arps", "arp_starts", "clones", "clone_starts",
                      "tie_block_starts", "phase_probe", "phase_block_probe",
                      "attack_hold_starts", "cut_starts", "cut_probe",
                      "eor_span", "eor_library_out", "unplaced",
-                     "clone_reserve", "log")
+                     "clone_reserve", "dead", "log")
 
 
 def _record_lengths(starts: list, lead: int, n: int, total: int) -> list:

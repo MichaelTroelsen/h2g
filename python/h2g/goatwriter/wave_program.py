@@ -430,8 +430,8 @@ def _wave_program_record_vibrates(sid: SidFile, det: Detection,
 
 
 def _subsemitone_set_step(prev: Optional[tuple], wave: int, arg: int,
-                          note_byte: int, speed_table: List[tuple]
-                          ) -> Optional[tuple]:
+                          note_byte: int, speed_table: List[tuple],
+                          beside: bool = False) -> Optional[tuple]:
     """`(left, right)` of a portamento standing for a `set` opcode whose
     pitch quantised onto the previous `set`'s note, or None.
 
@@ -439,11 +439,14 @@ def _subsemitone_set_step(prev: Optional[tuple], wave: int, arg: int,
     only taken where the waveform is the same (a command entry writes no
     waveform) and the notes coincide while the high bytes do not: where they
     differ the plain entry already moves, a semitone for a fraction of one.
+    `beside` waives the notes: the caller has put the voice on the pitch of
+    `prev` itself (`_set_pitch_rows`).
     """
     if not SUBSEMITONE_SET_STEP or prev is None:
         return None
     p_wave, p_arg, p_note = prev
-    if p_wave != wave or p_note != note_byte or p_arg == arg:
+    if (p_wave != wave or p_arg == arg
+            or p_note != note_byte and not beside):
         return None
     if arg > p_arg:
         cmd, speed = WAVECMD_PORTAUP, (arg - p_arg) << 8
@@ -453,6 +456,75 @@ def _subsemitone_set_step(prev: Optional[tuple], wave: int, arg: int,
         return None
     index = _speed_index(speed_table, ((speed >> 8) & 0xFF, speed & 0xFF))
     return (cmd, index) if index else None
+
+
+def _set_pitch_rows(program: List[tuple], k: int, note_byte: int,
+                    pitches: Optional[Dict[int, int]], lo_run: int,
+                    speed_table: List[tuple], multiplier: int
+                    ) -> Optional[List[tuple]]:
+    """The rows after opcode `k`'s waveform entry where the next `set` stands
+    under half a semitone off it and quantises to another note, or None
+    (`convert(set_step_exact=)`).
+
+    On the grid such a pair is a step of a semitone: Thundercats' `80 F0 80
+    F5`, 36 cents, sounded `$EA33` then `$F820`, 3565 units for the player's
+    1280, 255 times in three minutes. So the frame's second call moves the
+    voice from the note onto the player's own pitch, `arg:lo` with the `lo` of
+    the note the instrument is played at most (`_wave_set_note_byte`), and the
+    next opcode is the player's step (`_subsemitone_set_step`)."""
+    from .skydive import GT_FREQ_TABLE
+    if multiplier < 2 or k + 1 >= len(program) or not pitches:
+        return None
+    (_kind, wave, arg), (kind, wave2, arg2) = program[k], program[k + 1]
+    low, high = min(arg, arg2), max(arg, arg2)
+    if (kind != "set" or wave != wave2 or low <= 0 or low == high
+            or high / low >= 2 ** (1 / 24)
+            or _wave_set_note_byte(arg2, pitches, lo_run) == note_byte):
+        return None
+    note = max(pitches, key=lambda n: (pitches[n], -n))
+    if not 0 <= note <= 95:
+        return None
+    goal = (arg & 0xFF) << 8 | (GT_FREQ_TABLE[note] - lo_run) & 0xFF
+    off = goal - GT_FREQ_TABLE[note_byte - WAVE_NOTE_ABS]
+    index = _speed_index(speed_table, (abs(off) >> 8, abs(off) & 0xFF))
+    if not off or not index:
+        return None
+    rows = [(WAVECMD_PORTAUP if off > 0 else WAVECMD_PORTADOWN, index)]
+    if multiplier > 2:
+        # The calls left of the frame: a delay row of `n` holds `n + 1`.
+        rows.append((min(multiplier - 3, WAVE_MAX_DELAY), WAVE_NOTE_KEEP)
+                    if multiplier > 3 else (_wave_byte(wave), WAVE_NOTE_KEEP))
+    return rows
+
+
+def _slide_pitch_rows(pitches: Optional[Dict[int, int]], total: int,
+                      speed_table: List[tuple]) -> Optional[tuple]:
+    """`(note byte, rows)` that put a voice on `note - total` from a
+    slide's first call on, or None (`convert(set_step_exact=)`).
+
+    The waveform entry beside a slide's portamento writes the note, or leaves
+    the frame before standing, so a note that starts on a frame's last call
+    reads every fall a frame late (`_slide_semitones` says where one count
+    stands for the whole of it at `-S1`). Here the waveform entry names the
+    grid note nearest the player's pitch and the portamento takes the rest.
+    The rest is another at another note, so only a record played at one."""
+    from .skydive import GT_FREQ_TABLE
+    if not pitches or len(pitches) != 1 or not 0 <= min(pitches) <= 95:
+        return None
+    note = min(pitches)
+    goal = (GT_FREQ_TABLE[note] - total) & 0xFFFF
+    if not goal:
+        return None
+    # `$80`, the lowest note, says "leave the frequency alone".
+    near = min(range(1, 96),
+               key=lambda n: abs(math.log2(GT_FREQ_TABLE[n] / goal)))
+    off = goal - GT_FREQ_TABLE[near]
+    index = _speed_index(speed_table, (abs(off) >> 8, abs(off) & 0xFF))
+    if off and not index:
+        return None
+    return WAVE_NOTE_ABS + near, (
+        [(WAVECMD_PORTAUP if off > 0 else WAVECMD_PORTADOWN, index)]
+        if off else [])
 
 
 def _wave_program_travel_entry(left: List[int], right: List[int],
@@ -827,7 +899,8 @@ def _wave_program_entries(sid: SidFile, det: Detection, i: int,
     cut = False
     # The `set` opcode just before this one, `(wave, arg, note byte)`, or None.
     prev_set: Optional[tuple] = None
-    for kind, wave, arg in program:
+    beside = False
+    for k, (kind, wave, arg) in enumerate(program):
         if kind == "hold":
             break
         if kind == "jump":
@@ -850,7 +923,14 @@ def _wave_program_entries(sid: SidFile, det: Detection, i: int,
             note_byte = _wave_set_note_byte(arg, None if vibrates else pitches,
                                             lo_run)
             step = _subsemitone_set_step(prev_set, wave, arg, note_byte,
-                                         speed_table)
+                                         speed_table, beside)
+            onto = (_set_pitch_rows(program, k, note_byte,
+                                    None if vibrates else pitches, lo_run,
+                                    speed_table, multiplier)
+                    if getattr(det, "set_step_exact", False) and not step
+                    and len(left) + per_opcode + 1 + tail(running) <= budget
+                    else None)
+            beside = onto is not None
             if step:
                 left.append(step[0])
                 right.append(step[1])
@@ -858,6 +938,14 @@ def _wave_program_entries(sid: SidFile, det: Detection, i: int,
                 left.append(_wave_byte(wave))
                 right.append(note_byte)
             prev_set = (wave, arg, note_byte)
+            if onto is not None:
+                left.extend(r[0] for r in onto)
+                right.extend(r[1] for r in onto)
+                hold_at = None          # its last call is not one to give up
+                carried = quantised = False
+                if set_stores:
+                    persist = wave
+                continue
             hold_at = len(left) if multiplier >= 2 else None
             hold_calls, hold_wave, hold_right = (multiplier - 1,
                                                  _wave_byte(wave),
@@ -952,6 +1040,19 @@ def _wave_program_entries(sid: SidFile, det: Detection, i: int,
         if shorten:
             _shorten_hold(left, right, hold_at, hold_calls, hold_wave,
                           hold_right)
+        onto = (_slide_pitch_rows(pitches, (running + arg) & 0xFFFF,
+                                  speed_table)
+                if travel and not align and not vibrates
+                and getattr(det, "set_step_exact", False) else None)
+        if onto is not None:
+            left += [_wave_byte(wave)] + [r[0] for r in onto[1]]
+            right += [onto[0]] + [r[1] for r in onto[1]]
+            hold_at = None
+            _hold_wave_program_entry(left, right, wave,
+                                     multiplier - len(onto[1]))
+            lo_run = running = (running + arg) & 0xFFFF
+            carried, quantised, persist = True, False, wave
+            continue
         left.append(_wave_byte(wave))
         # **At `-S1`, where no portamento fits beside this entry, the note it
         # lands on is the quantised `note - sum`** (`_slide_semitones`) --
@@ -1109,6 +1210,12 @@ def _wave_program_entries(sid: SidFile, det: Detection, i: int,
                 and align and hold_at is not None and hold_calls >= 1):
             _shorten_hold(left, right, hold_at, hold_calls, hold_wave,
                           hold_right)
+    onto = (_slide_pitch_rows(pitches, running, speed_table)
+            if close_l and multiplier > 1 and not align
+            and getattr(det, "set_step_exact", False) else None)
+    if onto is not None:
+        right_byte = onto[0]
+        close_l, close_r = ([r[k] for r in onto[1]] for k in (0, 1))
     left.append(_wave_byte(persist))
     right.append(right_byte)
     # **At `-S1` too, where `closing` says so** (`hold_travel`,

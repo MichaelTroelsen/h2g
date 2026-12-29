@@ -183,7 +183,10 @@ def program_calls(wtbl: List[Tuple[int, int]], start: int) -> Optional[int]:
         seen.add(ptr)
         left, right = wtbl[ptr - 1]
         if left == 0xFF:
-            return total if right == 0 else None
+            if right == 0:
+                return total
+            ptr = right         # into another program's tail: no call
+            continue
         total += left + 1 if left <= 0x0F else 1
         ptr += 1
     return total

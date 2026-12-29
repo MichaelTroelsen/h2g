@@ -360,15 +360,22 @@ from .vibrato_resync import (_VR_DOWN, _VR_NAME, _VR_PITCH, _VR_STBL, _VR_UP,  #
                              _VR_WAIT, _VR_WAVE, _VrPlace, _VrPlanner,
                              _VrPlay, _VrState, _VrSwing, _vr_bound,
                              _vr_busy, _vr_cycle, _vr_join,
-                             _vr_lanes, _vr_loop, _vr_note, _vr_off,
+                             _vr_ages, _vr_lanes, _vr_loop, _vr_note, _vr_off,
                              _vr_on_grid, _vr_order, _vr_slide_rows,
                              _vr_slides, _vr_speed, _vr_split, _vr_still_ties,
                              _vr_swings, resync_vibrato)
-from .vibrato_rows import (_VW_BEAM, _VW_BLOCK, _VW_DELAY,  # noqa: F401
+from .vibrato_row_laps import (LAP_REACH_FRAMES, LATER_PASSES,  # noqa: F401
+                               _VlSong, _vl_apart, _vl_cut, _vl_loop,
+                               _vl_passes, _vl_track, later_passes)
+from .vibrato_rows import (_VW_BEAM, _VW_BLOCK, _VW_DATA_ROOM,  # noqa: F401
+                           _VW_DELAY, _VW_FIRST_READING, _VW_RECORD_BYTES,
+                           _VW_ROW_BYTES, _VwBody, _vw_data_bytes, _vw_holds,
+                           _vw_key, _vw_repin,
                            _VW_NO_TRANSPOSE,
                            _VW_FREE, _VW_STBL, _VW_WAVE, _VwEntry, _VwLane,
                            _VwPlan, _VwPlanner, _VwPlay, _VwRow, _VwState,
                            _VwSwing, _vw_as_is, _vw_bound, _vw_fit, _vw_lag,
+                           _vw_waits,
                            _vw_lane, _vw_lanes, _vw_loops, _vw_order,
                            _vw_paths, _vw_plays, _vw_program, _vw_recut,
                            _vw_run, _vw_rung, _vw_spare, _vw_spelled,
@@ -467,6 +474,7 @@ from .wave_program import (PAIR_ENDS_FRAME, SLIDE_CUT_SHARE,
                            SLIDE_SEMITONE_MAX_CENTS,
                            SLIDE_SEMITONE_SHARE, SUBSEMITONE_SET_STEP,
                            _cut_share, _subsemitone_set_step,
+                           _set_pitch_rows, _slide_pitch_rows,
                            _gated_slide_chain,
                            _hold_wave_program_entry, _shorten_hold,
                            _slide_goals,
@@ -677,6 +685,9 @@ from .drum_tick_fall import (drum_tick_falls, held_alternations,  # noqa: F401
                              _own_fall, _row_calls, _run_of, _TF_BLOCK,
                              _TF_NAME, _TF_OTHERS, _TF_STEP, _TF_WAVE,
                              _tick_falls)
+from .late_start import (_LS_NAME, _LS_WAVE, _runs_program,  # noqa: F401
+                         short_opening,
+                         start_programs_late)
 from .gate_held_effects import (_gh_clock, _GH_DOWN, _GH_FALL,  # noqa: F401
                              _gh_goal, _GH_KEEP, _GH_LAST_UP, _GH_NAME,
                              _GH_NOISE, _GH_OCTAVE, _gh_octave, _gh_one_loop,

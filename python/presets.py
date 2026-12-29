@@ -655,6 +655,11 @@ EXCLUDED_FROM_ALWAYS = {
     # the gate (`goatwriter.gate_held_effects`). Pinned in
     # tests/test_gate_held_effects.py.
     "gate_held_effects",
+    # Per song and never a default: two absolute pitches of a wave program
+    # under half a semitone apart stand on the player's own frequencies
+    # (`goatwriter.wave_program._set_pitch_rows`). Pinned in
+    # tests/test_set_step_exact.py.
+    "set_step_exact",
     # Per song and never a default: a tied note names a clone whose vibrato
     # delay is what the player's own gate has left at the tie
     # (`goatwriter.tie_vibrato`). Pinned in tests/test_tie_vibrato.py.
@@ -1271,7 +1276,9 @@ EXCLUDED_FROM_ALWAYS = {
     # song, historical: `aud` .9460 -> .9490, `cents` .919 -> .956, `bend` .67
     # -> 1.00; `pul` 28022 -> 27821 of 30380, its docstring). Tarzan, the same
     # update from zero-page counters (historical: `aud` .9422 -> .9467, `bend`
-    # .63 -> .79, `travel` .87 -> 1.03).
+    # .63 -> .79, `travel` .87 -> 1.03). Sigma_Seven, the same update with no
+    # gate (historical: `aud` .9593 -> .9665, `bend` .65 -> .99, `tiefr` .60 ->
+    # .93; `pul` 9437 -> 9399 of 9835, h2g.vibrato_s1's docstring).
     "vibrato_phase",
     # `prev_class_firstwave`: the note-init frame shows the previous note's
     # last waveform, as the original's does (h2g.prev_class_firstwave). Per

@@ -61,7 +61,8 @@ def test_both_options_phase_notes_and_write_exact_speeds():
     rows = [blob[at + 4 * r:at + 4 * r + 4]
             for at, n in pats for r in range(n)]
     vibrato = [row for row in rows if row[2] == CMD_VIBRATO and row[3]]
-    assert len(vibrato) > 500
+    # 78 with the programs fitted: 421 of 435 notes are phased and take none
+    assert len(vibrato) > 50
     assert all(stbl[row[3] - 1][0] < 0x80 for row in vibrato)
     assert any(row[2] == CMD_SETWAVEPTR for row in rows)
 

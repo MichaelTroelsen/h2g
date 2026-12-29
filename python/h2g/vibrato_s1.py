@@ -56,9 +56,27 @@ historical): `aud` .9427 -> .9460, `bend` .64 -> .79, `travel` .87 -> 1.03,
 one-call hold of the counter at a REST's fetch: the swing through a long release
 after it (384 frames a lap) runs a frame out, worth `aud` .0003 by replay.
 
-A phased note at a row whose command column is taken (a tempo) keeps the
-record's own vibrato, and so does whatever the 255 wavetable rows have no room
-for: the programs go in by the swing they mend a row (`_Rows`).
+Sigma_Seven is the third, and its update has no gate at all (`vibrato_phase.
+_ungated`): the swing shows from every note's first frame, through its rests
+and on to the tune's end. Matched frame by frame over the whole song (65 s; the
+tune then stops), v0.5.765, historical, C:/t/sigma-seven-pitch-changes-by-record:
+180 of 181 notes and ties; frames of voices 1 and 2 over 12 cents off 3221 ->
+288 of 5484, pitch changes missed 134 and 141 -> 15 and 9, none extra before or
+after; `aud` .9593 -> .9665, `tiefr` 60 -> 93%, `bend` .65 -> .99, `travel` .68
+-> 1.05, `depth` .80 -> 1.06, `cents` .972 -> .995. `pul` falls 9437 -> 9399 of
+9835, all of it at the ties: the original's width stands still for a frame at
+each of the 56, ours did at 16 and now does at every one.
+
+* A note on a row that sets the TEMPO (eight, the re-grid's) is started from a
+  copy of its record, whose program is the note's (`TEMPO_ROW_VERIFIED`).
+  Without the name such a note keeps the record's own vibrato.
+* A row that OUR grid starts a call after the player's fetch is counted from
+  the fetch (`OWN_START_VERIFIED`; four ties).
+* A track that ends on a silent park has no note left to inherit a clone, and
+  its last loop is stopped with a `CMD_SETWAVEPTR 0` (`_parked`).
+
+Whatever the 255 wavetable rows have no room for keeps the record's own vibrato:
+the programs go in by the swing they mend a row (`_Rows`).
 """
 from typing import Callable, Dict, List, Optional, Tuple
 
@@ -66,7 +84,8 @@ from . import unison_vibrato as _uv
 from . import vibrato_phase as _vp
 from .detect import Detection
 from .goatwriter import HEADER_LEN
-from .goatwriter.constants import (CMD_SETWAVEPTR, CMD_TONEPORTA, CMD_VIBRATO,
+from .goatwriter.constants import (CMD_SETTEMPO, CMD_SETWAVEPTR,
+                                   CMD_TONEPORTA, CMD_VIBRATO,
                                    GT_FIRST_NOTE, GT_KEYOFF, GT_LAST_NOTE,
                                    GT_MAX_TABLELEN, GT_WAVE_JUMP,
                                    GT_WAVE_LAST_DELAY, GT_WAVE_NO_NOTE,
@@ -84,6 +103,19 @@ _CMD_SETWAVE = 7                                # gcommon.h
 _WAVECMD_SETWAVE = 0xF0 | _CMD_SETWAVE
 _SLIDES = (_vp.CMD_PORTAUP, _vp.CMD_PORTADOWN, CMD_VIBRATO)
 _STOP = (GT_WAVE_JUMP, 0)
+
+
+# The files whose phased note on a row that sets the tempo takes its program
+# from a record of its own, the command column being the tempo's, by PSID title.
+# Sigma_Seven's re-grid lengthens a row on eight such notes. Sanxion and Tarzan
+# keep the bytes they were measured with.
+TEMPO_ROW_VERIFIED = frozenset({"Sigma Seven"})
+# The files whose program follows the frame its row falls on in OUR song. The
+# player's row clock and the re-grid's stretch different rows (one call in 109
+# here), so a row between the two starts a call after the player's fetch or
+# before it, and a triangle counted from the row's own start is that call out
+# for the whole of the note.
+OWN_START_VERIFIED = frozenset({"Sigma Seven"})
 
 
 def loop_rows(bound: int, shift: int) -> List[tuple]:
@@ -266,8 +298,9 @@ def phase_one_call(blob: bytes, sid: SidFile, det: Detection,
         instr_at, tables_at, patt_at, pats = _layout(room)
     except ValueError:
         return blob
+    trace: dict = {}
     notes = {n["place"]: n for n in _vp.note_phases(
-        room, sid, det, slides=True, ties=True)}
+        room, sid, det, slides=True, trace=trace, ties=True)}
     if not notes:
         return blob
     count = room[instr_at]
@@ -345,6 +378,8 @@ def phase_one_call(blob: bytes, sid: SidFile, det: Detection,
             if stage:
                 left = max(0, left - (life - 1))
 
+    parked = [_parked(order, pats, room) for _at, order in orders]
+
     def quiet(seg: dict) -> bool:
         """Whether nothing on the rows up to the next note moves the pitch or
         the wavetable pointer: a loop would starve it, or lose to it."""
@@ -355,7 +390,7 @@ def phase_one_call(blob: bytes, sid: SidFile, det: Detection,
             if e["cmd"] in _SLIDES + (_CMD_SETWAVE, CMD_SETWAVEPTR) or (
                     e["cmd"] == CMD_TONEPORTA and e["data"]):
                 return False
-        return False
+        return parked[seg["v"]]
 
     def opening(seg: dict) -> Optional[Dict[int, tuple]]:
         """The waveform rows of the segment's program."""
@@ -378,13 +413,20 @@ def phase_one_call(blob: bytes, sid: SidFile, det: Detection,
         if (note is None or rows is None or not quiet(seg)
                 or seg["row"]["repeat"] != 1
                 or (not seg["tie"] and (seg["row"]["cmd"]
-                                        or seg["row"]["data"]))):
+                                        or seg["row"]["data"])
+                    and not (seg["row"]["cmd"] == CMD_SETTEMPO
+                             and sid.name in TEMPO_ROW_VERIFIED))):
             continue
         bound, shift = note["bound"], note["shift"]
         if bound < 2 or not 0 <= shift < 8:
             continue
         # The offsets past the note's own end: the triangle goes on.
         offs = [0] + [note["offsets"][j] for j in range(1, note["life"])]
+        # The calls our row starts after the player's fetch.
+        late = (ours[seg["v"]][seg["q"]] - (note["frame"] - trace["frames"][0])
+                if sid.name in OWN_START_VERIFIED else 0)
+        offs = [0] + (offs[1 + late:] if late >= 0 else
+                      [0] * -late + offs[1:])
         while len(offs) < max(rows) + 6 * bound and len(offs) > 2 * bound + 1:
             offs.append(offs[-2 * bound])
         seg["loop"] = (bound, shift)
@@ -420,7 +462,7 @@ def phase_one_call(blob: bytes, sid: SidFile, det: Detection,
             f"{frames} of {sum(n['life'] for n in notes.values())} frames, "
             f"started in the original's phase at one call a frame by "
             f"{len(table.blocks)} program(s) on {len(table.loops)} loop(s) and "
-            f"{clones} legato clone(s), {copies} pattern(s) copied, "
+            f"{clones} clone(s), {copies} pattern(s) copied, "
             f"wavetable {len(table.wtbl)}/{GT_MAX_TABLELEN} rows")
     return final
 
@@ -472,17 +514,32 @@ def _choose(offered: List[dict], segments: List[dict], table: _Rows
     return taken
 
 
+def _parked(order: bytes, pats, room: bytes) -> bool:
+    """Whether the orderlist entry the track restarts on and all after it start
+    no note and move no pitch: the tune has ended there, and nothing is left to
+    inherit a record or to be starved by a loop."""
+    entries = _uv._rows(order, pats, room)
+    entry = _vp._restart_entry(order, entries)
+    return entry is not None and not any(
+        GT_FIRST_NOTE <= note <= GT_LAST_NOTE
+        or cmd in _SLIDES + (_CMD_SETWAVE, CMD_SETWAVEPTR, CMD_TONEPORTA)
+        for _i, _p, _repeat, _trans, rows in entries[entry:]
+        for note, _ins, cmd in rows)
+
+
 def _spell(room: bytes, taken: Dict[int, int], segments: List[dict],
            lanes, orders, pats, recs: List[bytes], tables, limit: int,
            instr_at: int, patt_at: int) -> Optional[Tuple[bytes, int, int]]:
-    """`(bytes, clones, pattern copies)`: the pointers on their rows, a run's
+    """`(bytes, clones, pattern copies)`: the pointers on their rows, or on a
+    copy of the record where the row's command is the tempo's; a run's
     ties from its first phased segment on as notes of a legato clone, and the
     record named again on the first note that would inherit one. None where the
     instruments or the patterns run out."""
     table, ptbl, ftbl = tables
     count = len(recs)
     number = {(s["v"], s["q"]): j for j, s in enumerate(segments)}
-    clone_of: Dict[int, int] = {}
+    # A legato clone by its record, a note's own program by `(record, row)`.
+    clone_of: Dict[object, int] = {}
     rows_new: Dict[tuple, bytes] = {}           # place -> the row's four bytes
     for v, lane in enumerate(lanes):
         live, started = None, None              # a clone in force; the run
@@ -502,6 +559,12 @@ def _spell(room: bytes, taken: Dict[int, int], segments: List[dict],
             else:
                 if j in taken:
                     started = seg["run"]
+                    if e["cmd"]:
+                        live = clone_of.setdefault(
+                            (k, taken[j]), count + 1 + len(clone_of))
+                        rows_new[e["place"]] = bytes(
+                            (e["note"], live, e["cmd"], e["data"]))
+                        continue
                     new = (e["note"], e["ins"], CMD_SETWAVEPTR, taken[j])
                 if e["ins"]:
                     live = None
@@ -511,7 +574,18 @@ def _spell(room: bytes, taken: Dict[int, int], segments: List[dict],
                     live = None
             if new is not None:
                 rows_new[e["place"]] = bytes(new)
-        if live is not None:
+        over = _parked(orders[v][1], pats, room)
+        last = max((s["q"] for s in segments if s["v"] == v), default=None)
+        if over and number.get((v, last)) in taken:
+            # The tune is over: its last loop stops with it, on the last row
+            # that has its command column free.
+            row = next((e for e in reversed(lane[last + 1:])
+                        if e["repeat"] == 1
+                        and not (e["ins"] or e["cmd"] or e["data"])), None)
+            if row is not None:
+                rows_new[row["place"]] = bytes(
+                    (row["note"], 0, CMD_SETWAVEPTR, 0))
+        if live is not None and not over:
             # The restart's first note must not inherit it.
             tail = orders[v][1]
             entry = _vp._restart_entry(tail, _uv._rows(tail, pats, room))
@@ -562,6 +636,11 @@ def _spell(room: bytes, taken: Dict[int, int], segments: List[dict],
     for rec in recs:
         res += rec
     for k, _number in sorted(clone_of.items(), key=lambda kv: kv[1]):
+        if isinstance(k, tuple):
+            rec = bytearray(recs[k[0] - 1])
+            rec[_WAVE_AT] = k[1]
+            res += rec
+            continue
         rec = bytearray(recs[k - 1])
         still = next(s["still"] for s in segments
                      if s["k"] == k and s["tie"] and s["still"])

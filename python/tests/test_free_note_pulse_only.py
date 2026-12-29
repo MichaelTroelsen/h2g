@@ -256,8 +256,11 @@ def lightforce():
         mp.setattr(fp, "ENABLED", False)
         # `vibrato_phase` adds clones after the variant too, so it is held off.
         old, _ = _convert("Lightforce.sid", pulse_only=False,
-                          vibrato_phase=False)
-        new, lines = _convert("Lightforce.sid", vibrato_phase=False)
+                          vibrato_phase=False, vibrato_rows=False)
+        # vibrato_rows ships since v0.5.767 and writes the loop's later passes
+        # out as patterns of their own, where the flagged rows come again.
+        new, lines = _convert("Lightforce.sid", vibrato_phase=False,
+                              vibrato_rows=False)
     return old, new, lines
 
 

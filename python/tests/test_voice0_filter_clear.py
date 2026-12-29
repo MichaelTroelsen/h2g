@@ -163,7 +163,9 @@ def test_dragons_clear_rows_are_written_and_the_short_circuit_removes_them(
         song = songview.parse_sng(blob)
         rows = []
         for ti, track in enumerate(song.tracks):
-            for p in dict.fromkeys(b for b in track if b < 0xD0):
+            # Behind the $FF stands the restart position, which is no pattern.
+            order = list(track)[:list(track).index(0xFF)]
+            for p in dict.fromkeys(b for b in order if b < 0xD0):
                 pat = song.patterns[p]
                 for r in range(len(pat) // 4):
                     if pat[4 * r + 2] == CMD_SETFILTERPTR and pat[4 * r + 3]:

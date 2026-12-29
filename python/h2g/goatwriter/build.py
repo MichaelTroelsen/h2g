@@ -804,6 +804,7 @@ def _build_sng(sid: SidFile, det: Detection, tracks: List[List[int]],
     # and the tie plan then run beside the split, over its patterns, and
     # their copies take their source's instrument edits with them.
     split_with_ties = False
+    unlaid: frozenset = frozenset()     # dead records the layout leaves out
     if (phase_split is None and duty_split is None and pitch_seq
             and fmt == FORMAT_GTS5 and det.pitch_seq is not None):
         split_with_ties = bool(
@@ -829,6 +830,10 @@ def _build_sng(sid: SidFile, det: Detection, tracks: List[List[int]],
         # without them. A clone that takes no entries moves no other's
         # start, so once is enough. Food_Feud's and Mega_Apocalypse's
         # plans are made once, as they always were.
+        # The dry layout is asked a second time without the blocks of the
+        # records no pattern names, which the finished file drops
+        # (`dead_blocks`): Thundercats' table is 253 rows, 96 of them such,
+        # and had no room for two of its four clones.
         room_aware = _gw_arpeggio.pitch_seq_outer_gated(sid, det)
         no_room: set = set()
         for _pass in range(2 if room_aware else 1):
@@ -847,30 +852,38 @@ def _build_sng(sid: SidFile, det: Detection, tracks: List[List[int]],
                 for line in held:
                     log(line)
                 break
-            dry_starts: List[int] = []
-            _wavetable_layout(
-                sid, det, instr_used, effects, fmt, list(table),
-                multiplier, min_notes, lead, two_stage, sfx_drum,
-                wave_program, pitch_seq, note_rows, row_calls,
-                no_test_restart, voice_two_stage, instr_voices,
-                gate_skip, real_firstwave_instruments, arps,
-                arp_phases=(fixed_arp_phases(sid, det, tracks, patterns)
-                            if effects and det.arp_fixed_up else None),
-                arp_tie_rows=(fixed_arp_tie_rows(sid, det, tracks, patterns)
-                              if effects and det.arp_fixed_up else None),
-                pitch_phases=_gw_arpeggio.pitch_seq_phases(
-                    sid, det, tracks, patterns),
-                phase_clones=phase_split.clones,
-                phase_clone_starts=dry_starts,
-                wave_alternate=wave_alternate,
-                instr_row_calls=instr_row_calls,
-                hold_travel=not (no_test_restart
-                                 or real_firstwave_instruments),
-                tie_late=tie_late_pitch,
-                note_pitches=note_pitches, note_spans=stale_spans,
-                note_longest=note_longest)
-            failed = {(rec, res) for (rec, _c, res), at
-                      in zip(phase_split.clones, dry_starts) if not at}
+            unnamed = frozenset(_gw_dead_blocks.dead_records(
+                patterns, instr_used, lead)
+                if drop_dead_blocks and split_with_ties else ())
+            for dead in (frozenset(), unnamed) if unnamed else (frozenset(),):
+                dry_starts: List[int] = []
+                _wavetable_layout(
+                    sid, det, instr_used, effects, fmt, list(table),
+                    multiplier, min_notes, lead, two_stage, sfx_drum,
+                    wave_program, pitch_seq, note_rows, row_calls,
+                    no_test_restart, voice_two_stage, instr_voices,
+                    gate_skip, real_firstwave_instruments, arps,
+                    arp_phases=(fixed_arp_phases(sid, det, tracks, patterns)
+                                if effects and det.arp_fixed_up else None),
+                    arp_tie_rows=(
+                        fixed_arp_tie_rows(sid, det, tracks, patterns)
+                        if effects and det.arp_fixed_up else None),
+                    pitch_phases=_gw_arpeggio.pitch_seq_phases(
+                        sid, det, tracks, patterns),
+                    phase_clones=phase_split.clones,
+                    phase_clone_starts=dry_starts,
+                    wave_alternate=wave_alternate,
+                    instr_row_calls=instr_row_calls,
+                    hold_travel=not (no_test_restart
+                                     or real_firstwave_instruments),
+                    tie_late=tie_late_pitch,
+                    note_pitches=note_pitches, note_spans=stale_spans,
+                    note_longest=note_longest, dead=dead)
+                failed = {(rec, res) for (rec, _c, res), at
+                          in zip(phase_split.clones, dry_starts) if not at}
+                if not failed:
+                    unlaid = dead
+                    break
             if not failed:
                 for line in held:
                     log(line)
@@ -1644,7 +1657,7 @@ def _build_sng(sid: SidFile, det: Detection, tracks: List[List[int]],
         tie_late=tie_late_pitch,
         eor_phases=eor_phases, note_pitches=note_pitches,
         note_spans=stale_spans, note_longest=note_longest,
-        eor_span=eor_span, eor_library_out=eor_lib_out)
+        eor_span=eor_span, eor_library_out=eor_lib_out, dead=unlaid)
     # The sfx drum's one-frame bandpass, written into the filter programs of the
     # drum records. After the wavetable layout, because where the noise lands
     # is read off the laid-out block (`sfx_drum_hit_lattice`); the table is
@@ -1675,7 +1688,7 @@ def _build_sng(sid: SidFile, det: Detection, tracks: List[List[int]],
     if effects and vib_ptrs:
         blocks = [(i, wave_starts[i + lead])
                   for i in range(max(instr_used - lead, 0))
-                  if i + lead < len(wave_starts)]
+                  if i + lead < len(wave_starts) and i not in unlaid]
         for plan, starts in (
                 (duty_split.clones if duty_split is not None else [],
                  clone_starts),

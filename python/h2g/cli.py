@@ -384,6 +384,14 @@ def main(argv=None) -> int:
              "note's last row; -S2 and above, needs --format gts5. Per song. "
              "Off by default")
     parser.add_argument(
+        "--set-step-exact", action="store_true",
+        help="two absolute pitches in a row of a wave program under half a "
+             "semitone apart stand on the player's own frequencies, a slide "
+             "of a record played at one note on its own from its first call, "
+             "and a note that starts on its frame's last call opens a call "
+             "short, on -S2 and above. Needs --format gts5. Per song. Off by "
+             "default")
+    parser.add_argument(
         "--drum-note-fall", action="store_true",
         help="a drum record that alternates its waveform falls $0100 a frame "
              "from each note's second row to its last, on -S3 and above, "
@@ -1378,6 +1386,7 @@ def main(argv=None) -> int:
                           ("--tie-vibrato-delay", "tie_vibrato_delay"),
                           ("--drum-note-fall", "drum_note_fall"),
                           ("--gate-held-effects", "gate_held_effects"),
+                          ("--set-step-exact", "set_step_exact"),
                           ("--rest-park-twin", "rest_park_twin"),
                           ("--fold-transpose", "fold_transpose"),
                           ("--initial-instrument", "initial_instrument"),
@@ -1571,6 +1580,7 @@ def main(argv=None) -> int:
                       tie_vibrato_delay=args.tie_vibrato_delay,
                       drum_note_fall=args.drum_note_fall,
                       gate_held_effects=args.gate_held_effects,
+                      set_step_exact=args.set_step_exact,
                       rest_park_twin=args.rest_park_twin,
                       skip_gate=args.skip_gate,
                       real_firstwave_instruments=real_firstwave_instruments,
