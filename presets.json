@@ -1,5 +1,5 @@
 {
-  "generator": "h2g 0.5.766 presets.py",
+  "generator": "h2g 0.5.767 presets.py",
   "corpus": "..\\..\\c64server\\SIDM2\\SID\\Hubbard_Rob",
   "always": {
     "format": "gts5",
@@ -4278,12 +4278,12 @@
       "pitch_seq": true,
       "max_hard_restart": true,
       "hard_restart_frames": 3,
+      "pass_fill": true,
+      "phase_split_over_passes": true,
+      "pitch_tie_phase": true,
       "prev_class_firstwave": true,
       "rest_envelope_silence": true,
       "rest_wave_silence": true,
-      "phase_split_over_passes": true,
-      "pitch_tie_phase": true,
-      "pass_fill": true,
       "set_step_exact": true,
       "vibrato_rows": true
     },
