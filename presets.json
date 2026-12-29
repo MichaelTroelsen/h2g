@@ -506,6 +506,8 @@
       "multiplier": 3,
       "max_hard_restart": true,
       "drum_held": true,
+      "drum_note_fall": true,
+      "vibrato_phase": true,
       "drum_split_tick": true,
       "gate_off_firstwave_instruments": [
         1,
@@ -1291,7 +1293,8 @@
       "aligned_firstwave": true,
       "drum_gate_off": true,
       "pulse_phase": true,
-      "pulse_resync": true
+      "pulse_resync": true,
+      "vibrato_rows": true
     },
     "Food_Feud.sid": {
       "max_rows": 94,
@@ -2173,7 +2176,8 @@
       "regrid_floored": true,
       "row_hard_restart": true,
       "vibrato_phase": true,
-      "vibrato_resync": true
+      "vibrato_resync": true,
+      "vibrato_rows": true
     },
     "Lakers_vs_Celtics.sid": {
       "max_rows": 94,
@@ -3529,7 +3533,8 @@
       "rows": 21596,
       "multiplier": 2,
       "max_hard_restart": true,
-      "testbit_firstwave": true
+      "testbit_firstwave": true,
+      "gate_held_effects": true
     },
     "Ricochet.sid": {
       "max_rows": 128,

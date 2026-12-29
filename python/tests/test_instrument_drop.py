@@ -58,6 +58,8 @@ def _convert(name, **extra):
     opts["pulse_resync"] = False
     # So does vibrato_resync, which renumbers the wavetable and copies patterns.
     opts["vibrato_resync"] = False
+    # And vibrato_rows, which rewrites both on the finished rows.
+    opts["vibrato_rows"] = False
     opts.update(extra)
     with warnings.catch_warnings(), pytest.MonkeyPatch.context() as patch:
         warnings.simplefilter("ignore")

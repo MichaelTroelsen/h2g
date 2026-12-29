@@ -4,6 +4,10 @@ Versioning: the single source of truth is `__version__` in
 `python/h2g/__init__.py`. Bump the patch on every commit with
 `python python/bump_version.py "short description"`.
 
+## 0.5.766 — 2026-12-29
+
+- Round 77: vibrato on the rows, and drums that wait for the player's gate, 600 s aud: Rasputin .9345 -> .9379, Bump_Set_Spike .9336 -> .9377, Flash_Gordon .9504 -> .9542, Knucklebusters_3 .9540 -> .9601, Knucklebusters .9482 -> .9493, Saboteur_II .9581 -> .9590
+
 ## 0.5.765 — 2026-12-29
 
 - Round 76: drums that fall for the whole note, and ACE_II's second lap, 600 s aud: ACE_II .9562 -> .9598, Chimera .9494 -> .9512, Deep_Strike .9529 -> .9538, W_A_R .9513 -> .9520

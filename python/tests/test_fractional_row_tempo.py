@@ -147,7 +147,9 @@ def _rasputin_song():
     sys.path.insert(0, str(ROOT / "python"))
     import fidelity as F
     doc = json.loads((ROOT / "presets.json").read_text(encoding="utf-8"))
-    opts = F._preset_opts(doc, "Rasputin.sid")
+    # The last pass writes the wavetable and cuts the patterns anew
+    # (tests/test_gate_held_effects.py): what is read here is behind it.
+    opts = dict(F._preset_opts(doc, "Rasputin.sid"), gate_held_effects=False)
     return songview.parse_sng(convert(str(CORPUS / "Rasputin.sid"),
                                       log=lambda *a, **k: None, **opts))
 

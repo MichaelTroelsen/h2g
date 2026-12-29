@@ -111,7 +111,10 @@ def test_flash_gordon_voice_2_final_note_keeps_366c():
     import songview
     doc = json.loads((REPO_ROOT / "presets.json").read_text(encoding="utf-8"))
     lines = []
-    opts = dict(fidelity._preset_opts(doc, "Flash_Gordon.sid"), pack=False)
+    # vibrato_rows cuts the patterns named here anew, their notes and records
+    # unchanged (test_vibrato_rows): off.
+    opts = dict(fidelity._preset_opts(doc, "Flash_Gordon.sid"), pack=False,
+                vibrato_rows=False)
     song = songview.parse_sng(
         convert(str(CORPUS / "Flash_Gordon.sid"), log=lines.append, **opts))
     assert any("Held envelope" in ln and "1 declined" in ln

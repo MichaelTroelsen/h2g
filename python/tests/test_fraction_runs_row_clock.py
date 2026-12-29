@@ -211,7 +211,9 @@ def _rasputin_opts():
     sys.path.insert(0, str(ROOT / "python"))
     import fidelity as F
     doc = json.loads((ROOT / "presets.json").read_text(encoding="utf-8"))
-    return F._preset_opts(doc, "Rasputin.sid")
+    # The last pass writes the wavetable and cuts the patterns anew
+    # (tests/test_gate_held_effects.py): what is read here is behind it.
+    return dict(F._preset_opts(doc, "Rasputin.sid"), gate_held_effects=False)
 
 
 def _voice2_gaps(song, raw2):

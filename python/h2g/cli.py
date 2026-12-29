@@ -378,6 +378,12 @@ def main(argv=None) -> int:
              "names instead of a KEYOFF; needs --row-schedule. Per song. Off "
              "by default")
     parser.add_argument(
+        "--gate-held-effects", action="store_true",
+        help="hold a drum's fall and an octave arpeggio still on the frames "
+             "the player's outer gate skips, and end the fall before each "
+             "note's last row; -S2 and above, needs --format gts5. Per song. "
+             "Off by default")
+    parser.add_argument(
         "--drum-note-fall", action="store_true",
         help="a drum record that alternates its waveform falls $0100 a frame "
              "from each note's second row to its last, on -S3 and above, "
@@ -849,6 +855,13 @@ def main(argv=None) -> int:
              "one looping wavetable program a vibrato byte, entered with "
              "CMD_SETWAVEPTR. Needs --format gts5 and three play calls a "
              "frame. Off leaves every conversion byte-identical.")
+    parser.add_argument(
+        "--vibrato-rows", action="store_true",
+        help="play the duration-gated classic vibrato from the command "
+             "column, a CMD_VIBRATO on every free row of a swing with the "
+             "player's own step and turning points, where the wavetable "
+             "holds no program for it. Needs --format gts5 and two play "
+             "calls a frame. Off leaves every conversion byte-identical.")
     parser.add_argument(
         "--vibrato-phase", action="store_true",
         help="start each vibrating note of the first lap in the "
@@ -1364,6 +1377,7 @@ def main(argv=None) -> int:
                           ("--row-schedule-gap", "row_schedule_gap"),
                           ("--tie-vibrato-delay", "tie_vibrato_delay"),
                           ("--drum-note-fall", "drum_note_fall"),
+                          ("--gate-held-effects", "gate_held_effects"),
                           ("--rest-park-twin", "rest_park_twin"),
                           ("--fold-transpose", "fold_transpose"),
                           ("--initial-instrument", "initial_instrument"),
@@ -1413,6 +1427,7 @@ def main(argv=None) -> int:
                           ("--slide-tie-row", "slide_tie_row"),
                           ("--pulse-resync", "pulse_resync"),
                           ("--vibrato-resync", "vibrato_resync"),
+                          ("--vibrato-rows", "vibrato_rows"),
                           ("--vibrato-phase", "vibrato_phase"),
                           ("--prev-class-firstwave", "prev_class_firstwave"),
                           ("--rest-late-keyoff", "rest_late_keyoff"),
@@ -1555,6 +1570,7 @@ def main(argv=None) -> int:
                       row_schedule_gap=args.row_schedule_gap,
                       tie_vibrato_delay=args.tie_vibrato_delay,
                       drum_note_fall=args.drum_note_fall,
+                      gate_held_effects=args.gate_held_effects,
                       rest_park_twin=args.rest_park_twin,
                       skip_gate=args.skip_gate,
                       real_firstwave_instruments=real_firstwave_instruments,
@@ -1618,6 +1634,7 @@ def main(argv=None) -> int:
                       slide_tie_row=args.slide_tie_row,
                       pulse_resync=args.pulse_resync,
                       vibrato_resync=args.vibrato_resync,
+                      vibrato_rows=args.vibrato_rows,
                       vibrato_phase=args.vibrato_phase,
                       prev_class_firstwave=args.prev_class_firstwave,
                       rest_late_keyoff=args.rest_late_keyoff,

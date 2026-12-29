@@ -245,8 +245,10 @@ def test_original_noise_is_three_frames_where_a_call_after_the_fetch_is_withheld
 @needs_corpus
 @needs_presets
 def test_held_notes_point_at_the_overlay_program():
-    plain = _convert(BUMP, drum_held=False)
-    held = _convert(BUMP, drum_held=True)
+    # As `drum_held` leaves them: the passes behind it lay the table again.
+    alone = {"drum_note_fall": False, "vibrato_phase": False}
+    plain = _convert(BUMP, drum_held=False, **alone)
+    held = _convert(BUMP, drum_held=True, **alone)
     assert plain != held
     song, base = parse_sng(held), parse_sng(plain)
     wave = song.tables["WTBL"]

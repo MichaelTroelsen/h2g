@@ -165,6 +165,9 @@ def drum_note_falls(blob: bytes, sid, det, multiplier: int,
                                  share_programs, unroll_repeats)
     from . import tempo as _gw_tempo
     from .pulse_resync import _rs_read
+    if effective_gate_skip(sid):
+        from .drum_tick_fall import drum_tick_falls
+        return drum_tick_falls(blob, sid, det, multiplier, log)
     if (multiplier < FALL_MIN_CALLS or not det.effect_drum
             or not det.drum_shadow_dec or bytes(blob[:4]) != b"GTS5"
             or effective_gate_skip(sid)):

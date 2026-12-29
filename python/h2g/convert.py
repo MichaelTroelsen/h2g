@@ -67,6 +67,7 @@ from .goatwriter.drum_two_row import read_two_row, ring_two_row_drums
 from .goatwriter.tie_landing import strike_landings
 from .goatwriter.tie_vibrato import tie_onset as _tie_onset, tie_vibrato_delays
 from .goatwriter.drum_note_fall import drum_note_falls
+from .goatwriter.gate_held_effects import hold_gated_effects
 from .goatwriter.slow_step import lay_slow_steps
 from .goatwriter.pulse_lap import (lay_spare_laps, read_lap_plans,
                                    window_rows)
@@ -97,6 +98,7 @@ from .goatwriter.slide_tie_row import slide_tie_rows as _slide_tie_rows
 from .goatwriter.pulse_resync import keyoff_places as _keyoff_places
 from .goatwriter.pulse_resync import resync_pulse as _pulse_resync_pass
 from .goatwriter.vibrato_resync import resync_vibrato as _vibrato_resync_pass
+from .goatwriter.vibrato_rows import vibrato_by_rows as _vibrato_rows_pass
 from .vibrato_phase import (RESERVE_VERIFIED, continue_stalls,
                             exact_speeds_after, fd_clock_patches,
                             effective_gate_skip, lay_tie_chains,
@@ -533,6 +535,7 @@ def convert(sid_path: str, log: Logger = print,
             slide_tie_row: bool = False,
             pulse_resync: bool = False,
             vibrato_resync: bool = False,
+            vibrato_rows: bool = False,
             vibrato_phase: bool = False,
             prev_class_firstwave: bool = False,
             rest_late_keyoff: bool = False,
@@ -585,6 +588,7 @@ def convert(sid_path: str, log: Logger = print,
             row_schedule_gap: bool = False,
             tie_vibrato_delay: bool = False,
             drum_note_fall: bool = False,
+            gate_held_effects: bool = False,
             testbit_firstwave: bool = False) -> bytes:
     """Convert a .sid to .sng bytes.
 
@@ -904,6 +908,11 @@ def convert(sid_path: str, log: Logger = print,
     rests in the original's phase, period and depth on the finished song
     (`goatwriter.vibrato_resync`): one looping wavetable program a vibrato
     byte, entered by `CMD_SETWAVEPTR` on a free hold row after each fetch.
+
+    vibrato_rows plays the same vibrato from the command column where the
+    wavetable holds no program for it: a `CMD_VIBRATO` on every free row of a
+    swing, the speed and the turning point those of the player's counter on
+    that row (`goatwriter.vibrato_rows`).
 
     vibrato_phase starts each vibrating note of the first
     lap, where the wavetable has room, in the original's free-running
@@ -1412,6 +1421,18 @@ def convert(sid_path: str, log: Logger = print,
     (`goatwriter.drum_note_fall`). The programs hold one length for every
     note and step at the rate of a player whose gate stops the whole play
     routine. -S3 and above. Per song, off by default (Deep_Strike, W_A_R).
+    Behind a gate the play routine enters, a drum record of bit $01 alone
+    falls `$0100` a tick from its second row to the row before its last, and
+    the notes `drum_held` holds turn their pitch on the player's own frames
+    (`goatwriter.drum_tick_fall`; Bump_Set_Spike).
+
+    gate_held_effects holds a bit-$01 drum's fall and bit $04's octave still
+    on the frames where a play routine that returns at its outer gate runs
+    nothing, and ends the fall where the note's own rows do: `CMD_SETWAVEPTR`
+    on the rows where the record's one program and the player's part company,
+    a copy of the pattern for each phase of the gate it is played in
+    (`goatwriter.gate_held_effects`). -S2 and above. Per song, off by default
+    (Rasputin).
 
     phase_split_over_passes lets bit $10's per-note phase clones
     (`arpeggio.pitch_seq_phase_split_plan`) run on a file where the
@@ -1931,7 +1952,7 @@ def convert(sid_path: str, log: Logger = print,
     # Where the outer gate restarts, in rows, for the EOR toggle's per-note
     # phase (goatwriter.wave_eor): read here because it needs the
     # orderlists in the player's numbering, which reindexing renumbers.
-    if det.wave_eor is not None and step_clocks:
+    if (det.wave_eor is not None or gate_held_effects) and step_clocks:
         det.gate_restarts = _gw_wave_eor.gate_restart_rows(
             tracks, track_index, new_patterns, step_clocks, floor)
     # The same walk for the orderlist's `$FD a b`, which rewrites the row
@@ -3240,6 +3261,10 @@ def convert(sid_path: str, log: Logger = print,
             # its rows mid-song stalls every voice whose gatetimer the new
             # row does not reach (goatwriter.row_gatetimer).
             sng = _fit_row_gatetimers(sng, multiplier, row_ticks, log)
+        if vibrato_rows and vibrato and fmt != FORMAT_GTS2:
+            # On the finished rows, their lengths and their wavetable: it
+            # takes the command columns nobody else wanted and cuts patterns.
+            sng = _vibrato_rows_pass(sng, sid, det, multiplier, log)
         if lap_plans:
             # Last of all: they take the pattern slots every other pass left.
             first_group = (max(0, getattr(sid, "start_song", 1) - 1)
@@ -3267,6 +3292,11 @@ def convert(sid_path: str, log: Logger = print,
             # vibrato, and takes only the record numbers every other pass
             # left (the gatetimer fit wants eight on Knucklebusters).
             sng = tie_vibrato_delays(sng, sid, det, max(1, multiplier), log)
+        if gate_held_effects and effects and group_tempos:
+            # The last: it takes the wavetable rows, the command columns and
+            # the pattern numbers every other pass left.
+            sng = hold_gated_effects(sng, sid, det, multiplier,
+                                     group_tempos, log)
         return sng
 
     dwell_declined: List[bool] = []

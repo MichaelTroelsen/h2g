@@ -361,8 +361,10 @@ def _converted(name):
     import h2g.convert as C
     doc = json.loads((PYTHON_ROOT.parent / "presets.json").read_text())
     opts = fidelity._preset_opts(doc, f"{name}.sid")
-    # The arpeggio blocks are read by row number; `triangle_swing` in these
-    # presets packs the finished table and moves them.
+    # The arpeggio blocks are read by row number; the last pass
+    # (tests/test_gate_held_effects.py) keeps one octave loop of the table's,
+    # and `triangle_swing` in these presets packs the finished table.
+    opts["gate_held_effects"] = False
     if name in ("Zoids", "Hunter_Patrol",
                 "Geoff_Capes_Strongman_Challenge", "Chimera",
                 "Monty_on_the_Run"):

@@ -5072,3 +5072,16 @@ itself (`tests/test_tie_vibrato.py`).
 Each note of a drum record that alternates its waveform falls `$0100` a frame from its second
 row to its last, where the player's drum block runs on every frame. `-S3` and above, gts5 only.
 Per song: Deep_Strike and W_A_R ship it (`tests/test_drum_note_fall.py`).
+
+## `--vibrato-rows` (the player's vibrato on the rows)
+
+A duration-gated vibrato written as a `CMD_VIBRATO` on every free row of a swing, at the
+player's depth and on its running counter, where the instrument vibrato is too shallow and
+starts over at each note. gts5 only. Per song: Knucklebusters and Flash_Gordon ship it
+(`tests/test_vibrato_rows.py`).
+
+## `--gate-held-effects` (effects that stand still on a skipped frame)
+
+Holds a drum's fall and a bit-`$04` octave still on the frames where the play routine returns
+at its outer gate, and ends the fall with the note's own rows. `-S2` and above. Per song:
+Rasputin ships it (`tests/test_gate_held_effects.py`).

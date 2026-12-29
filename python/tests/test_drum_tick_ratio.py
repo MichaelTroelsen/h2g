@@ -58,7 +58,10 @@ def test_the_corpus_cap_is_lifted_only_where_a_tick_ratio_sizes_the_sweep():
 @needs_corpus
 def test_rasputin_sweeps_the_record_s_own_tick_count():
     doc = json.loads((REPO_ROOT / "presets.json").read_text(encoding="utf-8"))
-    opts = fidelity._preset_opts(doc, RASPUTIN.name)
+    # The last pass writes the wavetable and cuts the patterns anew
+    # (tests/test_gate_held_effects.py): what is read here is behind it.
+    opts = dict(fidelity._preset_opts(doc, RASPUTIN.name),
+                gate_held_effects=False)
     song = parse_sng(convert(str(RASPUTIN), log=lambda m: None, **opts))
     wave = song.tables["WTBL"]
     runs = {}

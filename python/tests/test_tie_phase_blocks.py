@@ -164,7 +164,9 @@ def _convert_capturing(name, **extra):
     captured (the lists it fills are live)."""
     import fidelity
     doc = json.loads((REPO_ROOT / "presets.json").read_text(encoding="utf-8"))
-    opts = fidelity._preset_opts(doc, name)
+    # The last pass writes the wavetable and cuts the patterns anew
+    # (tests/test_gate_held_effects.py): what is read here is behind it.
+    opts = dict(fidelity._preset_opts(doc, name), gate_held_effects=False)
     opts["tie_restart"] = True
     # `triangle_swing` (Geoff_Capes' preset) packs the finished table and
     # moves the rows the layout is read back at.

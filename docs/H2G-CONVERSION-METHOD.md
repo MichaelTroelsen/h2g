@@ -18517,3 +18517,27 @@ Pinned by `tests/test_tie_vibrato.py`, `tests/test_vibrato_phase_scheduled_rows.
 Moves the wrong way: W_A_R's first three minutes in the 600 s run .9572 -> .9559 and its `loud` .9866 -> .9858; Deep_Strike's `loud` .9872 -> .9868 (600 s); ACE_II's `depth` 1.051 -> 1.057 (600 s) and frames tied only by ours 60 -> 116 (180 s; 500 -> 374 at 600 s); Chimera's `cents` .9650 -> .9645 (180 s), over frames that were gated off before.
 
 Pinned by `tests/test_drum_note_fall.py`, `tests/test_vibrato_phase_scheduled_rows.py`, `tests/test_gate_clear_fetch_firstwave.py` and `tests/test_record_vibrato_delay.py`. (v0.5.765, historical.)
+
+### 7.NEW Vibrato row by row, and effects that stand still on a skipped frame (round 77)
+
+**A vibrato written on the rows (`vibrato_rows`).** The duration-gated vibrato moves the pitch by (counter - bound // 2) steps, from a counter that runs on through notes. Above one play call a frame our instrument vibrato rounds its depth down (on Knucklebusters to 5/8 of the player's) and starts over at every note. The pass writes a `CMD_VIBRATO` on every free row of a swing. Step and bound are the player's own; the speed and the turning point are found by simulating the packed player call by call against the player's counter. Knucklebusters and Flash_Gordon ship it. Rows carry the first lap's counter, so later laps can lose: Deep_Strike and Dragons_Lair_Part_II do and are not keyed.
+
+**A gate that skips the whole play routine holds the effects too (`gate_held_effects`).** Rasputin's `$C012` leaves the play routine one call in R+1, and the orderlist's `$FE nn` sets R. The drum's fall and bit `$04`'s octave step once a working call, and the fall ends where the note's own rows do; a wavetable program is one fixed length. The last pass writes `CMD_SETWAVEPTR` on the rows where the two part company, with a copy of the pattern for each phase of the gate. Missing/extra pitch changes over ten minutes, by voice: 28/67, 1217/225, 70/62 -> 20/67, 266/120, 28/36.
+
+**Bump_Set_Spike's drums fall a step a tick (`drum_note_fall`, `goatwriter/drum_tick_fall.py`).** Its drum block `$B34B` stands behind the gate the play routine enters, so it runs once a tick, from the second row to the row before the last. With `vibrato_phase` beside it, the wavetable is first said in fewer rows.
+
+**A tie reloads the vibrato delay and leaves the program running** (gplay.c:352-354). `fit_programs` adds to a record's delay for the note rows it leaves out, which is too long behind a tie. A program that a tie runs under, or loads again, now keeps its rows, for the callers that ask (`keep_tied`, `mixed`). That gave Saboteur_II the room for all its reachable tie chains (`FIT_PROGRAMS_VERIFIED`).
+
+| Song | aud, 180 s | aud, 600 s | aud, 180-600 s |
+|---|---|---|---|
+| Rasputin | .9377 -> .9414 | .9345 -> .9379 | .9333 -> .9366 |
+| Bump_Set_Spike | .9347 -> .9383 | .9336 -> .9377 | .9331 -> .9373 |
+| Flash_Gordon | .9504 -> .9542 | .9504 -> .9542 | .9512 -> .9543 |
+| Knucklebusters | .9482 -> .9493 | .9482 -> .9493 | .9518 -> .9535 |
+| Knucklebusters_1 | .9452 -> .9456 | .9429 -> .9434 | .9424 -> .9428 |
+| Knucklebusters_3 | .9540 -> .9601 | .9540 -> .9601 | ends sooner |
+| Saboteur_II | .9581 -> .9590 | .9581 -> .9590 | .9577 -> .9603 |
+
+Moves the wrong way: Knucklebusters' `tiefr` .8412 -> .8319 (tied frames only ours 272 -> 414; most lie where the original is within 10 cents of a note-name boundary) and its `loud` .9863 -> .9855; Knucklebusters_1's `cents` .9394 -> .9370 (600 s); Flash_Gordon's tied frames only ours 73 -> 946, against 2118 -> 1317 only the original's; Bump_Set_Spike's slides 10072 -> 10184 (original 9863) and reversals 1.003 -> 1.009 (180 s); Rasputin's tie ratio 1.002 -> 1.007 (180 s) and one instrument's `hold` (600 s); Saboteur_II's reversals .999 -> .995.
+
+Pinned by `tests/test_vibrato_rows.py`, `tests/test_gate_held_effects.py`, `tests/test_drum_tick_fall.py` and `tests/test_vibrato_phase_tie_room.py`. (v0.5.766, historical.)

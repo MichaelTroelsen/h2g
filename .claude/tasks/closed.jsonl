@@ -2301,3 +2301,7 @@
 {"id":"lion-heart-extra-pitch-changes-under-the-row-gap","title":"Lion_Heart: where the surplus pitch steps come from when rows follow the player","closed_by":"2c9a1b3","reason":"Round 76 joined (runs.jsonl); merged for the landing after v0.5.764."}
 {"id":"deep-strike-missing-vibrato-steps","title":"Deep_Strike plays about half the depth of its wobble","closed_by":"2c9a1b3","reason":"Round 76 joined (runs.jsonl); merged for the landing after v0.5.764."}
 {"id":"ace-ii-second-lap-phase-copies","title":"ACE_II: keep the first-lap gain without replaying it wrongly in lap two","closed_by":"2c9a1b3","reason":"Round 76 joined (runs.jsonl); merged for the landing after v0.5.764."}
+{"id":"saboteur-ii-own-pitch-tie-chains","title":"Saboteur_II: a tie to the same pitch says its vibrato phase","closed_by":"24038ab","reason":"Round 77 joined (runs.jsonl); merged for the landing after v0.5.765."}
+{"id":"rasputin-pitch-changes-by-record","title":"Rasputin: which notes are at the wrong pitch, and why","closed_by":"24038ab","reason":"Round 77 joined (runs.jsonl); merged for the landing after v0.5.765."}
+{"id":"bump-set-spike-pitch-changes-by-record","title":"Bump_Set_Spike: missing slides or missing wobble, sorted by instrument","closed_by":"24038ab","reason":"Round 77 joined (runs.jsonl); merged for the landing after v0.5.765."}
+{"id":"knucklebusters-travel-and-depth-shortfall","title":"Knucklebusters moves its pitch only three fifths as far as the original","closed_by":"24038ab","reason":"Round 77 joined (runs.jsonl); merged for the landing after v0.5.765."}

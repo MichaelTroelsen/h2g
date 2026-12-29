@@ -364,6 +364,16 @@ from .vibrato_resync import (_VR_DOWN, _VR_NAME, _VR_PITCH, _VR_STBL, _VR_UP,  #
                              _vr_on_grid, _vr_order, _vr_slide_rows,
                              _vr_slides, _vr_speed, _vr_split, _vr_still_ties,
                              _vr_swings, resync_vibrato)
+from .vibrato_rows import (_VW_BEAM, _VW_BLOCK, _VW_DELAY,  # noqa: F401
+                           _VW_NO_TRANSPOSE,
+                           _VW_FREE, _VW_STBL, _VW_WAVE, _VwEntry, _VwLane,
+                           _VwPlan, _VwPlanner, _VwPlay, _VwRow, _VwState,
+                           _VwSwing, _vw_as_is, _vw_bound, _vw_fit, _vw_lag,
+                           _vw_lane, _vw_lanes, _vw_loops, _vw_order,
+                           _vw_paths, _vw_plays, _vw_program, _vw_recut,
+                           _vw_run, _vw_rung, _vw_spare, _vw_spelled,
+                           _vw_step, _vw_swing, _vw_track, _vw_unpin, _vw_write,
+                           vibrato_by_rows)
 from .pre_note_hr import (HR_LEAD_FRAMES, HR_MIN_NOTE_FRAMES,  # noqa: F401
                           delay_rows, find_hr_pair, hr_block, min_note_rows,
                           onset_calls, program_calls, write_pre_note_hr,
@@ -662,6 +672,21 @@ from .drum_note_fall import (FALL_MIN_CALLS, drum_note_falls,  # noqa: F401
                              _FallAsk, _FallDrum, _frame_rows, _NF_ALTERNATES,
                              _NF_KEEP, _NF_NAME, _NF_STEP, _NF_WAVE,
                              _rows_reached)
+from .drum_tick_fall import (drum_tick_falls, held_alternations,  # noqa: F401
+                             tick_fall_block, tick_fall_loop, _dead_from,
+                             _own_fall, _row_calls, _run_of, _TF_BLOCK,
+                             _TF_NAME, _TF_OTHERS, _TF_STEP, _TF_WAVE,
+                             _tick_falls)
+from .gate_held_effects import (_gh_clock, _GH_DOWN, _GH_FALL,  # noqa: F401
+                             _gh_goal, _GH_KEEP, _GH_LAST_UP, _GH_NAME,
+                             _GH_NOISE, _GH_OCTAVE, _gh_octave, _gh_one_loop,
+                             _gh_opens, _GH_OTHERS, _gh_records, _gh_rows,
+                             _gh_runs, _gh_spelled, _GH_STEP, _GH_STOP,
+                             _gh_trimmed, _gh_turns, _GH_UNIT, _GH_UP,
+                             _GH_WAVE, _gh_whole_steps, _gh_wrong, _GhAsk,
+                             _GhClock, _GhLaid, _GhNote, _GhPass, _GhRecord,
+                             _GhRunning, _GhVoice, GATE_HELD_MIN_CALLS,
+                             hold_gated_effects, octave_loop, octave_loops)
 from .tie_landing import (_AD, _GATETIMER, _SR, _WAVE,  # noqa: F401
                           _legato_firstwave, strike_landings)
 from .lo_run import (LEAD, LoRunSim, MOST_LAPS, RunLoop,  # noqa: F401

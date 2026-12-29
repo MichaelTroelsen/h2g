@@ -141,12 +141,15 @@ def test_record_row_calls_order():
     assert _record_row_calls(None, 3, 99) == 99
 
 
-def _converted(name):
+def _converted(name, **over):
     import fidelity
     from h2g.convert import convert
     doc = json.loads((PYTHON_ROOT.parent / "presets.json").read_text())
+    # The last pass says the falls again (tests/test_gate_held_effects.py):
+    # the sweeps read here are what it is given.
     sng = convert(str(CORPUS / f"{name}.sid"), log=lambda m: None,
-                  **fidelity._preset_opts(doc, f"{name}.sid"))
+                  **dict(fidelity._preset_opts(doc, f"{name}.sid"),
+                         **{"gate_held_effects": False, **over}))
     return sng[0] if isinstance(sng, tuple) else sng
 
 
@@ -166,7 +169,9 @@ def _sweep(song, number):
 @needs_corpus
 def test_bump_set_spike_tune_sweep_is_sized_by_its_own_rows():
     import songview
-    s = songview.parse_sng(_converted("Bump_Set_Spike"))
+    # The record's own sweep, which `drum_note_fall` takes out again
+    # (tests/test_drum_tick_fall.py).
+    s = songview.parse_sng(_converted("Bump_Set_Spike", drum_note_fall=False))
     ad, sr, steps = _sweep(s, 1)
     assert (ad, sr) == (0x0F, 0x0C)
     # 10-call rows in the start subtune, 8 in subtune 1 (the shortest, which

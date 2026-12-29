@@ -143,9 +143,11 @@ def _preset_convert(name, log=None, **over):
     opts = _preset_opts(doc, name)
     # pulse_resync runs last, and copies patterns while the song has room: the
     # drops' two arms leave it different room. Off in both, and so is
-    # vibrato_resync, which joins and copies patterns after it.
+    # vibrato_resync, which joins and copies patterns after it, and
+    # vibrato_rows, which cuts them anew.
     opts["pulse_resync"] = False
     opts["vibrato_resync"] = False
+    opts["vibrato_rows"] = False
     opts.update(over)
     with pytest.MonkeyPatch.context() as patch:
         # The mid-song row pass (goatwriter.row_gatetimer) is last of all and

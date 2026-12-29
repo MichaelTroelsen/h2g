@@ -488,6 +488,14 @@ voice's mean pitch error falls 7.7 -> 1.7 cents and 11.9 -> 2.4 on the first
 and the last. The step is the gap above the note where the player's is the gap
 below (`$C1FF`), 1.06 times too deep, as Delta's is.
 
+**The room, and the passes behind the first** (`_phase_entry_room`,
+`ENTRY_ROOM_VERIFIED`). Bump_Set_Spike's table was full, its bounds are held by
+no explicit cycle of its grid's three ticks, and voice 2's loop comes back two
+steps of a cycle of six on, so the classes of the first pass were wrong in the
+two after it. Its programs in the rows they need, `held_stair`'s loop for what
+the explicit ones leave and three passes written out: frames of voice 2 within
+10 cents, over ten minutes, .556 -> .910 (historical, v0.5.764 and the change).
+
 **Thrust: two play flags behind the gate** (`READ_PLAY_FLAGS`,
 `_ENTRY_PLAY_FLAGS`; `EntryClock.flags`). Its `$0820`/`$0821` test stands where
 the others have the new-song `BIT`, and has no new-song path. With it read, the
@@ -561,6 +569,26 @@ Measured with all of it (0.5.763 tree, historical, C:/t/ace-ii-second-lap-
 phase-copies): 1074 of 1320 notes of the two laps in phase; `aud` .9570 -> .9593
 at `-t 180`; at `-t 600` .9562 -> .9598, minutes 0-3 .9577 -> .9591 and 3-10
 .9558 -> .9599. With the first lap's classes alone minutes 3-10 lost .0003.
+
+**Tie chains need rows** (`FIT_PROGRAMS_VERIFIED`, `TIE_RUNS_VERIFIED`;
+Saboteur_II). With the tie runs alone 14 of its 29 own-pitch ties said a
+chain: 7 sat behind three tie classes the full wavetable (255 rows) had no
+room for (a run says all its chains or none), and 8 are record `$10`'s: each
+of its two runs ends on a tie in the next pattern, which `tie_runs` does not
+follow, and none of its classes is laid. The song's own programs
+said in the fewest rows (`_fitted`; 177 -> 108) make room for all 21 ties of
+the 7. A tie reloads the instrument's vibrato delay and does not restart its
+wavetable (gplay.c:352-354), so the delay `fit_programs` adds for the note
+rows it leaves out is too long behind one: the pitch was two calls late from
+call 4517. A tied program of a swinging record keeps its rows (`keep_tied`),
+and every register then equals the unfitted song's on 40000 play calls (the
+fits ACE_II and Thrust already had are equal without it, and keep their
+bytes). The 8 stay: record `$10`'s ten held segments are eight classes over a
+21-row loop of their own, and 10 rows are free. Measured (historical, v0.5.764 with round 76,
+C:/t/saboteur-ii-own-pitch-tie-chains): notes in phase 161 -> 181 of 297;
+`aud` .9581 -> .9590, `tie` .954 -> .985, `travel` .92 -> .98, `bend` .79 ->
+.87, `depth` .59 -> .81, `cents` .944 -> .950, `vib` .999 -> .995; minutes 3
+on .9577 -> .9603. The tie runs without the rows: `aud` .9587.
 """
 import copy
 import dataclasses
@@ -897,7 +925,13 @@ LOOP_SETS = 6
 # A note tied to its own pitch (`compact`): the tie row says the chain itself
 # (`tie_runs`, `lay_tie_chains`). False leaves such notes their record's own.
 TIE_RUNS = True
-TIE_RUNS_VERIFIED = frozenset({"ACE II"})
+TIE_RUNS_VERIFIED = frozenset({"ACE II", "Saboteur II"})
+# A scheduled song with no loop to settle has its own programs said in the
+# fewest rows before the classes are laid (`_fitted`), for the rows its tie
+# chains want. False leaves the programs as written
+# (tests/test_vibrato_phase_tie_room.py).
+FIT_PROGRAMS = True
+FIT_PROGRAMS_VERIFIED = frozenset({"Saboteur II"})
 # The program time a chain a tie row says starts on: its row's own first call.
 _TIE_CALL = -1
 CMD_PORTAUP, CMD_PORTADOWN = 1, 2           # gcommon.h
@@ -964,6 +998,13 @@ LATE_WEIGHT = 0.25
 STEM_NULLS = 4
 # The entries an orderlist holds with its `$FF` (gcommon.h MAX_SONGLEN).
 GT_MAX_SONG_LEN = 254
+# The songs behind an entered gate whose classes are laid by
+# `_phase_entry_room`. Bump_Set_Spike: two bounds the grid's three ticks hold
+# no explicit cycle of, a full wavetable, and a loop that comes back to voice
+# 2 in another phase.
+ENTRY_ROOM_VERIFIED = frozenset({"Bump Set Spike"})
+# `CMD_SETTEMPO` from here on sets one voice (gplay.c:499), below 3 a funktempo.
+_TEMPO_ONE_VOICE = 0x80
 _SR_AT = 1                      # record byte: sustain/release
 _PITCH_COMMANDS = (CMD_PORTAUP, CMD_PORTADOWN, CMD_TONEPORTA, CMD_VIBRATO)
 _SLIDE_COMMANDS = (CMD_PORTAUP, CMD_PORTADOWN, CMD_TONEPORTA)
@@ -2846,8 +2887,8 @@ def share_programs(blob: bytes, drums_own: bool = False) -> bytes:
     return bytes(res + out[patt_at:])
 
 
-def _fitted(blob: bytes, sid: SidFile, det: Detection, multiplier: int
-            ) -> bytes:
+def _fitted(blob: bytes, sid: SidFile, det: Detection, multiplier: int,
+            keep_tied: bool = False) -> bytes:
     """`blob` with its wavetable programs in the fewest rows (`fit_programs`),
     for rows of the player's own lengths: any number of them ends less than a
     frame off as many mean ones."""
@@ -2857,32 +2898,43 @@ def _fitted(blob: bytes, sid: SidFile, det: Detection, multiplier: int
         return blob
     drums_own = getattr(det, "drums_own", False)
     return share_programs(fit_programs(
-        share_programs(blob, drums_own), int(row * multiplier), multiplier),
-        drums_own)
+        share_programs(blob, drums_own), int(row * multiplier), multiplier,
+        keep_tied), drums_own)
 
 
-def fit_programs(blob: bytes, row_calls: int, slack: int = 0) -> bytes:
+def fit_programs(blob: bytes, row_calls: int, slack: int = 0,
+                 keep_tied: bool = False, mixed: bool = False) -> bytes:
     """`blob` with each wavetable program said in the fewest rows that play the
     same (`held_stair.fit_program`): a song whose rows are all `row_calls`
     calls long, else unchanged. `slack`: the calls a stretch of them may be off.
+    `mixed`: a song whose subtunes have rows of other lengths too.
 
     How long a program runs is the longest stretch from what starts it, a note
     that is no tie or a `CMD_SETWAVEPTR` row, to the next such note, over every
     orderlist and across its restart. A record with a vibrato of its own keeps
-    its rows (a waveform row on the note clears `vibtime`)."""
+    its rows (a waveform row on the note clears `vibtime`).
+
+    `keep_tied`: nor is a swinging record's program said again where a tie
+    runs under it and it would leave note rows out."""
     instr_at, tables_at, patt_at, pats = _layout(blob)
     wtbl, ptbl, ftbl, stbl = _read_tables(blob, tables_at, patt_at)
     at_cmd = [start + r * 4 + 3 for start, nrows in pats for r in range(nrows)
               if blob[start + r * 4 + 2] == CMD_SETWAVEPTR
               and blob[start + r * 4 + 3]]
-    if any(blob[start + r * 4 + 2] == CMD_SETTEMPO
-           and blob[start + r * 4 + 3] != row_calls
-           for start, nrows in pats for r in range(nrows)):
-        return blob
+    tempos = {blob[start + r * 4 + 3] for start, nrows in pats
+              for r in range(nrows) if blob[start + r * 4 + 2] == CMD_SETTEMPO}
+    if tempos - {row_calls}:
+        if not mixed or min(tempos) < 3 or max(tempos) >= _TEMPO_ONE_VOICE:
+            return blob
+        # What a program is long by is counted in the longest row, what it is
+        # early by in the shortest.
+        tempos.add(row_calls)
+    least, most = min(tempos | {row_calls}), max(tempos | {row_calls})
     recs = [instr_at + 1 + k * _RECORD_LEN for k in range(blob[instr_at])]
     longest: Dict[int, int] = {}            # program -> calls, `_LONG` no end
     quiet: Dict[int, int] = {}              # ... -> the pitch is left alone
     still: Dict[int, int] = {}              # ... -> and so is `vibtime`
+    tied: set = set()           # programs a tie runs under, or loads again
     for _span, order in zip(*_tracks_of(blob)):
         lane: List[tuple] = []
         entries = _uv._rows(bytes(order), pats, blob)
@@ -2903,10 +2955,14 @@ def fit_programs(blob: bytes, row_calls: int, slack: int = 0) -> bytes:
             for ptr, began in live.items():
                 longest[ptr] = max(longest.get(ptr, 0),
                                    _LONG if row is None
-                                   else (row - began) * row_calls + slack)
+                                   else (row - began) * most + slack)
 
         for r, (n, k, c, data) in enumerate(lane):
             cur = k or cur
+            if GT_FIRST_NOTE <= n <= GT_LAST_NOTE and c == CMD_TONEPORTA:
+                tied.update(live)
+                if cur <= len(recs):
+                    tied.add(blob[recs[cur - 1] + _WAVE_AT])
             if GT_FIRST_NOTE <= n <= GT_LAST_NOTE and c != CMD_TONEPORTA:
                 ended(r)
                 live = {}
@@ -2923,7 +2979,7 @@ def fit_programs(blob: bytes, row_calls: int, slack: int = 0) -> bytes:
                     for calls in ((still,) if c == CMD_VIBRATO and not data
                                   else (still, quiet)):
                         calls[ptr] = min(calls.get(ptr, _LONG),
-                                         (r - began) * row_calls - slack)
+                                         (r - began) * least - slack)
         else:
             ended(None)
     entered = {blob[at] for at in at_cmd}
@@ -2937,7 +2993,8 @@ def fit_programs(blob: bytes, row_calls: int, slack: int = 0) -> bytes:
     for start in entered - set(named):
         got = _gw_held.unwind(wtbl, start)
         cut = (_gw_held.split_run(got[0], row_calls)
-               if got is not None and got[1] is None else None)
+               if got is not None and got[1] is None and least == most
+               else None)
         if cut is not None and all(
                 r + cut[1] < nrows and not any(
                     blob[at + (r + q) * 4 + 2] or blob[at + (r + q) * 4 + 3]
@@ -2966,11 +3023,16 @@ def fit_programs(blob: bytes, row_calls: int, slack: int = 0) -> bytes:
                        _gw_held.swing_call(got[0], min(swings)))
         fitted = _gw_held.fit_program(
             *got, None if swings else longest.get(start), calm)
-        if len(fitted[0]) < len(got[0]):
+        # A tie reloads `vibdelay` and leaves the program running
+        # (gplay.c:352-354, player.s `mt_newnoteinit`): the delay made good
+        # for the note rows left out would be too long behind it.
+        more = (_gw_held.notes_said(got[0]) - _gw_held.notes_said(fitted[0])
+                if swings else 0)
+        if (len(fitted[0]) < len(got[0])
+                and not ((keep_tied or mixed) and more and start in tied)):
             said[start] = fitted
             if swings:
-                delay_more[start] = (_gw_held.notes_said(got[0])
-                                     - _gw_held.notes_said(fitted[0]))
+                delay_more[start] = more
             continue
         at = start                          # as it is, its jumps with it
         while at not in reach:
@@ -3741,10 +3803,16 @@ def settle_laps(blob: bytes, sid: SidFile, det: Detection) -> Optional[bytes]:
     bring it back to one course: ACE_II's voice 0 starts its second pass in
     another phase, is on the first one's course from frame 7991 of it, and so
     starts its third where it started its second. Two passes are then the
-    whole tune."""
+    whole tune.
+
+    Behind an entered gate the counter steps once a tick and a row is a whole
+    number of them, so its state alone says where a pass starts
+    (Bump_Set_Spike's voice 2: two steps of a cycle of six a pass, three
+    passes)."""
     read = read_subtune(blob, sid)
+    entry = _entry_clock(sid, read[0]) if read is not None else None
     clock = _clock_cells(sid, read[0]) if read is not None else None
-    if read is None or clock is None:
+    if read is None or clock is None and entry is None:
         return None
     sub = read[1]
     spans, tracks = _tracks_of(blob)
@@ -3775,13 +3843,20 @@ def settle_laps(blob: bytes, sid: SidFile, det: Detection) -> Optional[bytes]:
             note_phases(trial, sid, det, trace=trace)
             frames, after = trace["frames"], trace["after"][v]
             held = trace["held"][v]
-            ticks = _clock_ticks(clock, frames[ends] + 1)
-            last, then = ((ticks[f], after.get(f - 1, after.get(f)))
-                          for f in (frames[ends - per], frames[ends]))
-            if last == then and held[ends - per] in (None, held[ends]):
+            ticks = ([None] * (frames[ends] + 1) if entry is not None
+                     else _clock_ticks(clock, frames[ends] + 1))
+            passes = (len(order) - back) // len(loop)
+            states = [(ticks[f], after.get(f - 1, after.get(f)))
+                      for f in (frames[ends - per * j]
+                                for j in range(passes + 1))]
+            # The pass that started as the next one would, the last first.
+            to = next((j for j in range(1, passes + 1)
+                       if states[j] == states[0]
+                       and held[ends - per * j] in (None, held[ends])), None)
+            if to is not None:
                 if order != body:
                     settled[t] = order + bytes((GT_ORDER_RESTART,
-                                                len(order) - len(loop)))
+                                                len(order) - to * len(loop)))
                 break
             order += loop
     return laid(settled) if settled else None
@@ -3830,6 +3905,9 @@ def phase_classic_vibrato(blob: bytes, sid: SidFile, det: Detection,
             built = _phase_first_lap(room, sid, det, multiplier, log,
                                      held=True)
             return blob if built == room else built
+        if sid.name in ENTRY_ROOM_VERIFIED:
+            return _phase_entry_room(blob, room, sid, det, multiplier, clock,
+                                     read[1], log)
         room = unroll_repeats(room, read[1])
         out, most, said = room, 0.0, []
         for one_loop in (False, True):
@@ -3854,9 +3932,41 @@ def phase_classic_vibrato(blob: bytes, sid: SidFile, det: Detection,
             settled = _fitted(settled, sid, det, multiplier)
             out = _phase_with_joins(settled, sid, det, multiplier, log)
             return blob if out == settled else out
+        if (FIT_PROGRAMS and sid.name in FIT_PROGRAMS_VERIFIED
+                and own_rows_compact(sid, det, multiplier)):
+            fitted = _fitted(blob, sid, det, multiplier, keep_tied=True)
+            out = _phase_with_joins(fitted, sid, det, multiplier, log)
+            return blob if out == fitted else out
         return _phase_with_joins(blob, sid, det, multiplier, log)
     out = _phase_first_lap(longer, sid, det, multiplier, log)
     return blob if out == longer else out
+
+
+def _phase_entry_room(blob: bytes, room: bytes, sid: SidFile, det: Detection,
+                      multiplier: int, clock: EntryClock, subtune: int,
+                      log: Optional[Callable[[str], None]] = None) -> bytes:
+    """`blob` with the classes of a player that enters its gate laid in two
+    goes, in the rows `fit_programs` leaves of `room` and over every pass of
+    the orderlists that starts in a phase of its own (`settle_laps`).
+
+    The explicit triangle first, one loop a record's bound and shift, for the
+    records whose cycle is a whole number of the grid's patterns; then
+    `held_stair`'s loop, which holds any bound, for what is left. Each go reads
+    the song the one before it wrote: a class's record has no vibrato of its
+    own any more, so no note is taken twice."""
+    drums_own = getattr(det, "drums_own", False)
+    calls = Fraction(clock.frames * multiplier * (clock.skip + 1), clock.skip)
+    if calls.denominator != 1:
+        return blob
+    room = unroll_repeats(share_programs(
+        fit_programs(room, int(calls), mixed=True), drums_own), subtune)
+    room = settle_laps(room, sid, det) or room
+    out = room
+    for held in (False, True):
+        built = _phase_first_lap(out, sid, det, multiplier, log,
+                                 one_loop=not held, held=held)
+        out = built if built == out else share_programs(built, drums_own)
+    return blob if out == room else out
 
 
 def _phase_with_joins(blob: bytes, sid: SidFile, det: Detection,

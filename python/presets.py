@@ -650,6 +650,11 @@ EXCLUDED_FROM_ALWAYS = {
     # falls for its own length, at the player's rate
     # (`goatwriter.drum_note_fall`). Pinned in tests/test_drum_note_fall.py.
     "drum_note_fall",
+    # Per song and never a default: a drum's fall and an octave stand still on
+    # the frames the outer gate skips, one spelling of a pattern per phase of
+    # the gate (`goatwriter.gate_held_effects`). Pinned in
+    # tests/test_gate_held_effects.py.
+    "gate_held_effects",
     # Per song and never a default: a tied note names a clone whose vibrato
     # delay is what the player's own gate has left at the tie
     # (`goatwriter.tie_vibrato`). Pinned in tests/test_tie_vibrato.py.
@@ -1236,6 +1241,11 @@ EXCLUDED_FROM_ALWAYS = {
     # finished song (h2g.goatwriter.vibrato_resync). Off by default and per
     # song; not in FIDELITY_TOGGLES. A song entry `"vibrato_resync": true`.
     "vibrato_resync",
+    # `vibrato_rows`: the duration-gated classic vibrato as a `CMD_VIBRATO` on
+    # every free row of a swing, at the player's depth and on its counter, on
+    # the finished song (h2g.goatwriter.vibrato_rows). Off by default and per
+    # song; not in FIDELITY_TOGGLES. A song entry `"vibrato_rows": true`.
+    "vibrato_rows",
     # `vibrato_phase`: each vibrating note of a classic-vibrato file the
     # wavetable has room for starts in the original's free-running triangle
     # phase (h2g.vibrato_phase): an instrument clone per (record, zero-speed
