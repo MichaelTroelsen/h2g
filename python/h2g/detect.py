@@ -297,6 +297,9 @@ class Detection:
     # `convert(drum_alt_sweep=...)`: the same fall with no wavetable headroom
     # held back, taken only where the plain table has room (W_A_R_Preview).
     drum_alt_sweep: bool = False
+    # `convert(arp_gate_lattice=...)`: the wavetable's steps on
+    # the outer gate's passing calls (`goatwriter.gate_lattice`).
+    arp_gate_lattice: bool = False
     # The drum block spells its decrement `DEC shadow,X` straight after the
     # duration compare (`DRUM_SHADOW_DEC_SHAPE`, Lightforce `$F3E5`), so the
     # FIRST sweeping frame already reaches the chip. Warhawk's spelling stores

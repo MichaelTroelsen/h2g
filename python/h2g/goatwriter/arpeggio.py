@@ -1592,7 +1592,8 @@ def pitch_seq_lap_tracks(sid: SidFile, det: Detection,
     A track of `keep` is left as it is: `regrid_phase_passes` writes that
     loop out once a pass of the skip counter (`regrid_passes.pass_tracks`),
     and laps here would leave it no room -- its long rows would then replay
-    the first pass's (Trans-Atlantic: gate .968 -> .928 at 600 s)."""
+    the first pass's (Trans-Atlantic: gate .968 -> .928 at 600 s). `convert`
+    writes voice 0's laps out ahead of that pass (`det.voice_laps`)."""
     records = pitch_seq_records(sid, det, lead, instr_used)
     if not records or not pitch_seq_note_phases(sid, det, tracks, patterns):
         return tracks
@@ -3864,7 +3865,8 @@ def ticked_nibble_arp_entries(frame0: List[int], frame0_r: List[int],
                               arp_rel: int, half_calls: int,
                               first_up: bool, first_calls: int,
                               start: int, budget: int,
-                              multiplier: int = 1) -> Optional[tuple]:
+                              multiplier: int = 1,
+                              split: bool = False) -> Optional[tuple]:
     """The nibble dialect's ticked arpeggio with the alternation THROUGH the tick.
 
     **The original's alternation does not wait for the noise tick.** The drum
@@ -3903,6 +3905,9 @@ def ticked_nibble_arp_entries(frame0: List[int], frame0_r: List[int],
     (task decide-thrust-unconditional-split-tick; it was `convert(
     drum_split_tick=...)` on Bump_Set_Spike alone, v0.5.677): Thrust,
     International_Karate and Kentilla move with it.
+
+    `split` (`arp_gate_lattice`) cuts the straddling run at that boundary, for
+    one entry: Bump_Set_Spike's `$090A` holds one half through the whole tick.
     """
     # `half_calls` may be a `nibble_arp_half_cycle`: the halves after the
     # first run take its lengths in turn, and the loop is all of them.
@@ -3913,7 +3918,9 @@ def ticked_nibble_arp_entries(frame0: List[int], frame0_r: List[int],
     left, right = list(frame0), list(frame0_r)
     t, up, run, k = 0, first_up, first_calls, 0
     while t < tick_calls:
-        for lo, hi, wave in ((t, min(t + run, tick_calls), noise),
+        end = min(t + run, tick_calls)
+        cut = (multiplier if split and t < multiplier < end else end)
+        for lo, hi, wave in ((t, cut, noise), (cut, end, noise),
                              (tick_calls, t + run, tail)):
             if hi <= lo:
                 continue

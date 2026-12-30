@@ -18590,3 +18590,28 @@ Pinned by `tests/test_vibrato_row_laps.py`, `tests/test_vibrato_s1_ungated.py`, 
 Moves the wrong way: Crazy_Comets' slides 7269 -> 7887 at 600 s (original 7152) and travel .98 -> 1.09 at 180 s, where the original's pitch changes it misses go 1812 -> 240 and its extra ones 855 -> 871; Wiz's travel .94 -> 1.13 at 180 s (.87 -> 1.09 at 600 s) and tie ratio 1.11 -> 1.14, where missed changes go 12 -> 8 and extra ones stay 1 (Goattracker's step is the semitone above the note, the player's the one below); Pygmies_Revenge's travel 1.0248 -> 1.0251; Nineteen's slides 3559 -> 3558 (original 4335); Commando_2's `aud` .9277 -> .9275 at 600 s, its registers unchanged from frame 8 on. Held: Hollywood_or_Bust's `call_pitch` (600 s `aud` .9458 -> .9430) and two further Pygmies_Revenge vibrato patches (missed changes 7326 -> 8475).
 
 Pinned by `tests/test_call_pitch.py`, `tests/test_pitch_seq_laps.py`, `tests/test_vibrato_long_patterns.py` and `tests/test_drum_frame_fall.py`. (v0.5.768, historical.)
+
+### 7.NEW Pitch sorted by record: whose clock a step is on (round 80)
+
+**Ninja (`gate_swing`, `gate_slide`, `goatwriter/gate_ticks.py`).** `$C806` runs the voices on three calls of four. The global triangle (`$C811`, folded at `$C9A0`) and the slides (`$CA97`) step once a tick; `CMD_VIBRATO` stepped every call, around the note, and a slide command started on row 2. Both are now wavetable programs on the player's ticks.
+
+**Thrust (`arp_gate_lattice`, `goatwriter/gate_lattice.py`).** Its gate skips one frame in ten, so at -S3 a step is 3, 3, 4 calls. The nibble arpeggio's halves, the noise tick and a rise inside the first row are counted from the note's fetch on the passing calls; with `drum_note_fall` the drum falls `$0100` a tick, through its rests too.
+
+**Nineteen (`pitch_seq_laps` beside `regrid_phase_passes`).** The loop is 11333 frames, 2 over a multiple of three. Voice 0's three laps were written after the re-grid, as copies of the finished first lap, phases included; they are now written out before it. `pitch_tie_phase` gives one legato clone the three phases it needs.
+
+**Pygmies_Revenge (`vibrato_phase`, `vibrato_ties.py`, `set_step_exact`).** Note rows between a phased swing and its tie no longer stop the swing: such a tie is a note on a legato record, which also spares the pulse step `CMD_TONEPORTA 00` runs on its fetch. A swing late for its table's room catches up a row at a time and keeps the triangle's turns. This is round 79's held pair with its loss removed; most of that loss was a wrong lag in the matching script, which took it from equal frequencies where this tuning leaves almost none. Take such a song's lag from the waveform registers.
+
+| Song | aud, 180 s | aud, 600 s | aud, 180-600 s |
+|---|---|---|---|
+| Ninja | .9450 -> .9501 | .9450 -> .9480 | .9449 -> .9478 |
+| Pygmies_Revenge | .9517 -> .9547 | .9545 -> .9575 | .9558 -> .9586 |
+| Nineteen | .9429 -> .9438 | .9406 -> .9431 | .9386 -> .9422 |
+| Thrust | .9317 -> .9330 | .9242 -> .9266 | .9209 -> .9238 |
+
+`cents` at 600 s: Ninja .98 -> 1.00, Pygmies_Revenge .95 -> .97, Nineteen .90 -> .98, Thrust .80 -> .87.
+
+Moves the wrong way at 600 s: Ninja's bend .995 -> .986; Pygmies_Revenge's pulse changes 60014 -> 59766 (original 63428); Nineteen's loudness .9713 -> .9711, `passband_note` .9919 -> .9909 and voice 0's missed pitch changes 189 -> 216 within a frame (frames over 50 cents 3920 -> 739); Thrust's loudness .9775 -> .9773 at 180 s. Held: Thrust with `drum_sustain_gate_off` (600 s `aud` .9274, onset 94 -> 89% at 180 s), Bump_Set_Spike's `arp_gate_lattice` (`aud` .9377 -> .9384, reversals 1.00 -> 1.01), Trans-Atlantic's `pitch_seq_laps`, Pandora's catch-up.
+
+A 600 s render can shift by 2-3 ms after some point: two builds whose registers agree there still score up to .003 apart, so a delta that small is not evidence on its own.
+
+Pinned by `tests/test_gate_ticks.py`, `tests/test_gate_lattice.py`, `tests/test_pitch_seq_laps_regrid.py`, `tests/test_vibrato_catch_up.py`, `tests/test_vibrato_delayed.py` and `tests/test_vibrato_legato_ties.py`. (v0.5.769, historical.)

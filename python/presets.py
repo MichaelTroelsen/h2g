@@ -555,6 +555,10 @@ EXCLUDED_FROM_ALWAYS = {
     # held back (`attack._wave_alternate_entries(sweep_headroom=)`), for
     # W_A_R_Preview's record, whose short per-record budget declined the fall.
     "drum_alt_sweep",
+    # Per song and never a default: the nibble arpeggio's halves, the noise tick
+    # and a rise's first step counted in passing calls from the fetch, behind an outer gate whose
+    # step is not a whole number of calls (`goatwriter.gate_lattice`, Thrust).
+    "arp_gate_lattice",
     # Per song and never a default: the triangle engine's pulse phase planned
     # for every pass of the loop, the orderlist written out as many laps as the
     # sweep's phases take to come round (`patterns._unroll_passes`). Needs
@@ -1217,6 +1221,11 @@ EXCLUDED_FROM_ALWAYS = {
     # (h2g.goatwriter.call_pitch). -S1 only. Off by default and per song; not
     # in FIDELITY_TOGGLES. A song entry `"call_pitch": true`.
     "call_pitch",
+    # `gate_swing`, `gate_slide`: the global triangle and the slides of a
+    # player behind an entered outer gate, stepped on its own ticks
+    # (h2g.goatwriter.gate_ticks). Off by default and per song; not in
+    # FIDELITY_TOGGLES. Song entries `"gate_swing": true`, `"gate_slide": true`.
+    "gate_swing", "gate_slide",
     # `vibrato_hold`: the classic vibrato of a multispeed song as a
     # frame-held wavetable program (h2g.vibrato_hold), where the original moves
     # a voice once a frame and Goattracker's vibrato steps on every play call.

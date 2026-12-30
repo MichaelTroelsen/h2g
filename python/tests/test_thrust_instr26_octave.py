@@ -31,7 +31,7 @@ import pathlib
 import sys
 from fractions import Fraction
 
-from corpus import CORPUS, needs_corpus
+from corpus import CORPUS, THRUST_BUDGETS, needs_corpus
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1]))
 
@@ -79,7 +79,8 @@ def test_thrust_instr26_alternates_at_the_players_half_not_per_call():
     path = CORPUS / "Thrust.sid"
     doc = json.loads((PYTHON_ROOT.parent / "presets.json").read_text())
     sng = convert(str(path), log=lambda m: None,
-                  **fidelity._preset_opts(doc, "Thrust.sid"))
+                  **{**fidelity._preset_opts(doc, "Thrust.sid"),
+                     **THRUST_BUDGETS})
     ins, ptr, left, right = _program(sng, 26)
     assert ins.name == "1B:00-80-C5" and (ins.ad, ins.sr) == (0x0F, 0x0B)
 

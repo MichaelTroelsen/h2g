@@ -24,6 +24,8 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1]))
 from corpus import CORPUS, needs_corpus  # noqa: E402
 from h2g import detect  # noqa: E402
 from h2g.convert import convert  # noqa: E402
+from h2g.goatwriter.constants import (GATETIMER_LEGATO,  # noqa: E402
+                                      GT_FIRST_NOTE, GT_LAST_NOTE)
 from h2g.patterns import (CMD_TONEPORTA, DIGI_END, DIGI_TIE,  # noqa: E402
                           GT_END_PATTERN, GT_KEYOFF, GT_NO_NOTE,
                           _build_raw_pattern_digi, decode_entry,
@@ -211,9 +213,13 @@ def test_the_tie_reaches_pygmies_conversion():
     def tie_rows(**over):
         sng = convert(str(CORPUS / "Pygmies_Revenge.sid"), lambda *a: None,
                       **{**opts, **over})
-        pats = parse_sng(bytes(sng)).patterns
-        return sum(1 for p in pats for k in range(0, len(p), 4)
-                   if p[k] != GT_END_PATTERN and p[k + 2] == CMD_TONEPORTA
-                   and p[k + 3] == 0)
+        song = parse_sng(bytes(sng))
+        # A tie row, or the note on a legato record `vibrato_ties` makes of it.
+        legato = {i.number for i in song.instruments
+                  if i.gatetimer & GATETIMER_LEGATO}
+        return sum(1 for p in song.patterns for k in range(0, len(p), 4)
+                   if GT_FIRST_NOTE <= p[k] <= GT_LAST_NOTE
+                   and (p[k + 1] in legato
+                        or p[k + 2] == CMD_TONEPORTA and p[k + 3] == 0))
 
     assert tie_rows() - tie_rows(tie=False) >= 90

@@ -35,8 +35,9 @@ of Nineteen, 22000 of Rock_Tells_the_Tale, subtune 1 each):**
   to within the file's own 70-cent detune, and siddump frame 13407 voice 0
   reads `0700 ... 15 0B99`.
 
-The conversion plays exactly as many of them: one pinned visit in Nineteen,
-three in Rock_Tells_the_Tale (pattern 77 row 58, pattern 78 rows 28 and 92).
+The conversion plays exactly as many of them: one pinned visit a lap in
+Nineteen, whose voice 0 is written out for three laps
+(`tests/test_pitch_seq_laps_regrid.py`), three in Rock_Tells_the_Tale (pattern 77 row 58, pattern 78 rows 28 and 92).
 The figures are history of a trace; the tests below pin the conversion's side
 of it (counts, notes, cells, pins), not the trace itself.
 """
@@ -56,7 +57,7 @@ from test_past_table_split import _corpus_convert          # noqa: E402
 #          is nearest entry 0 (C-0), which has no absolute spelling: the pin
 #          is entry 1 (C#0), the lowest there is.
 _TRACED = {
-    "Nineteen.sid": (101, 0x000D, 0, 1, 1),
+    "Nineteen.sid": (101, 0x000D, 0, 1, 3),
     "Rock_Tells_the_Tale.sid": (96, 0x0700, 33, 33, 3),
 }
 

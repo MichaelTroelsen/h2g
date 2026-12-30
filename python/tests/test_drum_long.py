@@ -99,6 +99,10 @@ def test_only_monty_devils_galop_and_geoff_ship_the_option():
     # Geoff_Capes_Strongman_Challenge is the -S1 adoption (`own_sweep`;
     # test_drum_long_s1.py): travel .78 -> .90, tie .82 -> .92, tiefr 76 -> 85%.
     # Thrust ships it since v0.5.686, the room found by shared_blocks
-    # (test_shared_blocks.py): tie .78 -> .86, tiefr 59 -> 64%.
-    assert on == ["Devils_Galop.sid", "Geoff_Capes_Strongman_Challenge.sid",
-                  "Monty_on_the_Run.sid", "Thrust.sid"]
+    # (test_shared_blocks.py): tie .78 -> .86, tiefr 59 -> 64%; or, in its
+    # place, the fall on the player's own ticks (test_gate_lattice.py).
+    thrust = fidelity._preset_opts(doc, "Thrust.sid")
+    assert bool(thrust.get("drum_long")) != bool(thrust.get("drum_note_fall"))
+    assert [name for name in on if name != "Thrust.sid"] == [
+        "Devils_Galop.sid", "Geoff_Capes_Strongman_Challenge.sid",
+        "Monty_on_the_Run.sid"]

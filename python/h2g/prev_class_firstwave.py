@@ -52,6 +52,7 @@ _WAVE_AT, _FIRSTWAVE_AT = 2, 8
 _WAVE_MAX_DELAY = 0x0F
 _WAVE_FIRST_CMD = 0xF0
 _TESTBIT = 0x08
+_SYNC = 0x02
 # The writer's own limit: GT_TEMPO_INSTRUMENT (63) is the startup record.
 _MAX_RECORDS = GT_TEMPO_INSTRUMENT - 1
 # Which record's ring, sync and test bits the init frame shows. The chip's
@@ -190,7 +191,8 @@ def prev_class_firstwave(blob: bytes,
                          subtune_row_calls: Optional[List[int]] = None,
                          multiplier: int = 1,
                          log: Optional[Callable[[str], None]] = None,
-                         raw_gate_legato: bool = False) -> bytes:
+                         raw_gate_legato: bool = False,
+                         sync_from_chip: bool = False) -> bytes:
     """`blob` with the clones and instrument columns described above.
 
     `subtune_row_calls` is the play calls a row lasts, per subtune
@@ -209,6 +211,13 @@ def prev_class_firstwave(blob: bytes,
     one the gate mask clears. Unscoped, the rule moved Chicken_Song (melody
     100% -> 87%, seq 100% -> 61%), Chain_Reaction (97%), Hollywood_or_Bust,
     Last_V8 and Zoolook, whose `$81` tails are ours and are masked.
+
+    `sync_from_chip` leaves the record's own sync bit off the init frame where
+    the note before left none on the chip, the select nibble equal or not. A
+    note that starts on its own frame shows one sync frame too many otherwise
+    (Nineteen, whose `$05` record opens on `43` after a `41`: the original's
+    pre-frame is `40`, ours was `42`). Read for the songs whose voices are laid
+    out before their long rows are placed (`det.voice_laps`).
     """
     if not subtune_row_calls:
         return bytes(blob)
@@ -264,8 +273,11 @@ def prev_class_firstwave(blob: bytes,
                 cand = ((chip & 0xF6) | (eligible[g] & _TESTBIT)
                         if CONTROL_BITS_FROM_CHIP
                         else (chip & 0xF0) | (eligible[g] & 0x0E))
+                if sync_from_chip and not chip & _SYNC:
+                    cand &= ~_SYNC
                 if ((cand & 0xF0) and cand < 0xFE
-                        and (cand & 0xF0) != (eligible[g] & 0xF0)):
+                        and (cand ^ eligible[g]) & (
+                            0xF0 | (_SYNC if sync_from_chip else 0))):
                     nf = cand
                 if (RAW_GATE_LEGATO and raw_gate_legato
                         and chip & _RAW_GATE_ON == _RAW_GATE_ON):

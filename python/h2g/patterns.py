@@ -5455,7 +5455,8 @@ def regrid_phase_tempos(patterns: List[List[int]], tracks: List[List[int]],
                         bases: List[int], schedule_of, log=None,
                         multiplier: int = 1, park: bool = False,
                         over: Optional[List[tuple]] = None,
-                        unpaired: Optional[List[int]] = None) -> tuple:
+                        unpaired: Optional[List[int]] = None,
+                        near_slide: bool = False) -> tuple:
     """`regrid` with the extra frames on the ROWS THE ORIGINAL PUT THEM ON.
 
     `regrid_tempos` spends a fractional row's debt as `n` evenly spread pairs
@@ -5483,6 +5484,12 @@ def regrid_phase_tempos(patterns: List[List[int]], tracks: List[List[int]],
     second pass of a looping song starts at another phase and is left as
     the first pass wrote it. Returns `(pairs written, subtunes handled)`;
     `unpaired` receives the plays left without their pair.
+
+    `near_slide`: a pair whose own row holds a command goes inside the run of
+    slide cells there (`_slide_covered_regrid_spot`) where that is nearer than
+    the clean spot, not only where there is no clean one: the slide runs on
+    through it, and every row between the place and the clean spot starts a
+    frame off the original's.
 
     **Past the budget the clock comes first.** A play whose clone does not
     fit under `MAX_PATTERNS` used to keep the plain pattern, and each one left
@@ -5589,6 +5596,14 @@ def regrid_phase_tempos(patterns: List[List[int]], tracks: List[List[int]],
                                     and work[(r + 1) * 4 + 2] == 0
                                     and not _inherits_continuous_effect(work, r)):
                                 r = _shifted_regrid_spot(work, r, total_rows)
+                                if r is not None and near_slide:
+                                    # A slide's own row at the place is
+                                    # nearer the clock than a clean one off it.
+                                    s = _slide_covered_regrid_spot(
+                                        work, r0, total_rows)
+                                    if s is not None and (abs(s - r0)
+                                                          < abs(r - r0)):
+                                        r = s
                                 if r is None:
                                     r = _slide_covered_regrid_spot(
                                         work, r0, total_rows)
@@ -5671,7 +5686,8 @@ def regrid_phase_tempos(patterns: List[List[int]], tracks: List[List[int]],
         lines: List[str] = []
         extra: List[tuple] = []
         got = regrid_phase_tempos(patterns, tracks, bases, schedule_of,
-                                  lines.append, multiplier, park, extra)
+                                  lines.append, multiplier, park, extra,
+                                  near_slide=near_slide)
         if _regrid_reuse(patterns, tracks, extra):
             said = lines + [
                 f"Re-grid (phase).........: {had + len(extra) - len(patterns)}"

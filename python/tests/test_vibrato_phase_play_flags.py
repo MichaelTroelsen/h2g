@@ -15,7 +15,7 @@ import pytest
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1]))
 
 import fidelity                                              # noqa: E402
-from corpus import CORPUS, needs_corpus                      # noqa: E402
+from corpus import CORPUS, THRUST_BUDGETS, needs_corpus                      # noqa: E402
 from h2g import convert as convert_module                    # noqa: E402
 from h2g import vibrato_phase as vp                          # noqa: E402
 from h2g.goatwriter import held_stair as hs                  # noqa: E402
@@ -34,14 +34,15 @@ needs_gt2reloc = pytest.mark.skipif(
     not pathlib.Path(fidelity.GT2RELOC).exists(), reason="no gt2reloc")
 
 
-def _convert(on, log=lambda m: None):
+def _convert(on, log=lambda m: None, **over):
     doc = json.loads((REPO_ROOT / "presets.json").read_text(encoding="utf-8"))
     opts = fidelity._preset_opts(doc, "Thrust.sid")
     opts["vibrato_phase"] = on
+    opts.update(over)
     return convert_module.convert(str(SID), log=log, **opts)
 
 
-def _seam(monkeypatch):
+def _seam(monkeypatch, **over):
     caught = []
 
     def spy(blob, sid, det, multiplier, log=None):
@@ -50,7 +51,7 @@ def _seam(monkeypatch):
 
     with monkeypatch.context() as patch:
         patch.setattr(convert_module, "phase_classic_vibrato", spy)
-        _convert(True)
+        _convert(True, **over)
     return caught[0]
 
 
@@ -173,7 +174,7 @@ def test_a_run_is_ended_by_the_pattern_row_it_ends_in():
 @needs_siddump
 @needs_gt2reloc
 def test_the_fitted_song_writes_the_same_registers(monkeypatch, tmp_path):
-    blob, sid, det = _seam(monkeypatch)
+    blob, sid, det = _seam(monkeypatch, **THRUST_BUDGETS)
     shared = vp.share_programs(blob, getattr(det, "drums_own", False))
     fitted = vp.fit_programs(shared, 10)
     assert vp.wave_rows(shared) > 240 and vp.wave_rows(fitted) < 145

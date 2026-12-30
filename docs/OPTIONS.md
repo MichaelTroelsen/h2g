@@ -2510,9 +2510,18 @@ to phase** (v0.5.768; the pair above moves no byte there). Pygmies_Revenge's loo
 fetched every bit-$10 note one and two steps on while ours replayed the first: at
 600 s `cents` 90 -> 95%, `tiefr` 66 -> 69%, `aud` .9507 -> .9545, all of it after the
 first five minutes (3-10 min .9506 -> .9558). The vibrato's classes are read lap by lap with it
-(`vibrato_phase._note_phases`). Nineteen, whose laps differ too, reads `cents` 89 ->
-90%, `aud` .9399 -> .9406; Trans-Atlantic_Balloon_Challenge loses (`gate` .97 ->
-.93: its orderlist holds the re-grid's passes) (`tests/test_pitch_seq_laps.py`).
+(`vibrato_phase._note_phases`; `tests/test_pitch_seq_laps.py`).
+
+Beside `regrid_phase_passes` voice 0's loop is written out before the long rows
+are placed (v0.5.769): that pass used to copy the finished first lap,
+pitch phases and all. A long row the clock wants inside a run of slide cells then
+stays in the run, a stray sfx row is counted once a lap, and a sync record's init
+frame shows sync only where the note before left it. Nineteen (11333 frames, 2 over
+a multiple of three) with `pitch_tie_phase`, at 600 s: `aud` .9406 -> .9431 (0-3
+min .9425 -> .9437, 3-10 .9386 -> .9422), `cents` 90 -> 98%, `tiefr` 68 -> 78%,
+`bend` .85 -> .88, `hold` 93 -> 100%. Trans-Atlantic_Balloon_Challenge does not ship
+it: `aud` .9522 -> .9556 and `cents` 90 -> 96%, but `vib` .99 -> .93, `tie` .98 ->
+.95, `gate` 97 -> 96% (`tests/test_pitch_seq_laps_regrid.py`).
 
 ## `--rest-wave-silence` (the rest that parks a waveform)
 
@@ -5116,3 +5125,32 @@ Thundercats and Zoolook ship it (`tests/test_vibrato_rows.py`, `tests/test_vibra
 Holds a drum's fall and a bit-`$04` octave still on the frames where the play routine returns
 at its outer gate, and ends the fall with the note's own rows. `-S2` and above. Per song:
 Rasputin ships it (`tests/test_gate_held_effects.py`).
+
+## `--arp-gate-lattice` (wavetable steps on the outer gate's passing calls)
+
+Where an entered outer gate makes the player's step no whole number of our calls (Thrust, one
+frame in ten skipped at `-S3`: a step is 3, 3, 4 calls), the nibble arpeggio's halves, the noise
+tick and a rise whose first step falls inside the note's first row are counted from the note's
+fetch on the player's own passing calls. The tick keeps the gate for its first frame alone (the
+player writes `$80`), and the arpeggio programs the table budget cut are laid whole. With
+`--drum-note-fall` a drum behind such a gate falls on those calls too, through the rests behind
+it. Does nothing in a song without such a gate. Per song: Thrust ships it
+(`tests/test_gate_lattice.py`). Trade, not shipped (600 s): Bump_Set_Spike aud .9377 -> .9384,
+gate .881 -> .921, but its reversals 1.00 -> 1.01 of the original's. Refused:
+Formula_1_Simulator, aud .9452 -> .9449.
+
+## `--gate-swing`, `--gate-slide` (a triangle and a slide on the outer gate's own ticks)
+
+For a player that skips play calls behind an outer gate and steps a global triangle vibrato
+(Ninja: three calls of four, so a row is 4 frames and 3 ticks). `--gate-swing` writes the
+triangle as wavetable programs, a step on each of the player's ticks, above the note, each note
+at the phase the counter has reached. `--gate-slide` steps a decoded slide on the same ticks,
+the note's first row included. Need `--format gts5`. Per song: Ninja ships both; the swing
+alone moves its bend further from the original (`goatwriter/gate_ticks.py`,
+`tests/test_gate_ticks.py`).
+
+## `--set-step-exact` at one call a frame
+
+At `-S1` the option gives the step between a drum's two pitches the player's own size and
+changes nothing else. Pygmies_Revenge ships it: its drum moved 3565 units where the player
+moves 1280 (`tests/test_set_step_exact.py`).

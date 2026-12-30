@@ -614,6 +614,7 @@ from .goatwriter import arpeggio as _arp
 from .goatwriter import call_phase as _gw_call_phase
 from .goatwriter import held_stair as _gw_held
 from .goatwriter import tempo as _gw_tempo
+from .goatwriter.gate_lattice import widen_programs
 from .goatwriter.vibrato_speed import exact_speed_pass
 from .goatwriter.constants import (CMD_SETTEMPO, CMD_SETWAVEPTR,
                                    CMD_TONEPORTA, CMD_VIBRATO,
@@ -637,6 +638,8 @@ from .vibrato_hold import (_NAME_AT, _PLAIN_WAVE_LAST, _STBL_AT, _VIBDELAY_AT,
                            _WAVE_AT, _WAVECMD_VIBRATO, _Unsupported,
                            _held_rows, _program, _read_tables,
                            _record_delay_frames, effective_gate_skip)
+from .vibrato_ties import (LEGATO_TIES, LEGATO_TIES_VERIFIED, TIE_PROGRAM,
+                           legato_ties)
 
 # The pass at -S1 (module docstring, "At -S1"). `ALLOW_S1` False restores the
 # `multiplier > 1` gate; `STOP_AT_FETCH` False leaves a note's program running
@@ -953,6 +956,22 @@ _AGE_GATE = bytes([0xC9, FIRST_ACTIVE, 0x90])     # CMP #4 / BCC
 # (a three-row slide, then a re-base on the note) runs through frames 0-4
 # (module docstring, "Gate 3 and the slide record").
 GATE3_VERIFIED = frozenset({"Nemesis the Warlock"})
+
+# A record that writes a waveform of its own on or behind the swing's first
+# call at -S1 (`catch_up_rows`), by PSID title: Pygmies_Revenge's `$19C9`
+# record writes `$11` on frame 4, its `$A9C9` record `$41` on frame 5, and
+# their classes were declined for it. False restores that.
+CATCH_UP = True
+CATCH_UP_VERIFIED = frozenset({"Pygmies Revenge"})
+
+# The digi dialect's `$83 b d` as a class of its own (`delayed_start`): the
+# event stands flat for `d + 1` frames and then swings by `b`, not by its
+# record's byte, by PSID title. False leaves such a note to its record's
+# vibrato.
+DELAYED = True
+DELAYED_VERIFIED = frozenset({"Pygmies Revenge"})
+_REAL = 64                      # a class's record is `key[0] % _REAL`
+
 # The files whose records may leave the note in their own program and come back
 # to it before the swing (`_phase_first_lap`, `slides_ok`): `GATE3_VERIFIED`'s
 # slide, and Wiz's two-stage records with a drum on frames 1-3 (`$81 C6`, `$41
@@ -985,6 +1004,13 @@ REBASE_VERIFIED = GATE3_VERIFIED | {"Wiz"}
 # `lost["next row"]` for the note (tests/test_vibrato_phase_own_tie.py).
 OWN_TIE_THROUGH = True
 OWN_TIE_THROUGH_VERIFIED = GATE3_VERIFIED
+# Only the walk (`_quiet_ahead`), without the ties: a note whose rest runs on
+# into a pattern of nothing but rests is played to its end by what comes after
+# that pattern. Nineteen's 72- and 73-frame notes of record `$08`, one a lap,
+# end that way before the pattern the loop closes with; left on the record's
+# own vibrato, which stands on every row's tick 0, each was over 15 cents off
+# on 50 to 56 of its frames and moved 0.70x as far as the original.
+WALK_QUIET_VERIFIED = OWN_TIE_THROUGH_VERIFIED | {"Nineteen"}
 # The same tie where the two patterns have been written as one
 # (`_phase_with_joins`), which a filled orderlist (`h2g.pass_fill`) needs: it is
 # then a row of the note's own pattern, and the program was stopped on the row
@@ -1280,6 +1306,17 @@ _ENTRY_TEST_REACH = 16           # bytes from the gate to the test's end
 _ENTRY_SPEED = re.compile(
     rb"\xa2\x02\xce(..)\x10\x06\xad(..)\x8d(..)\xbd..\x8d..\xa8"
     rb"\xad(..)\xcd(..)\xd0", re.DOTALL)
+# Ninja's `$C83B` holds the speed counter's reload as an immediate, on the
+# store and on the fetch test, where the seven above keep it in a cell:
+#
+#     C83B  LDX #$02 / DEC $CC46 / BPL / LDA #$02 / STA $CC46      ; speed
+#     C847  LDA .,X / STA . / TAY / LDA $CC46 / CMP #$02 / BNE     ; fetch
+#
+# Read only where the cell's spelling is not there
+# (tests/test_gate_ticks.py).
+_ENTRY_SPEED_IMM = re.compile(
+    rb"\xa2\x02\xce(..)\x10\x05\xa9(.)\x8d(..)\xbd..\x8d..\xa8"
+    rb"\xad(..)\xc9(.)\xd0", re.DOTALL)
 # Thrust's test between the gate and the speed counter is two flag bytes, not
 # the `BIT flag`, and it has no new-song path: the PSID init clears the voices
 # itself, so the first passing call is an ordinary update as it is behind the
@@ -1343,7 +1380,8 @@ def _entry_clock(sid: SidFile, subtune: int) -> Optional[EntryClock]:
         speed_at = flags.end()
     else:
         speed_at = test.end() + test.group(3)[0]
-    g = _ENTRY_SPEED.match(data, speed_at)
+    g = (_ENTRY_SPEED.match(data, speed_at)
+         or _ENTRY_SPEED_IMM.match(data, speed_at))
     if (g is None or g.group(1) != g.group(3) or g.group(1) != g.group(4)
             or g.group(2) != g.group(5)):
         return None
@@ -1362,8 +1400,9 @@ def _entry_clock(sid: SidFile, subtune: int) -> Optional[EntryClock]:
                 not read(flags.group(1)[0] | flags.group(1)[1] << 8)
                 or read(flags.group(3)[0] | flags.group(3)[1] << 8)):
             return None                 # the flags say stop, not play
-        outer, inner, reload = (read(c[0] | c[1] << 8) for c in
-                                (m.group(1), g.group(1), g.group(2)))
+        outer, inner, reload = (
+            c[0] if len(c) == 1 else read(c[0] | c[1] << 8)
+            for c in (m.group(1), g.group(1), g.group(2)))
     except LookupError:
         return None
     skip = _gw_tempo.outer_gate_skip(sid, subtune)
@@ -1980,12 +2019,12 @@ RESERVE_VERIFIED = frozenset({"Delta"})
 
 def note_phases(blob: bytes, sid: SidFile, det: Detection,
                 slides: bool = False, trace: Optional[dict] = None,
-                ties: bool = False) -> list:
+                ties: bool = False, delayed: bool = False) -> list:
     """`_note_phases` of the subtune the header starts, then, for a file in
     `ALL_SUBTUNES_VERIFIED`, of every other subtune the blob holds; `trace` is
     the first one's."""
     read = read_subtune(blob, sid)
-    out = _note_phases(blob, sid, det, read, slides, trace, ties)
+    out = _note_phases(blob, sid, det, read, slides, trace, ties, delayed)
     if read is not None and sid.name in ALL_SUBTUNES_VERIFIED:
         for other in range(min(blob[HEADER_LEN], sid.subtunes)):
             if other != read[1]:
@@ -1997,7 +2036,7 @@ def note_phases(blob: bytes, sid: SidFile, det: Detection,
 def _note_phases(blob: bytes, sid: SidFile, det: Detection,
                  read: Optional[Tuple[int, int]],
                  slides: bool = False, trace: Optional[dict] = None,
-                 ties: bool = False) -> list:
+                 ties: bool = False, delayed: bool = False) -> list:
     """Every vibrating note of the first lap, with the original's triangle:
     `{place, record, byte, bound, shift, life, frame, offsets}` where `place`
     is `(track, orderlist index, play, row)` and `offsets[j]` (j = 1 .. life
@@ -2019,7 +2058,9 @@ def _note_phases(blob: bytes, sid: SidFile, det: Detection,
     (a note row with `CMD_TONEPORTA` 0) as a note of its own, `tie` True: the
     fetch stalls the counter one frame and resets the age, so the segment is
     flat on frames 0-3 and swings from frame 4 where the counter then is --
-    read as any note's is. And each entry carries `rest`: where its next
+    read as any note's is. `delayed` returns the `$83 b d` events too, each
+    `over` that pair, with the pair's bound and shift and the frame its swing
+    begins on as `first`. And each entry carries `rest`: where its next
     fetch is a rest, the rows after it on which the shared cycle can be
     re-entered with no move (`_rest_entries`)."""
     cells_at = _counter_cells(sid, det)
@@ -2179,7 +2220,7 @@ def _note_phases(blob: bytes, sid: SidFile, det: Detection,
                 bound = (fb & VIBRATO_BOUND_MASK) >> VIBRATO_BOUND_SHIFT
                 state = _uv.step(state[0], state[1], bound)
                 after[f] = state
-            if (fetch and byte and not (ovr and ovr[0])
+            if (fetch and byte and (delayed or not (ovr and ovr[0]))
                     and (c not in _PITCH_COMMANDS
                          or (ties and c == CMD_TONEPORTA and cdata == 0))
                     and cur_ and GT_FIRST_NOTE <= nbyte <= GT_LAST_NOTE):
@@ -2197,12 +2238,23 @@ def _note_phases(blob: bytes, sid: SidFile, det: Detection,
                               for r in range(idx + tied, end_row)):
                 continue
             life = frames[end_row] - f0
+            over = rowovr[idx] if rowovr[idx] and rowovr[idx][0] else None
+            # The calls a tie's instrument has run its program for.
+            spent = 0
+            if over and tied:
+                plain = next((q for q in reversed(range(idx)) if lane[q][0]
+                              and lane[q][3] not in _PITCH_COMMANDS), None)
+                spent = f0 - frames[plain] if plain is not None else 0
+            if over and (over[1] >= 0x80 or life < over[1] + 4):
+                continue
             tie_next = lane[end_row][3] in _PITCH_COMMANDS
             tie_place = lane[end_row][4] if tie_next else None
             if life < swing_from + 2:
                 continue
             if min_wait is not None and end_row - idx - 1 < min_wait:
                 continue                # the update's length gate is shut
+            if over:
+                byte = over[0]
             bound = (byte & VIBRATO_BOUND_MASK) >> VIBRATO_BOUND_SHIFT
             offs = {j: after[f0 + j][0] - (bound >> 1) for j in range(1, life)}
             # Where OUR second pattern row falls, in calls after the fetch
@@ -2240,8 +2292,9 @@ def _note_phases(blob: bytes, sid: SidFile, det: Detection,
                                      - (bound >> 1) for j in range(1, life2)})
             rest = (_rest_entries(lane, frames, after, idx, end_row,
                                   nxt, bound, swing_from)
-                    if ties else None)
+                    if ties and not over else None)
             out.append(dict(place=place, record=rec, byte=byte, bound=bound,
+                            over=over, spent=spent,
                             # A tie proper, and a slide on the note's own rows:
                             # `CMD_VIBRATO 00` on the next note (the duration
                             # gate's damping) is neither.
@@ -2250,7 +2303,8 @@ def _note_phases(blob: bytes, sid: SidFile, det: Detection,
                                      for r in range(idx + 1, end_row)),
                             shift=byte & VIBRATO_SHIFT_MASK, life=life,
                             frame=f0 if entry is None else entry.frame(f0),
-                            tick=f0, offsets=offs, first=swing_from,
+                            tick=f0, offsets=offs,
+                            first=over[1] + 2 if over else swing_from,
                             tie_next=tie_next, rows=end_row - idx,
                             tie_place=tie_place, pitch=pitch, row0=row0,
                             starts=starts, blank=blank, rests=rests, tail=tail,
@@ -2639,6 +2693,149 @@ def chain_rows(kept: Dict[int, tuple], n: int, a_move: int, calls: int,
         tl[t] = null_row
     return _lay_out(tl, t_row, t_a if ends_at_move else t_l,
                     _last_wave(kept, t_row))
+
+
+def catch_up_rows(kept: Dict[int, tuple], bound: int, shift: int, rot: int,
+                  a_move: int, first: int, t_row: int
+                  ) -> Tuple[List[tuple], int]:
+    """`(rows, entry)` of a chain at -S1 whose record writes a waveform of its
+    own on or behind the swing's first call: the rows from call `t_row`, and
+    the row of the explicit cycle the jump behind them enters.
+
+    A packed wavetable row is a waveform or a move, so the frames the record
+    writes on stand still, and the frames between them take the move that
+    brings the note back to where the player's triangle is: one, two or four
+    depths (a shift less each). Of every way the nearest over the frames is
+    taken, then the one that keeps the triangle's turns -- a turn on the
+    waveform's own call is said a call early, the call the voice stands on
+    before its swing being as near as the call it would stand through -- then
+    the one that is back in the cycle soonest. The offsets are the
+    triangle's own: `a_move` on call `first`, `rot` its next step."""
+    cycle = [1] * bound + [-1] * bound
+    last = max((t for t in kept if t >= t_row), default=t_row)
+    off = {first - 1: a_move - cycle[(rot - 1) % (2 * bound)], first: a_move}
+    end = max(last, first) + 2 * bound
+    for t in range(first + 1, end):
+        off[t] = off[t - 1] + cycle[(rot + t - first - 1) % (2 * bound)]
+    reach = [0] + [sign << k for k in range(min(shift, 2) + 1)
+                   for sign in (1, -1)]
+    begin = min(t_row, first)
+    lead = off[first - 1]       # the triangle's own, where the swing is gated
+    off.update({t: 0 for t in range(begin - 2, first)})
+    turned = {t: off[t] != off[t - 1] for t in range(begin - 1, end)}
+    # (offset, whether each of the last two calls moved) -> (error, changes
+    # of the triangle with no move of ours within a call and ours with none of
+    # the triangle's, moves, the moves)
+    ways = {(0, False, False): (0, 0, 0, ())}
+    best = None
+    for t in range(begin, end):
+        after: Dict[tuple, tuple] = {}
+        for (at, before, just), (err, lone, n, moves) in ways.items():
+            if t > last and t >= first and at == (lead if t == first
+                                                  else off[t - 1]):
+                score = (err, lone, t, n)
+                if best is None or score < best[0]:
+                    best = score, moves
+            for by in ((0,) if t in kept else reach):
+                to, moved = at + by, bool(by)
+                off_beat = (turned[t - 1] and not (before or just or moved)
+                            ) + (moved and not any(turned.get(t + d, True)
+                                                   for d in (-1, 0, 1)))
+                way = (err + abs(to - off[t]), lone + off_beat, n + moved,
+                       moves + ((t, by),) if by else moves)
+                key = to, just, moved
+                if key not in after or way < after[key]:
+                    after[key] = way
+        ways = after
+    if best is None:
+        raise _Unsupported()
+    (_err, _lone, stop, _n), moves = best
+    tl = {t: row for t, row in kept.items() if t_row <= t < stop}
+    for t, by in moves:
+        tl[t] = (_SYM_UP if by > 0 else _SYM_DOWN, abs(by).bit_length())
+    for t in range(t_row, stop):
+        # A one-call wait is the waveform again only where that is the one
+        # the program ends on, else a step of nothing: a tie enters the chain
+        # on the program's last waveform.
+        if t not in tl and (t == t_row or t - 1 in tl) and (
+                t + 1 == stop or t + 1 in tl):
+            wave = _last_wave(kept, t)
+            tl[t] = ((wave, GT_WAVE_NO_NOTE)
+                     if wave and wave == _last_wave(kept, 1 << 30)
+                     else (_SYM_NULL, 0))
+    return (_lay_out(tl, t_row, stop, _last_wave(kept, t_row)),
+            (rot + stop - first - 1) % (2 * bound))
+
+
+def _swing_weight(note: dict) -> float:
+    """What a class mends of a note: the frames it swings on, times the
+    swing."""
+    return ((note["life"] - note["first"]) * note["bound"]
+            / (1 << note["shift"])
+            * (1 if note["frame"] < WEIGHT_WINDOW else LATE_WEIGHT))
+
+
+def _lattice_row(note: dict, rot: int, a_move: int) -> int:
+    """The row of the cycle that starts from offset `a_move`, where
+    `cycle_rotation` took another one: a note cut short of a turn shows the
+    same steps from several rows, and a class each is a chain each."""
+    bound, first = note["bound"], note["first"]
+    offs = note["offsets"]
+    cycle = [1] * bound + [-1] * bound
+    steps = [offs[j] - offs[j - 1]
+             for j in range(first + 1, note["life"])][:2 * bound]
+    at = -(bound >> 1)
+    for row, step in enumerate(cycle):
+        if at == a_move and all(cycle[(row + i) % (2 * bound)] == want
+                                for i, want in enumerate(steps)):
+            return row
+        at += step
+    return rot
+
+
+def delayed_start(note: dict) -> Optional[Tuple[int, int]]:
+    """`(T, x)` of a `$83 b d` event: the first call `$F4` steps the swing on
+    from `vibtime` 0 in the original's phase, and the offset the note must
+    stand at for it, or None.
+
+    A held `$F4` loop is two rows whatever the bound, where an explicit
+    triangle is `2 b + 1`, and starts in one phase only: with the steps
+    `gt_directions` gives. The player's swing passes that phase once a cycle,
+    so the note stays flat up to `2 b - 1` frames longer than the player's."""
+    offs, bound, first = note["offsets"], note["bound"], note["first"]
+    steps = gt_directions(bound - VIBRATO_CMP_BIAS, 4 * bound)
+    for t in range(first, min(first + 2 * bound, note["life"] - bound)):
+        x = offs[t - 1]
+        ahead = [offs[j] - offs[j - 1]
+                 for j in range(t, min(t + 4 * bound, note["life"]))]
+        if (ahead == steps[:len(ahead)] and abs(x) in (0, 1, 2, 4)
+                and (not x or t > first)
+                and abs(x).bit_length() <= note["shift"] + 1):
+            return t, x
+    return None
+
+
+def delayed_rows(kept: Dict[int, tuple], start: int, x: int, t_row: int
+                 ) -> List[tuple]:
+    """The rows of a `$83` event's chain from call `t_row` to the call
+    `start` its swing begins on (`delayed_start`): the record's events, the
+    wait, shortest delay first so that chains of other waits share the rest,
+    and the move to `x`."""
+    tl = {t: row for t, row in kept.items() if t >= t_row}
+    if any(t >= start - 1 for t in tl):
+        raise _Unsupported()
+    at = max(tl, default=t_row - 1) + 1
+    wave = _last_wave(kept, 1 << 30)
+    rows = _lay_out(tl, t_row, at, _last_wave(kept, t_row))
+    gap = start - at - bool(x)
+    span = GT_WAVE_LAST_DELAY + 1
+    short = gap % span
+    if short:
+        rows.append((short - 1 or wave, GT_WAVE_NO_NOTE))
+    rows += [(GT_WAVE_LAST_DELAY, GT_WAVE_NO_NOTE)] * (gap // span)
+    if x:
+        rows.append((_SYM_UP if x > 0 else _SYM_DOWN, abs(x).bit_length()))
+    return rows
 
 
 def _loop_wait(rows: List[tuple], gap: int) -> None:
@@ -3942,9 +4139,9 @@ def phase_classic_vibrato(blob: bytes, sid: SidFile, det: Detection,
                              clock.skip)
             if calls.denominator != 1:
                 return blob
-            room = unroll_repeats(share_programs(
+            room = unroll_repeats(widen_programs(share_programs(
                 fit_programs(room, int(calls)),
-                getattr(det, "drums_own", False)), read[1])
+                getattr(det, "drums_own", False)), det), read[1])
             built = _phase_first_lap(room, sid, det, multiplier, log,
                                      held=True)
             return blob if built == room else built
@@ -3982,9 +4179,21 @@ def phase_classic_vibrato(blob: bytes, sid: SidFile, det: Detection,
             return blob if out == fitted else out
         written = _long_patterns(blob, sid, det, multiplier)
         out = _phase_with_joins(written, sid, det, multiplier, log)
-        return blob if out == written else out
+        return (blob if out == written
+                else _with_legato_ties(out, sid, multiplier, log))
     out = _phase_first_lap(longer, sid, det, multiplier, log)
     return blob if out == longer else out
+
+
+def _with_legato_ties(blob: bytes, sid: SidFile, multiplier: int,
+                      log: Optional[Callable[[str], None]]) -> bytes:
+    """`vibrato_ties.legato_ties` of a phased file it is read for."""
+    if (multiplier != 1 or not LEGATO_TIES
+            or sid.name not in LEGATO_TIES_VERIFIED):
+        return blob
+    instr_at, tables_at, patt_at, pats = _layout(blob)
+    return legato_ties(blob, _tracks_of(blob)[1], instr_at, tables_at, patt_at,
+                       pats, log)
 
 
 def _long_patterns(blob: bytes, sid: SidFile, det: Detection, multiplier: int
@@ -4102,7 +4311,8 @@ def _phase_first_lap(blob: bytes, sid: SidFile, det: Detection,
     m = multiplier
     limit = _MAX_RECORDS - getattr(det, "record_reserve", 0)
     row_reserve = (getattr(det, "row_reserve", 0) if effective_gate_skip(sid)
-                   else 0)
+                   else len(TIE_PROGRAM) if m == 1 and LEGATO_TIES
+                   and sid.name in LEGATO_TIES_VERIFIED else 0)
     if (m < (1 if ALLOW_S1 else 2) or det.vibrato_offset is None
             or det.triangle_vibrato is not None
             or det.table_vibrato is not None or det.vibrato_dwell
@@ -4120,11 +4330,25 @@ def _phase_first_lap(blob: bytes, sid: SidFile, det: Detection,
     carry = (CARRY_SEGMENTS and m == 1 and sid.name in CARRY_VERIFIED)
     # The tied segments of a scheduled song are classes too (`compact`).
     segments = own_rows_compact(sid, det, m)
+    catches = m == 1 and CATCH_UP and sid.name in CATCH_UP_VERIFIED
+    delays = m == 1 and DELAYED and sid.name in DELAYED_VERIFIED
     notes = note_phases(blob, sid, det, slides=(m == 1),
-                        ties=carry or segments)
+                        ties=carry or segments,
+                        **({"delayed": True} if delays else {}))
     if not notes:
         return blob
-    first = notes[0]["first"]
+    first = min(n["first"] for n in notes)
+    # A `$83 b d` event is a record of its own beside its instrument's: same
+    # program, another bound and shift (`delayed_start`).
+    # A tie restarts no program: one that has run its rows out has none left
+    # to say (`spent`).
+    def over_key(note):
+        return note["over"] + (note["record"], note["spent"])
+
+    overs = sorted({over_key(n) for n in notes if n["over"]})
+    for note in notes:
+        if note["over"]:
+            note["record"] += _REAL * (1 + overs.index(over_key(note)))
     # A duration-gated update (`_duration_gate`) shows its swing from frame 1,
     # before the note's second pattern row: the class is the instrument itself
     # (`early_rows`), not a chain a second row starts. Its rows need a gap of
@@ -4212,7 +4436,8 @@ def _phase_first_lap(blob: bytes, sid: SidFile, det: Detection,
                  and sid.name in TIE_RUNS_VERIFIED)
     # The records whose program a class can start from.
     taken: Dict[int, dict] = {}
-    for k in {n["record"] for n in notes}:
+    late_records: Dict[int, dict] = {}
+    for k in {n["record"] % _REAL for n in notes}:
         rec = recs[k - 1]
         wptr, vptr = rec[_WAVE_AT], rec[_STBL_AT]
         byte = _uv._vibrato_byte(bytes(rec[_NAME_AT:_RECORD_LEN]))
@@ -4238,7 +4463,10 @@ def _phase_first_lap(blob: bytes, sid: SidFile, det: Detection,
         if cmds and not (slides_ok and all(
                 c in (WAVECMD_PORTAUP, WAVECMD_PORTADOWN) for c in cmds)):
             continue
-        if any(wptr <= p <= last_row for p in pointed):
+        # A held class plays rows of its own, so a pointer of
+        # `gate_lattice.first_rises` into the record's leaves both as they are.
+        if any(wptr <= p <= last_row for p in pointed) and not (
+                held and det.arp_gate_lattice):
             continue
         if _record_delay_frames(sid, det, rec) is not None:
             continue
@@ -4249,6 +4477,11 @@ def _phase_first_lap(blob: bytes, sid: SidFile, det: Detection,
             if not t_row_ok(rec_first):
                 continue
         rec_l = rec_first * m + m
+        catch = catches and not slides_ok and not held
+        late = m == 1 and max(kept_ev, default=0) >= rec_l
+        if (catch or delays and late) and kept_ev:
+            rec_l = max(rec_l, max(kept_ev) + 1)
+            end_t = min(end_t, rec_l)
         if m == 1 and (end_t > rec_l or any(t >= rec_l for t in kept_ev)):
             # The explicit cycle is a bare loop: an event after frame 4
             # would have to be merged into it.
@@ -4257,9 +4490,23 @@ def _phase_first_lap(blob: bytes, sid: SidFile, det: Detection,
         if (early and ABSOLUTE_DEPTH and sid.name in ABSOLUTE_DEPTH_VERIFIED):
             unit = depth_unit(sid, [n["pitch"] for n in notes
                                     if n["record"] == k], shift)
-        taken[k] = dict(kept=kept_ev, end_t=end_t, bound=bound,
-                        shift=shift, byte=byte, wptr=wptr, first=rec_first,
-                        t_l=rec_l, unit=unit)
+        # A late event is said by a `$83` event's chain, whose wait stands
+        # behind it, whether or not the record's own classes catch up.
+        (taken if catch or not late else late_records)[k] = dict(
+            kept=kept_ev, end_t=end_t, bound=bound,
+            shift=shift, byte=byte, wptr=wptr, first=rec_first,
+            t_l=rec_l, unit=unit, catch=catch)
+
+    for at, (b, _d, k, spent) in enumerate(overs, 1):
+        bound = (b & VIBRATO_BOUND_MASK) >> VIBRATO_BOUND_SHIFT
+        base = taken.get(k) or late_records.get(k)
+        if base and bound >= 2:
+            kept = base["kept"]
+            if spent and spent > max(kept, default=0):
+                kept = {0: (_last_wave(kept, 1 << 30), GT_WAVE_NO_NOTE)}
+            taken[k + _REAL * at] = dict(
+                base, bound=bound, shift=b & VIBRATO_SHIFT_MASK, byte=b,
+                kept=kept, over=True)
 
     if compact:
         # Two records of one bound and shift share a loop and its chains where
@@ -4349,6 +4596,14 @@ def _phase_first_lap(blob: bytes, sid: SidFile, det: Detection,
             c["notes"].append(note["place"])
             ptr_at[note["place"]] = got[1]
             continue
+        if note["over"]:
+            begins = delayed_start(note) if k in taken else None
+            if begins is not None:
+                c = classes.setdefault((k,) + begins, dict(
+                    weight=0, notes=[], offsets=note["offsets"]))
+                c["weight"] += _swing_weight(note)
+                c["notes"].append(note["place"])
+            continue
         read_as = dict(note, first=taken[k]["first"]) if k in taken else note
         if compact:
             read_as = on_triangle(read_as)
@@ -4365,6 +4620,8 @@ def _phase_first_lap(blob: bytes, sid: SidFile, det: Detection,
             # program ends on, with no note, is the byte already in force.
             continue
         key = (k, cls[0], cls[1])
+        if taken[k]["catch"]:
+            key = (k, _lattice_row(read_as, *cls), cls[1])
         if own_clock or own_rows:
             # The chain starts on the call this note's own second row falls
             # on (`our_row_starts`); a note whose row is not read, or falls
@@ -4378,10 +4635,11 @@ def _phase_first_lap(blob: bytes, sid: SidFile, det: Detection,
             key += (tr * m - 1,)
         c = classes.setdefault(key, dict(weight=0, notes=[]))
         c.setdefault("offsets", note["offsets"])
-        c["weight"] += (note["life"] if note["frame"] < WEIGHT_WINDOW
-                        else note["life"] * LATE_WEIGHT) * (
-                            note["bound"] / (1 << note["shift"])
-                            if held or compact else 1)
+        c["weight"] += _swing_weight(note) if catches or delays else (
+            note["life"] if note["frame"] < WEIGHT_WINDOW
+            else note["life"] * LATE_WEIGHT) * (
+                note["bound"] / (1 << note["shift"])
+                if held or compact else 1)
         c["notes"].append(note["place"])
 
     # A rest whose wavetable program puts the note back on its pitch leaves
@@ -4440,14 +4698,20 @@ def _phase_first_lap(blob: bytes, sid: SidFile, det: Detection,
             return n - cap, cap         # what the later start leaves no call
         raise _Unsupported()
 
-    def own_base(nb):
+    def own_base(nb, k=0):
         """Whether a base clone runs the record's own rows (`COMPACT`) rather
         than a stem of its own: with the instrument vibrato off in the clone
         and no null steps (`nb`), the record's rows before the second pattern
         row's pointer set are what the stem would lay, and the pointer set
         always takes effect (a note whose second row is no free row is not
-        mapped), so nothing after them is ever read."""
-        return (COMPACT and slides_ok and not early or compact) and nb == 0
+        mapped), so nothing after them is ever read -- by the player:
+        `prev_class_firstwave` reads the clone's program for the waveform a
+        note ends on, which a stem cut short of the record's last does not
+        say (`catch`, `over`)."""
+        return ((COMPACT and slides_ok and not early or compact
+                 or k in taken and bool(taken[k]["catch"]
+                                        or taken[k].get("over")))
+                and nb == 0)
 
     def hold(key):
         """`held_offset` of a class, for the files it is read for."""
@@ -4572,6 +4836,11 @@ def _phase_first_lap(blob: bytes, sid: SidFile, det: Detection,
             return explicit_spec(key)[0]
         if held:
             return held_spec(key)[0]
+        if info.get("over"):
+            return delayed_rows(info["kept"], n, a, trow(key))
+        if info["catch"]:
+            return catch_up_rows(info["kept"], info["bound"], info["shift"],
+                                 n, a, info["first"], trow(key))[0]
         _nb, n2 = split(key)
         kept, held_at = info["kept"], hold(key)
         if held_at is not None:
@@ -4645,6 +4914,12 @@ def _phase_first_lap(blob: bytes, sid: SidFile, det: Detection,
             return early_entry(key[0], key[1])
         if taken[key[0]].get("explicit"):
             return explicit_spec(as_note(key))[1]
+        if taken[key[0]].get("over"):
+            return 0
+        if taken[key[0]]["catch"]:
+            info = taken[key[0]]
+            return catch_up_rows(info["kept"], info["bound"], info["shift"],
+                                 key[1], key[2], info["first"], trow(key))[1]
         if folded(key):
             return (key[1] - 1) % (2 * taken[key[0]]["bound"])
         return key[1] if m == 1 else 0
@@ -4653,7 +4928,7 @@ def _phase_first_lap(blob: bytes, sid: SidFile, det: Detection,
         """Whether the class needs no clone of its own any more. A tie's is
         the one its note plays under."""
         return (trow(key) == _TIE_CALL
-                or (key[0], split(key)[0]) in bases)
+                or (key[0] % _REAL, split(key)[0]) in bases)
 
     def loop_turn(info, rot):
         """The tick of the grid's pattern the shared loop's first step falls
@@ -4673,6 +4948,8 @@ def _phase_first_lap(blob: bytes, sid: SidFile, det: Detection,
             return lkey + (0 if one_loop else loop_turn(info, rot),)
         if info.get("explicit"):
             return ("explicit", 0, info["bound"], info["shift"])
+        if info.get("over"):
+            return ("delayed", 0, info["bound"], info["shift"])
         i_l = info["t_l"]
         tail = tuple(sorted((t - i_l, row) for t, row in info["kept"].items()
                             if t >= i_l))
@@ -4687,6 +4964,8 @@ def _phase_first_lap(blob: bytes, sid: SidFile, det: Detection,
                               lkey[5] if len(lkey) > 5 else 0)
         if tail == "explicit":
             return early_loop(bnd, m, first_row)
+        if tail == "delayed":
+            return [(_SYM_STEP, 0), (GT_WAVE_JUMP, first_row)]
         if m == 1:
             return ([(_SYM_UP, 1)] * bnd + [(_SYM_DOWN, 1)] * bnd
                     + [(GT_WAVE_JUMP, first_row)])
@@ -4711,7 +4990,8 @@ def _phase_first_lap(blob: bytes, sid: SidFile, det: Detection,
         best = rows
         for prog in programs.get(lkey, ()):
             prows = prog["rows"]
-            if (entry is not None or roomy) and prog["full"] == rows:
+            if (entry is not None or roomy or catches or delays) and (
+                    prog["full"] == rows and prog["tr"] == start):
                 return []                   # the very program: its row is it
             for i in range(1, len(rows) - 1):
                 t_x = start + sum(calls_of(r) for r in rows[:i])
@@ -4719,7 +4999,7 @@ def _phase_first_lap(blob: bytes, sid: SidFile, det: Detection,
                     # Before the jump `share` cut it at, its rows are its own.
                     if (prows[j:] == rows[i:] or runs_said
                             and prog["full"][j:] == rows[i:]) and (
-                            lkey[0] == "explicit"
+                            lkey[0] in ("explicit", "delayed")
                             or prog["tr"] + sum(calls_of(r) for r in prows[:j])
                             == t_x):
                         cand = rows[:i] + [(GT_WAVE_JUMP,
@@ -4825,7 +5105,8 @@ def _phase_first_lap(blob: bytes, sid: SidFile, det: Detection,
                         continue
                 if compact and laid_at(key) is not None:
                     shared = []             # another record's class: its clone alone
-                if not early and not clone_there(key) and not own_base(nb):
+                if (not early and not clone_there(key)
+                        and not own_base(nb, key[0])):
                     try:
                         stem = stem_rows(info["kept"], nb, stem_to, (_SYM_NULL, 0),
                                          nulls_to)
@@ -4855,8 +5136,8 @@ def _phase_first_lap(blob: bytes, sid: SidFile, det: Detection,
                 loops[lkey] = len(wtbl) + 1
                 wtbl.extend(concrete(loop_rows_for(lkey, len(wtbl) + 1), info))
             if not early and not clone_there(key):
-                if own_base(nb):
-                    bases[(key[0], nb)] = info["wptr"]
+                if own_base(nb, key[0]):
+                    bases[(key[0] % _REAL, nb)] = info["wptr"]
                 else:
                     stem = stem_rows(info["kept"], nb, stem_to, (_SYM_NULL, 0),
                                      nulls_to)
@@ -4875,12 +5156,12 @@ def _phase_first_lap(blob: bytes, sid: SidFile, det: Detection,
                             end = wtbl.index(said.pop()) + 1
                         wtbl.extend(said)
                         wtbl.append((GT_WAVE_JUMP, end))
-                    bases[(key[0], nb)] = stems[skey]
-                rec = bytearray(recs[key[0] - 1])
-                rec[_WAVE_AT] = bases[(key[0], nb)]
+                    bases[(key[0] % _REAL, nb)] = stems[skey]
+                rec = bytearray(recs[key[0] % _REAL - 1])
+                rec[_WAVE_AT] = bases[(key[0] % _REAL, nb)]
                 rec[_STBL_AT] = 0
                 rec[_VIBDELAY_AT] = 0
-                new_records.append(((key[0], nb), rec))
+                new_records.append(((key[0] % _REAL, nb), rec))
             full = chain_spec(key) + [(GT_WAVE_JUMP,
                                        ("L", lkey, entry_row(key)))]
             at = len(wtbl) + 1 if shared else laid_at(key) if compact else next(
@@ -5012,7 +5293,8 @@ def _phase_first_lap(blob: bytes, sid: SidFile, det: Detection,
                                for _at, tie in run.ties + run.rests):
                     continue            # it would step on under the tie
                 (ti, i, play, r) = place
-                want.setdefault((ti, i, play), {})[r] = (key[0], nb, made[key])
+                want.setdefault((ti, i, play), {})[r] = (
+                    key[0] % _REAL, nb, made[key])
                 tp = tie_place.get(place)
                 if tp is not None and tp[:3] == place[:3]:
                     want_tie.setdefault((ti, i, play), {})[r] = tp[3]
@@ -5171,7 +5453,7 @@ def _phase_first_lap(blob: bytes, sid: SidFile, det: Detection,
                                 # the next entry; both must reach a note
                                 # with no pitch command on the way.
                                 walk = (OWN_TIE_THROUGH and m == 1
-                                        and sid.name in OWN_TIE_THROUGH_VERIFIED)
+                                        and sid.name in WALK_QUIET_VERIFIED)
                                 follow = [None if e + 1 >= len(entries) else (
                                     _quiet_ahead(entries[e + 1][4], entries,
                                                  e + 2) if walk

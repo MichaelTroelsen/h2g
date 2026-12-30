@@ -22,7 +22,7 @@ import pytest
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1]))
 
 import fidelity                                              # noqa: E402
-from corpus import CORPUS, needs_corpus                      # noqa: E402
+from corpus import CORPUS, THRUST_BUDGETS, needs_corpus                      # noqa: E402
 from h2g.convert import convert                              # noqa: E402
 from h2g.goatwriter import shared_blocks                     # noqa: E402
 from h2g.goatwriter.constants import (CMD_SETWAVEPTR,       # noqa: E402
@@ -76,7 +76,7 @@ def _opts(**kw):
     opts = fidelity._preset_opts(doc, THRUST.name)
     # `vibrato_phase` says Thrust's programs in fewer rows after this pass
     # (`fit_programs`), and its table is not the one read here.
-    return {**opts, "vibrato_phase": False, **kw}
+    return {**opts, **THRUST_BUDGETS, "vibrato_phase": False, **kw}
 
 
 def _sweep_heads(blob):
@@ -184,6 +184,8 @@ def test_every_instrument_still_runs_its_program(path):
     runs the same program after the copies go."""
     doc = json.loads((REPO_ROOT / "presets.json").read_text(encoding="utf-8"))
     opts = fidelity._preset_opts(doc, path.name)
+    if path == THRUST:
+        opts.update(THRUST_BUDGETS)
     before = _instrument_programs(convert(str(path), log=lambda m: None,
                                           **opts))
     log = []

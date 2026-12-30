@@ -44,7 +44,8 @@ from typing import Dict, List, Optional, Set, Tuple
 from .constants import (CMD_SETWAVEPTR, EFFECT_PER_FRAME, GT_FIRST_NOTE,
                         GT_KEYOFF, GT_LAST_NOTE, GT_MAX_TABLELEN,
                         GT_WAVE_FIRST_CMD, GT_WAVE_JUMP, GT_WAVE_LAST_DELAY,
-                        GT_WAVE_NO_NOTE, WAVECMD_PORTADOWN)
+                        GT_WAVE_NO_NOTE, WAVECMD_PORTADOWN,
+                        WAVE_NOISE_GATEOFF)
 from .primitives import _note_freq
 
 _TF_WAVE = 2                             # a record's wavetable pointer
@@ -65,19 +66,45 @@ def tick_fall_block(sid) -> bool:
             and m.group(2) == m.group(3))
 
 
-def tick_fall_loop(at, ticks: int, period: int, wave: int
+def tick_fall_loop(at, ticks: int, period: int, wave: int, late: int = 0
                    ) -> Optional[List[tuple]]:
     """The program a note's second row starts: its waveform, then a step on
     each tick from the row's second on. `at(j)` is the call tick `j` of the
     note falls on. The jump's target counts from the program's own first row.
-    None where a tick has no room for its rows."""
+    None where a tick has no room for its rows. `late`: the calls the program
+    leaves what sounds, before the tick its row stands for (a pointer's first
+    row runs on the row's own call, a note's on the one after)."""
     gaps = [at(ticks + 1 + i) - at(ticks + i) for i in range(period + 1)]
     if any(not 3 <= g <= GT_WAVE_LAST_DELAY + 2 for g in gaps):
         return None
-    rows = [(wave, GT_WAVE_NO_NOTE), (gaps[0] - 2, GT_WAVE_NO_NOTE)]
+    if late and gaps[0] == gaps[-1]:
+        # The loop from its first wait, a row shorter.
+        return ([(late - 1, GT_WAVE_NO_NOTE), (wave, GT_WAVE_NO_NOTE)]
+                + [row for gap in gaps[:-1]
+                   for row in ((gap - 2, GT_WAVE_NO_NOTE),
+                               (WAVECMD_PORTADOWN, _TF_STEP))]
+                + [(GT_WAVE_JUMP, 3)])
+    rows = [(late - 1, GT_WAVE_NO_NOTE)] if late else []
+    rows += [(wave, GT_WAVE_NO_NOTE), (gaps[0] - 2, GT_WAVE_NO_NOTE)]
     for gap in gaps[1:]:
         rows += [(WAVECMD_PORTADOWN, _TF_STEP), (gap - 2, GT_WAVE_NO_NOTE)]
-    return rows + [(GT_WAVE_JUMP, 3)]
+    return rows + [(GT_WAVE_JUMP, 3 + bool(late))]
+
+
+def rest_fall_rows(at, ticks: int) -> Optional[List[tuple]]:
+    """The program a rest behind such a note starts, up to where it goes on
+    as the fall's own (`tick_fall_loop` under `late`, from its waveform row).
+
+    The rest runs the block as a note does, on the pitch the fall has left: the
+    noise of its first row, `$0100` lower (the shadow stands one below what was
+    written), then the fall from its second row's second tick on. It lets the
+    call before the first tick go by, as the fall's program does."""
+    before, noise = at(1), at(ticks) - at(1) - 3
+    if not (0 <= before <= GT_WAVE_LAST_DELAY
+            and 0 <= noise <= GT_WAVE_LAST_DELAY):
+        return None
+    return [(before, GT_WAVE_NO_NOTE), (WAVECMD_PORTADOWN, _TF_STEP),
+            (WAVE_NOISE_GATEOFF, GT_WAVE_NO_NOTE), (noise, GT_WAVE_NO_NOTE)]
 
 
 def _own_fall(wave: List[tuple], start: int) -> Optional[Tuple[int, int]]:
@@ -91,6 +118,23 @@ def _own_fall(wave: List[tuple], start: int) -> Optional[Tuple[int, int]]:
         if left >= GT_WAVE_FIRST_CMD:
             return ((at, held) if left == WAVECMD_PORTADOWN and held is not None
                     else None)
+        if left > GT_WAVE_LAST_DELAY:
+            held = left
+        at += 1
+    return None
+
+
+def _no_fall(wave: List[tuple], start: int) -> Optional[Tuple[int, int]]:
+    """`_own_fall` of a program the layout had no room to give one: the row it
+    stops on, and the gate-shut waveform it stops in."""
+    at, held = start, None
+    while 0 < at <= len(wave):
+        left, right = wave[at - 1]
+        if left == GT_WAVE_JUMP:
+            return ((at, held) if not right and held is not None
+                    and not held & 1 else None)
+        if left >= GT_WAVE_FIRST_CMD or right not in (0x00, GT_WAVE_NO_NOTE):
+            return None
         if left > GT_WAVE_LAST_DELAY:
             held = left
         at += 1
@@ -218,6 +262,8 @@ def drum_tick_falls(blob: bytes, sid, det, multiplier: int, log=None) -> bytes:
     every subtune, and each held note's pitch turning on the player's
     frames."""
     from ..vibrato_phase import share_programs
+    if det.arp_gate_lattice:
+        blob = share_programs(blob, getattr(det, "drums_own", False))
     out = _tick_falls(blob, sid, det, multiplier, log)
     room = share_programs(out, getattr(det, "drums_own", False))
     built = held_alternations(room, sid, det, multiplier, log)
@@ -249,6 +295,8 @@ def _tick_falls(blob: bytes, sid, det, multiplier: int, log=None) -> bytes:
                 or sid.data[at] & _TF_OTHERS):
             continue
         fall = _own_fall(wave, rec[_TF_WAVE])
+        if fall is None and det.arp_gate_lattice:
+            fall = _no_fall(wave, rec[_TF_WAVE])
         if fall is not None:
             drums[k] = fall
     pointed = {body[r + 3] for body in song.patterns
@@ -275,14 +323,19 @@ def _tick_falls(blob: bytes, sid, det, multiplier: int, log=None) -> bytes:
         grid = entry_grid(clock, multiplier) if clock is not None else None
         for lane, moved in zip(lanes, trans):
             live = 0
+            fallen = None               # of the note a rest follows
             for n, (p, rows) in enumerate(lane):
                 fetch = [r for r, row in enumerate(rows)
                          if GT_FIRST_NOTE <= row[0] <= GT_LAST_NOTE
                          or row[0] == GT_KEYOFF] + [len(rows)]
                 for r, row in enumerate(rows):
                     live = row[1] or live
-                    if (live not in drums or r not in fetch
-                            or row[0] == GT_KEYOFF):
+                    if r not in fetch:
+                        continue
+                    rest = row[0] == GT_KEYOFF and det.arp_gate_lattice
+                    if live not in drums or row[0] == GT_KEYOFF and (
+                            not rest or fallen is None):
+                        fallen = None
                         continue
                     if grid is None:
                         return blob
@@ -290,6 +343,20 @@ def _tick_falls(blob: bytes, sid, det, multiplier: int, log=None) -> bytes:
                     after = lane[n + 1][1] if n + 1 < len(lane) else rows
                     last = end - r - 1          # the row the fall ends on
                     steps = clock.frames * (last - 1) - 1
+                    if rest:
+                        # The pitch the fall is on, not the row's.
+                        pitch, down = fallen
+                        fallen = None
+                        steps += 2
+                        if (steps > 2 and not lane_ends(rows, end, lane, n)
+                                and down + steps <= pitch >> 8):
+                            for q, want in ((0, (grid, clock.frames,
+                                                 drums[live][1], "rest")),
+                                            (last, (drums[live][1],))):
+                                asks.setdefault((p, r + q), set()).add(want)
+                        continue
+                    fallen = (_note_freq(row[0] - GT_FIRST_NOTE + moved[n]),
+                              max(0, steps))
                     if steps <= 0:
                         mine: Dict[int, Optional[tuple]] = {}
                     elif (end == len(rows) and after and not (
@@ -340,12 +407,27 @@ def _tick_falls(blob: bytes, sid, det, multiplier: int, log=None) -> bytes:
     free = sorted({q for at, _held in drums.values()
                    for q in range(at + 1, len(wave) + 1)
                    if q in _dead_from(wave, at)})
-    for want in sorted(set(out.values()), key=lambda w: (-len(w), repr(w))):
+    asked = set(out.values()) | {w[:3] for w in out.values() if len(w) == 4}
+    for want in sorted(asked, key=lambda w: (-(len(w) % 4), repr(w))):
+        if len(want) == 4:
+            rows = rest_fall_rows(want[0].at, want[1])
+            if rows is None:
+                return blob
+            # Into the fall's program, on its waveform.
+            rows.append((GT_WAVE_JUMP, laid[want[:3]] + 1))
+            wave.extend((left, step if right == _TF_STEP else right)
+                        for left, right in rows)
+            laid[want] = len(wave) - len(rows) + 1
+            continue
+        if len(want) == 1 and det.arp_gate_lattice:
+            laid[want] = 0          # the program stops: what sounds is held
+            continue
         if len(want) == 1:
             rows = [(want[0], GT_WAVE_NO_NOTE), (GT_WAVE_JUMP, 0)]
         else:
             grid, ticks, held = want
-            rows = tick_fall_loop(grid.at, ticks, grid.period, held)
+            rows = tick_fall_loop(grid.at, ticks, grid.period, held,
+                                  int(det.arp_gate_lattice))
             if rows is None:
                 return blob
         base = _run_of(free, len(rows))
@@ -368,6 +450,15 @@ def _tick_falls(blob: bytes, sid, det, multiplier: int, log=None) -> bytes:
             f"wavetable {len(wave)}/{GT_MAX_TABLELEN} rows"
             + "".join(f"; {why}: {n}" for why, n in sorted(lost.items())))
     return song.blob()
+
+
+def lane_ends(rows, end: int, lane, n: int) -> bool:
+    """Whether the length of the event ending at row `end` of entry `n` is not
+    read: it runs to the pattern's end and the next one opens on no event."""
+    after = lane[n + 1][1] if n + 1 < len(lane) else rows
+    return bool(end == len(rows) and after and not (
+        GT_FIRST_NOTE <= after[0][0] <= GT_LAST_NOTE
+        or after[0][0] == GT_KEYOFF))
 
 
 def _dead_from(wave: List[tuple], at: int) -> Set[int]:

@@ -21,12 +21,14 @@ from .primitives import (_arp_relative, _first_frame_lead, _gate_calls,
                          _wave_hold_byte)
 from .arpeggio import (fixed_arp_duty_entries, gateoff_nibble_arp_budget_pair,
                        gateoff_nibble_arp_entries, _half_cycle,
-                       nibble_arp_counter_test, nibble_arp_entries,
+                       nibble_arp_counter_gated, nibble_arp_counter_test,
+                       nibble_arp_entries,
                        nibble_arp_first_half, nibble_arp_half_calls,
                        nibble_arp_half_cycle, nibble_arp_up, fixed_arp_up,
                        _nibble_gate_shape, unticked_arp_octave_entry,
                        GatePhase)
 from .call_phase import nibble_gate_step_lead
+from .gate_lattice import arp_halves, note_program, pass_grid, tick_on_grid
 from .attack import (_counter_gate_restore_call, _fixed_attack_note,
                      fixed_attack_only,
                      _note_alternate_note, _two_stage_entries,
@@ -903,6 +905,14 @@ def _wavetable_entries(sid: SidFile, det: Detection, i: int, effects: bool,
         # Measured position-independently (`fidelity.noise_run_agreement`) the
         # derived length takes the corpus from 19 of 74 drum instruments
         # matching the original's run to 43.
+        # Under `arp_gate_lattice` the climb of a record that sets both bits is
+        # the pattern side's, as a record's without the drum
+        # (`rise_stair.rise_only_stair_records`), and its first step the
+        # program's (`gate_lattice.first_rises`).
+        climbs = (det.arp_gate_lattice and arp_style & 2
+                  and i in _gw_rise_stair.rise_only_stair_records(sid, det))
+        if climbs:
+            det.rise_tie_records.add(i)
         return _drum_entries(wave, fmt, speed_table, multiplier, lowest,
                              # drum_sustain_gate_off: the player sweeps a
                              # sustaining drum too ($13 -> $0E, above)
@@ -910,16 +920,20 @@ def _wavetable_entries(sid: SidFile, det: Detection, i: int, effects: bool,
                                       else data[base + 4] >> 4),
                              budget=budget,
                              tick_frames=_noise_tick_frames(sid, det, play_groups),
+                             tick_more=(0 if no_test_restart else tick_on_grid(
+                                 pass_grid(sid, det, multiplier, row_calls),
+                                 multiplier,
+                                 _noise_tick_frames(sid, det, play_groups))),
                              note_rows=typical, row_calls=row_calls,
                              written=no_test_restart, gate_skip=gate_skip,
-                             sweep=not arp_overwrites_sweep,
+                             sweep=not arp_overwrites_sweep and not climbs,
                              tick_ratio=getattr(
                                  det, "drum_tick_ratios", {}).get(i),
                              rise_calls=(_drum_rise_step_calls(
                                  multiplier, gate_skip,
                                  None if typical is None or not row_calls
                                  else typical * row_calls)
-                                 if (_DRUM_RISE
+                                 if (_DRUM_RISE and not climbs
                                      and (arp_overwrites_sweep
                                           or _DRUM_SWEEP_RISE)
                                      and det.effect_rise
@@ -1044,6 +1058,18 @@ def _wavetable_entries(sid: SidFile, det: Detection, i: int, effects: bool,
                                            no_test_restart)
                      if gate_shape is None and effects and not arp_fixed
                      else 0)
+        # `arp_gate_lattice`: every half on the player's passing calls,
+        # counted from the fetch (`goatwriter.gate_lattice`).
+        grid = (pass_grid(sid, det, multiplier, row_calls)
+                if gate_shape is None and effects and not arp_fixed
+                and not no_test_restart
+                and arp_phase is not None and test is not None
+                and nibble_arp_counter_gated(sid, per) else None)
+        if grid is not None:
+            g_mask = per.half(arp_note)
+            g_up, g_steps = nibble_arp_first_half(arp_phase, g_mask, test[1])
+            g_first, g_halves = arp_halves(grid, g_steps, g_mask)
+            step_lead = grid.at(1) - max(1, multiplier)
         if (tick and effects and not arp_fixed and multiplier > 1
                 and arp_phase is not None and test is not None):
             mask = per.half(arp_note)
@@ -1054,6 +1080,8 @@ def _wavetable_entries(sid: SidFile, det: Detection, i: int, effects: bool,
                                        / mask))
             if gate_shape is not None:
                 first_up, first_calls, half = gate_shape
+            if grid is not None:
+                first_calls, half = g_first, g_halves
             lead0, lead0_r = ((frame0, frame0_r) if not step_lead
                               else _first_frame_lead(
                                   wave, multiplier + step_lead, force=True,
@@ -1072,6 +1100,10 @@ def _wavetable_entries(sid: SidFile, det: Detection, i: int, effects: bool,
                           * max(1, multiplier)
                           if _TICK_UNCAP_NIBBLE else
                           sum(1 if b > WAVE_MAX_DELAY else b + 1 for b in tl))
+            if grid is not None:
+                noise_frames = _noise_tick_frames(sid, det, play_groups)
+                tick_calls = (noise_frames * multiplier
+                              + tick_on_grid(grid, multiplier, noise_frames))
             shaped = _gw_arpeggio.ticked_nibble_arp_entries(
                 lead0, lead0_r,
                 tick_calls,
@@ -1079,7 +1111,7 @@ def _wavetable_entries(sid: SidFile, det: Detection, i: int, effects: bool,
                 first_up, first_calls,
                 base_entry,
                 budget,
-                multiplier=multiplier)
+                multiplier=multiplier, split=grid is not None)
             if shaped is not None:
                 return shaped
         if tick and (hold is not None or arp_half is not None):
@@ -1143,6 +1175,8 @@ def _wavetable_entries(sid: SidFile, det: Detection, i: int, effects: bool,
                 halves = arp_half
                 if gate_shape is not None:
                     first_up, first_calls, halves = gate_shape
+                if grid is not None:
+                    first_calls, halves = g_first, g_halves
                 frame0, frame0_r = _first_frame_lead(
                     wave, multiplier + step_lead, force=True,
                     written=no_test_restart)
@@ -1593,7 +1627,8 @@ def _drum_entries(wave: int, fmt: str, speed_table: List[tuple],
                   gate_skip: Optional[int] = None,
                   sweep: bool = True,
                   tick_ratio=None,
-                  rise_calls: Optional[List[int]] = None) -> tuple:
+                  rise_calls: Optional[List[int]] = None,
+                  tick_more: int = 0) -> tuple:
     """The five wavetable entries for a record whose player really has a drum.
 
     Warhawk `$1366`, read out of the 6502 rather than inferred from the bit:
@@ -1739,6 +1774,22 @@ def _drum_entries(wave: int, fmt: str, speed_table: List[tuple],
     elif extra > 1:
         left.append(min(extra - 1, WAVE_MAX_DELAY))
         right.append(0x80)
+    # The call the outer gate skips in the tick (`tick_on_grid`), and with it
+    # the split of the nibble arpeggio's tick (`ticked_nibble_arp_entries`):
+    # the first frame keeps the gate, the rest is as shut as the player has it
+    # (`LDA #$80 / STA $D404,Y`).
+    head = max(1, multiplier)
+    if (tick_more and head > 1 and extra + 1 - head > 0
+            and len(lead) + 6 <= budget):
+        keep = [noise] + _gw_arpeggio._hold_run(head - 1, noise)
+        shut = extra + 1 - head + tick_more
+        keep += [WAVE_NOISE_GATEOFF] + _gw_arpeggio._hold_run(
+            shut - 1, WAVE_NOISE_GATEOFF)
+        left = lead + keep
+        right = lead_r + [0x00] + [0x80] * (len(keep) - 1)
+    elif len(left) + 2 + tick_more <= budget:
+        left += [WAVE_NOISE_GATEOFF] * tick_more
+        right += [0x80] * tick_more
     left.append((wave & 0xFE) or WAVE_NOISE_GATEOFF)
     right.append(0x00)
     left.append(0xFF)
@@ -2913,6 +2964,12 @@ def _wavetable_layout_once(sid: SidFile, det: Detection, instr_used: int,
             stub, budget = start, WAVE_ENTRIES_PER_INSTR
         got = record_entries(i, start, budget,
                              keep_slide=i in cut_split)
+        if det.arp_gate_lattice and i not in dead and det.effect_arp:
+            fx = det.instr_start + i * det.instr_stride + 7
+            if (fx < len(sid.data) and sid.data[fx] & 0x04
+                    and sid.data[fx] >> 4):
+                note_program(det, i, got, record_entries(
+                    i, 1, _gw_constants.GT_MAX_TABLELEN))
         if isinstance(got, int):
             # A residue the library holds whole: the record starts INSIDE it.
             starts.append(got)

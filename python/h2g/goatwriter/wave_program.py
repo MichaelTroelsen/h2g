@@ -458,6 +458,20 @@ def _subsemitone_set_step(prev: Optional[tuple], wave: int, arg: int,
     return (cmd, index) if index else None
 
 
+def _under_grid_step(program: List[tuple], k: int, note_byte: int,
+                     pitches: Optional[Dict[int, int]], lo_run: int) -> bool:
+    """Whether the opcode behind `set` opcode `k` is a `set` of the same
+    waveform under half a semitone off it that quantises to another note: on
+    the grid that step is a semitone (`_set_pitch_rows`)."""
+    if k + 1 >= len(program) or not pitches:
+        return False
+    (_kind, wave, arg), (kind, wave2, arg2) = program[k], program[k + 1]
+    low, high = min(arg, arg2), max(arg, arg2)
+    return (kind == "set" and wave == wave2 and 0 < low < high
+            and high / low < 2 ** (1 / 24)
+            and _wave_set_note_byte(arg2, pitches, lo_run) != note_byte)
+
+
 def _set_pitch_rows(program: List[tuple], k: int, note_byte: int,
                     pitches: Optional[Dict[int, int]], lo_run: int,
                     speed_table: List[tuple], multiplier: int
@@ -471,16 +485,17 @@ def _set_pitch_rows(program: List[tuple], k: int, note_byte: int,
     1280, 255 times in three minutes. So the frame's second call moves the
     voice from the note onto the player's own pitch, `arg:lo` with the `lo` of
     the note the instrument is played at most (`_wave_set_note_byte`), and the
-    next opcode is the player's step (`_subsemitone_set_step`)."""
+    next opcode is the player's step (`_subsemitone_set_step`).
+
+    At -S1 the frame has no second call: no rows are written, the first pitch
+    stays the grid note and the next opcode is still the player's step
+    (`beside`; Pygmies_Revenge's drum, the same `80 F0 80 F5`)."""
     from .skydive import GT_FREQ_TABLE
-    if multiplier < 2 or k + 1 >= len(program) or not pitches:
+    if not _under_grid_step(program, k, note_byte, pitches, lo_run):
         return None
-    (_kind, wave, arg), (kind, wave2, arg2) = program[k], program[k + 1]
-    low, high = min(arg, arg2), max(arg, arg2)
-    if (kind != "set" or wave != wave2 or low <= 0 or low == high
-            or high / low >= 2 ** (1 / 24)
-            or _wave_set_note_byte(arg2, pitches, lo_run) == note_byte):
-        return None
+    if multiplier < 2:
+        return []
+    _kind, wave, arg = program[k]
     note = max(pitches, key=lambda n: (pitches[n], -n))
     if not 0 <= note <= 95:
         return None
@@ -931,6 +946,7 @@ def _wave_program_entries(sid: SidFile, det: Detection, i: int,
                     and len(left) + per_opcode + 1 + tail(running) <= budget
                     else None)
             beside = onto is not None
+            onto = onto or None
             if step:
                 left.append(step[0])
                 right.append(step[1])

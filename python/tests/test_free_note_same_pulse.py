@@ -64,9 +64,11 @@ def _free_line(name):
 @needs_corpus
 def test_nineteen_takes_its_row_after_a_legato_clone():
     # Was "0 flagged note row(s) on 0 variant(s) ..., 1 kept the full start
-    # (1 follows another instrument)".
-    assert "1 flagged note row(s) on 1 variant(s)" in _free_line(
-        "Nineteen.sid")
+    # (1 follows another instrument)". One row a lap: voice 0's loop is
+    # written out three times (tests/test_pitch_seq_laps_regrid.py).
+    line = _free_line("Nineteen.sid")
+    assert "3 flagged note row(s) on 1 variant(s)" in line
+    assert "kept the full start" not in line
 
 
 @needs_corpus

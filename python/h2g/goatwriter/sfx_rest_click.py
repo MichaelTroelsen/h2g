@@ -450,11 +450,16 @@ def drop_unreached_rows(wave_entries: List[Tuple[int, int]],
     return entries, moved, row_map
 
 
-def _sfx_voice_record(voices: Dict[int, int], sfx_voice: int) -> bool:
+def _sfx_voice_record(voices: Dict[int, int], sfx_voice: int,
+                      laps: Optional[Dict[int, int]] = None) -> bool:
     """Whether a record's {voice: rows} is the sfx voice's, give or take a
-    stray row elsewhere (`STRAY_ROWS_MAX`, `STRAY_SHARE`)."""
+    stray row elsewhere (`STRAY_ROWS_MAX`, `STRAY_SHARE`). A voice whose loop
+    `convert` wrote out `laps[voice]` times (`pitch_seq_laps`) names each
+    stray once a lap: the rows counted are one lap's."""
+    laps = laps or {}
     mine = voices.get(sfx_voice, 0)
-    other = sum(n for v, n in voices.items() if v != sfx_voice)
+    other = sum(-(-n // laps.get(v, 1)) for v, n in voices.items()
+                if v != sfx_voice)
     return mine > 0 and other <= STRAY_ROWS_MAX and other * STRAY_SHARE <= mine
 
 
@@ -484,7 +489,8 @@ def sfx_rest_click_plan(det, tracks: List[List[int]],
         eff = _effect_byte(out, instr_at, g)
         if eff is None or not eff & 0x80:
             continue
-        if not _sfx_voice_record(voices.get(g, {}), det.sfx_voice):
+        if not _sfx_voice_record(voices.get(g, {}), det.sfx_voice,
+                                 getattr(det, "voice_laps", None)):
             continue
         if not _carries_hit(wave_entries,
                             out[instr_at + 1 + (g - 1) * INSTR_BYTES + 2],

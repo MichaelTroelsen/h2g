@@ -12,7 +12,7 @@ import json
 import pathlib
 import sys
 
-from corpus import CORPUS, needs_corpus
+from corpus import CORPUS, THRUST_BUDGETS, needs_corpus
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1]))
 
@@ -30,11 +30,11 @@ PYTHON_ROOT = pathlib.Path(__file__).resolve().parents[1]
 BLOCK = [(0x41, 0x00), (0x40, 0x00), (0x05, 0x74), (0x05, 0x00), (0xFF, 0x02)]
 
 
-def _sng(name):
+def _sng(name, **over):
     doc = json.loads((PYTHON_ROOT.parent / "presets.json").read_text())
     return songview.parse_sng(convert(
         str(CORPUS / f"{name}.sid"), log=lambda m: None,
-        **fidelity._preset_opts(doc, f"{name}.sid")))
+        **{**fidelity._preset_opts(doc, f"{name}.sid"), **over}))
 
 
 def test_the_attack_is_held_one_frame_and_each_half_keeps_its_length():
@@ -66,7 +66,7 @@ def test_only_a_gate_the_original_dropped_is_written_on_a_tie():
 
 @needs_corpus
 def test_thrust_gate_off_arpeggio_attack_lasts_a_frame():
-    song = _sng("Thrust")
+    song = _sng("Thrust", **THRUST_BUDGETS)
     ins = next(i for i in song.instruments if i.name == "1B:00-80-C5")
     left, right = zip(*song.tables["WTBL"][ins.wave_ptr - 1:])
     # -S3: the gate is up on all three calls of the attack frame.

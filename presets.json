@@ -3142,7 +3142,8 @@
       "rest_envelope_silence": true,
       "sfx_bandpass_share": true,
       "sfx_drum_bandpass": true,
-      "vibrato_phase": true
+      "vibrato_phase": true,
+      "pitch_tie_phase": true
     },
     "Ninja.sid": {
       "max_rows": 128,
@@ -3161,7 +3162,9 @@
       "pulse_phase": true,
       "pulse_phase_lap_recut": true,
       "row_hard_restart": true,
-      "voice_arp": true
+      "voice_arp": true,
+      "gate_swing": true,
+      "gate_slide": true
     },
     "Off_the_Cuff.sid": {
       "max_rows": 94,
@@ -3512,7 +3515,8 @@
       "pre_note_wave": true,
       "prev_class_firstwave": true,
       "row_hard_restart": true,
-      "vibrato_phase": true
+      "vibrato_phase": true,
+      "set_step_exact": true
     },
     "Radio_ACE.sid": {
       "max_rows": 94,
@@ -4264,10 +4268,13 @@
       "rows": 18397,
       "multiplier": 3,
       "max_hard_restart": true,
-      "drum_long": true,
+      "drum_long": false,
       "hard_restart_frames": 3,
       "rest_late_keyoff": true,
-      "vibrato_phase": true
+      "vibrato_phase": true,
+      "arp_gate_lattice": true,
+      "drum_note_fall": true,
+      "vibrato_exact_speed": true
     },
     "Thundercats.sid": {
       "max_rows": 128,

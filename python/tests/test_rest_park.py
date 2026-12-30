@@ -271,7 +271,10 @@ def test_nineteen_every_rest_is_parked_by_pointer_under_the_option():
                                    # v0.5.706: Nineteen ships regrid_phase, which
                                    # splits patterns per tempo phase and renumbers
                                    # the rows named below.
-                                   regrid_phase=False))
+                                   regrid_phase=False,
+                                   # Copies the patterns its ties land in, and
+                                   # the rests in them.
+                                   pitch_tie_phase=False))
     assert len(at) == 1
     park = at[0]
     kinds = {"pointer": 0, "tempo+hold": 0, "other": []}

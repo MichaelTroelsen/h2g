@@ -137,6 +137,21 @@ def test_a_set_and_its_neighbour_stand_on_the_players_pitches():
                                         speed, 3) is None
 
 
+def test_one_call_a_frame_keeps_the_grid_note_and_the_players_step():
+    # Pygmies_Revenge's drum at -S1: `$EA33`, then the player's own `$0500`.
+    program = [("set", 0x80, 0xF0), ("set", 0x80, 0xF5), ("set", 0x80, 0x40)]
+    note = wave_program._wave_set_note_byte(0xF0, {51: 1}, 0)
+    speed = []
+    assert wave_program._set_pitch_rows(program, 0, note, {51: 1}, 0,
+                                        speed, 1) == [] and not speed
+    after = wave_program._wave_set_note_byte(0xF5, {51: 1}, 0)
+    assert wave_program._set_pitch_rows(program, 1, after, {51: 1}, 0,
+                                        speed, 1) is None
+    assert wave_program._subsemitone_set_step(
+        (0x80, 0xF0, note), 0x80, 0xF5, after, speed, True) == (0xF1, 1)
+    assert speed == [(5, 0)]
+
+
 def test_a_slide_stands_on_its_pitch_from_its_first_call():
     speed = []
     byte, rows = wave_program._slide_pitch_rows({51: 7}, 0x200, speed)

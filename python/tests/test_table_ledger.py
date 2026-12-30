@@ -13,7 +13,7 @@ from pathlib import Path
 import pytest
 
 import table_ledger
-from corpus import CORPUS, needs_corpus
+from corpus import CORPUS, THRUST_BUDGETS, needs_corpus
 
 PYTHON = Path(table_ledger.__file__).resolve().parent
 
@@ -90,11 +90,21 @@ REFUSED = {
 }
 
 
+def _presets():
+    doc = json.loads((PYTHON.parent / "presets.json").read_text(encoding="utf-8"))
+    doc["songs"]["Thrust.sid"].update(THRUST_BUDGETS)
+    return doc
+
+
 @pytest.fixture(scope="module")
 def ledger(tmp_path_factory):
     out = tmp_path_factory.mktemp("ledger") / "ledger.json"
+    doc = _presets()
+    presets = out.with_name("presets.json")
+    presets.write_text(json.dumps(doc), encoding="utf-8")
     subprocess.run([sys.executable, str(PYTHON / "table_ledger.py"), str(CORPUS),
-                    "--songs", *REFUSED, "--json", str(out)],
+                    "--songs", *REFUSED, "--json", str(out),
+                    "--presets", str(presets)],
                    check=True, cwd=PYTHON, capture_output=True, text=True)
     return {r["file"][:-4]: r for r in json.loads(out.read_text(encoding="utf-8"))}
 
@@ -128,7 +138,7 @@ def test_the_ledger_converts_to_the_converters_own_bytes(ledger, song):
 
     import fidelity
     from h2g.convert import convert
-    presets = json.loads((PYTHON.parent / "presets.json").read_text("utf-8"))
+    presets = _presets()
     keys = inspect.signature(convert).parameters
     opts = {k: v for k, v in
             fidelity._preset_opts(presets, song + ".sid").items() if k in keys}

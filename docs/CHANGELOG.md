@@ -4,6 +4,10 @@ Versioning: the single source of truth is `__version__` in
 `python/h2g/__init__.py`. Bump the patch on every commit with
 `python python/bump_version.py "short description"`.
 
+## 0.5.769 — 2026-12-30
+
+- Round 80: whose clock a pitch step is on, 600 s aud: Ninja .9450 -> .9480, Pygmies_Revenge .9545 -> .9575, Nineteen .9406 -> .9431, Thrust .9242 -> .9266
+
 ## 0.5.768 — 2026-12-29
 
 - Round 79: pitch sorted by record, 600 s aud: Chicken_Song .9451 -> .9584, Wiz .9660 -> .9722, Pygmies_Revenge .9507 -> .9545, Commando .9333 -> .9356, Crazy_Comets .9307 -> .9325, Nineteen .9399 -> .9406

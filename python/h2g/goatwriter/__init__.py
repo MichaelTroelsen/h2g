@@ -473,7 +473,7 @@ from .notes import (_drum_steps_safe, _phase_note, _pitch_seq_entries,
 from .wave_program import (PAIR_ENDS_FRAME, SLIDE_CUT_SHARE,
                            SLIDE_SEMITONE_MAX_CENTS,
                            SLIDE_SEMITONE_SHARE, SUBSEMITONE_SET_STEP,
-                           _cut_share, _subsemitone_set_step,
+                           _cut_share, _subsemitone_set_step, _under_grid_step,
                            _set_pitch_rows, _slide_pitch_rows,
                            _gated_slide_chain,
                            _hold_wave_program_entry, _shorten_hold,
@@ -688,7 +688,11 @@ from .drum_tick_fall import (drum_tick_falls, held_alternations,  # noqa: F401
                              tick_fall_block, tick_fall_loop, _dead_from,
                              _own_fall, _row_calls, _run_of, _TF_BLOCK,
                              _TF_NAME, _TF_OTHERS, _TF_STEP, _TF_WAVE,
-                             _tick_falls)
+                             _no_fall, _tick_falls, lane_ends, rest_fall_rows)
+from .gate_lattice import (_laid, _length, _LONG, arp_halves,  # noqa: F401
+                           first_rises, NAME_OF_RECORD, note_program,
+                           pass_grid, share_loops, tick_on_grid,
+                           widen_programs)
 from .late_start import (_LS_NAME, _LS_WAVE, _runs_program,  # noqa: F401
                          short_opening,
                          start_programs_late)
@@ -783,6 +787,12 @@ from .triangle_swing import (_fall_notes, _is_plain, _swing_hold, _swing_notes, 
                              fitted_fall, fold,
                              swing_entry, swing_head, swing_loop,
                              triangle_swing_pass)
+from .gate_ticks import (_GK_DOWN, _GK_NAME, _GK_PITCH, _GK_UP,  # noqa: F401
+                         _GK_VIB, _GK_VIB_DELAY, _GK_WAVE, _GkLane, _GkNote,
+                         _GkSlide, _GkSlides, _GkSwing, _GkTable, _gk_events,
+                         _gk_hold, _gk_is_note, _gk_key, _gk_lane, _gk_slides,
+                         _gk_swings, _gk_track, _gk_write,
+                         gate_tick_programs, wave_changes)
 from .call_pitch import (_CP_FALL_STEP, _CP_GRID, _CP_LEAD, _CP_NAME,  # noqa: F401
                          _CP_NO_TRANSPOSE, _CP_PITCH_BITS, _CP_SEMITONE,
                          _CP_SHIFTS, _CP_VIB, _CP_VIB_DELAY, _CP_WAVE,

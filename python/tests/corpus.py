@@ -36,6 +36,12 @@ needs_corpus = pytest.mark.skipif(
     not CORPUS.is_dir(),
     reason=f"Hubbard corpus not found at {CORPUS} -- set H2G_CORPUS")
 
+# Thrust's shipped options before `arp_gate_lattice` (tests/test_gate_lattice.py),
+# for the tests that read how its table was laid under the per-record budgets:
+# that option lays the same records' programs whole.
+THRUST_BUDGETS = dict(arp_gate_lattice=False, drum_note_fall=False,
+                      vibrato_exact_speed=False, drum_long=True)
+
 
 @pytest.fixture
 def folds_unread(monkeypatch):

@@ -395,8 +395,9 @@ def main(argv=None) -> int:
              "semitone apart stand on the player's own frequencies, a slide "
              "of a record played at one note on its own from its first call, "
              "and a note that starts on its frame's last call opens a call "
-             "short, on -S2 and above. Needs --format gts5. Per song. Off by "
-             "default")
+             "short, on -S2 and above; at -S1 the step between the two "
+             "pitches alone is the player's. Needs --format gts5. Per song. "
+             "Off by default")
     parser.add_argument(
         "--drum-note-fall", action="store_true",
         help="a drum record that alternates its waveform falls $0100 a frame "
@@ -533,6 +534,12 @@ def main(argv=None) -> int:
              "(W_A_R_Preview's $0A09). Declined where the plain wavetable "
              "leaves under 32 rows (W_A_R). -S2 and above. Per song. Off by "
              "default")
+    parser.add_argument(
+        "--arp-gate-lattice", action="store_true",
+        help="count the nibble arpeggio's halves, the noise tick and a rise's "
+             "first step in the player's own passing calls, behind an entered "
+             "outer gate whose step is not a whole number of our calls. -S2 "
+             "and above. Per song. Off by default")
     parser.add_argument(
         "--release-held-stored-wave", action="store_true",
         help="lift Commando's by-name hold on the $68 stored-waveform pitch, "
@@ -811,6 +818,21 @@ def main(argv=None) -> int:
              "has reached. Needs --format gts5 and one play call a frame. "
              "Per song (a --presets entry's call_pitch); off leaves every "
              "conversion byte-identical.")
+    parser.add_argument(
+        "--gate-swing", action="store_true",
+        help="play the global triangle vibrato of a player that skips play "
+             "calls behind an outer gate as wavetable programs, a step on "
+             "each of its own ticks and each note at the phase the player's "
+             "counter has reached. Needs --format gts5. Per song (a "
+             "--presets entry's gate_swing); off leaves every conversion "
+             "byte-identical.")
+    parser.add_argument(
+        "--gate-slide", action="store_true",
+        help="step a slide of a player that skips play calls behind an outer "
+             "gate on each of its own ticks, the note's first row included, "
+             "as a wavetable program. Needs --format gts5. Per song (a "
+             "--presets entry's gate_slide); off leaves every conversion "
+             "byte-identical.")
     parser.add_argument(
         "--unison-vibrato-phase", action="store_true",
         help="where two voices play one note on one classic vibrato record "
@@ -1374,6 +1396,7 @@ def main(argv=None) -> int:
                           ("--drum-alt-fall", "drum_alt_fall"),
                           ("--ilv-start-cutoff", "ilv_start_cutoff"),
                           ("--drum-alt-sweep", "drum_alt_sweep"),
+                          ("--arp-gate-lattice", "arp_gate_lattice"),
                           ("--pulse-phase-passes", "pulse_phase_passes"),
                           ("--pulse-phase-thin", "pulse_phase_thin"),
                           ("--pulse-phase-spare-laps",
@@ -1441,6 +1464,8 @@ def main(argv=None) -> int:
                           ("--vibrato-exact-speed", "vibrato_exact_speed"),
                           ("--lfo-wave", "lfo_wave"),
                           ("--call-pitch", "call_pitch"),
+                          ("--gate-swing", "gate_swing"),
+                          ("--gate-slide", "gate_slide"),
                           ("--tie-pulse-restart", "tie_pulse_restart"),
                           ("--tie-late-pitch", "tie_late_pitch"),
                           ("--triangle-swing", "triangle_swing"),
@@ -1573,6 +1598,7 @@ def main(argv=None) -> int:
                       drum_alt_fall=args.drum_alt_fall,
                       ilv_start_cutoff=args.ilv_start_cutoff,
                       drum_alt_sweep=args.drum_alt_sweep,
+                      arp_gate_lattice=args.arp_gate_lattice,
                       pulse_phase_passes=args.pulse_phase_passes,
                       pulse_phase_thin=args.pulse_phase_thin,
                       pulse_phase_spare_laps=args.pulse_phase_spare_laps,
@@ -1651,6 +1677,8 @@ def main(argv=None) -> int:
                       vibrato_exact_speed=args.vibrato_exact_speed,
                       lfo_wave=args.lfo_wave,
                       call_pitch=args.call_pitch,
+                      gate_swing=args.gate_swing,
+                      gate_slide=args.gate_slide,
                       tie_pulse_restart=args.tie_pulse_restart,
                       tie_late_pitch=args.tie_late_pitch,
                       triangle_swing=args.triangle_swing,

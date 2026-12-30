@@ -205,10 +205,12 @@ def test_the_corpus_last_row_ties_are_cloned_and_no_note_inherits_one(
     # spelling and carry their own last-row ties.
     # v0.5.706: Nineteen ships regrid_phase, which splits a pattern per tempo
     # phase and writes CMD_SETTEMPO on the rows the original stalls on, so the
-    # copies differ only in their tempo cells: blank those too.
+    # copies differ only in their tempo cells: blank those too. A long row may
+    # stand on a slide cell (`near_slide`, tests/test_pitch_seq_laps_regrid.py):
+    # and the slides.
     def notes(p):
         pat = patterns[p]
-        return tuple(0 if i % 4 in (2, 3) and pat[i - i % 4 + 2] == 0x0F
+        return tuple(0 if i % 4 in (2, 3) and pat[i - i % 4 + 2] in (1, 2, 0x0F)
                      else b for i, b in enumerate(pat) if i % 4 != 1)
     assert len({notes(p) for p, _r in last_row}) == 2, last_row
     assert declined == set()
