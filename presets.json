@@ -1,5 +1,5 @@
 {
-  "generator": "h2g 0.5.767 presets.py",
+  "generator": "h2g 0.5.768 presets.py",
   "corpus": "..\\..\\c64server\\SIDM2\\SID\\Hubbard_Rob",
   "always": {
     "format": "gts5",
@@ -610,9 +610,9 @@
       "multiplier": 1,
       "no_test_restart": true,
       "aligned_firstwave": true,
+      "call_pitch": true,
       "prev_class_firstwave": true,
-      "wave_alternate": true,
-      "call_pitch": true
+      "wave_alternate": true
     },
     "Chimera.sid": {
       "max_rows": 94,
@@ -3508,8 +3508,8 @@
       "aligned_firstwave": true,
       "hard_restart_frames": 3,
       "master_volume": true,
-      "pre_note_wave": true,
       "pitch_seq_laps": true,
+      "pre_note_wave": true,
       "prev_class_firstwave": true,
       "row_hard_restart": true,
       "vibrato_phase": true
@@ -4443,14 +4443,14 @@
       "multiplier": 1,
       "no_test_restart": true,
       "two_stage": true,
-      "vibrato_phase": true,
       "wave_program": true,
       "aligned_firstwave": true,
       "pass_fill": true,
       "prev_class_firstwave": true,
       "regrid": true,
       "regrid_phase": true,
-      "row_hard_restart": true
+      "row_hard_restart": true,
+      "vibrato_phase": true
     },
     "Zoids.sid": {
       "max_rows": 128,
